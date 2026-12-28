@@ -3,14 +3,13 @@ import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
-  Text,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { Text } from '@/components/ui/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { Radius, Spacing, primaryCtaGradient } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { PRIMARY_CTA_GRADIENT, Radius, Spacing } from '@/constants/theme';
 
 type Props = {
   label: string;
@@ -27,7 +26,7 @@ type Props = {
 
 /**
  * Primary CTA matching dashboard login:
- * `bg-linear-to-r from-primary to-secondary` (#0d9488 → #0284c7).
+ * `bg-linear-to-r from-primary to-secondary` (#1273eb → #0b4db3).
  */
 export function PrimaryCtaButton({
   label,
@@ -40,11 +39,7 @@ export function PrimaryCtaButton({
   style,
   contentStyle,
 }: Props) {
-  const scheme = useColorScheme();
   const inactive = Boolean(loading || disabled);
-  const colors = primaryCtaGradient(
-    scheme === 'unspecified' ? 'light' : scheme,
-  );
 
   return (
     <Pressable
@@ -62,7 +57,7 @@ export function PrimaryCtaButton({
       ]}
     >
       <LinearGradient
-        colors={[...colors]}
+        colors={PRIMARY_CTA_GRADIENT}
         start={{ x: 0, y: 0.5 }}
         end={{ x: 1, y: 0.5 }}
         style={[styles.gradient, contentStyle]}

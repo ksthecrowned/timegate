@@ -23,7 +23,7 @@ export default function EditKioskPage() {
       try {
         setKiosk(await getKiosk(id))
       } catch (err) {
-        setError(err instanceof HttpError ? err.message : 'Kiosque introuvable.')
+        setError(err instanceof HttpError ? err.message : 'Borne introuvable.')
       } finally {
         setLoading(false)
       }
@@ -34,8 +34,8 @@ export default function EditKioskPage() {
     <div>
       <PageHeader
         breadcrumbs={[
-          { label: 'Kiosques', href: '/kiosks' },
-          { label: kiosk?.name ?? 'Kiosque', href: `/kiosks/${id}` },
+          { label: 'Bornes', href: '/kiosks' },
+          { label: kiosk?.name ?? 'Borne', href: `/kiosks/${id}` },
           { label: 'Modifier' },
         ]}
       />

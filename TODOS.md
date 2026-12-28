@@ -1,11 +1,36 @@
 # API — Fastify migration
 
 - [x] Validate: build + health + docs + use-cases  
-  Spec: `docs/superpowers/specs/2026-09-07-api-fastify-migration-design.md`  
+  Spec: `docs/archives/superpowers/specs/2026-09-07-api-fastify-migration-design.md`  
   Result: `143` use-cases OK (2026-09-07); health/docs 200
 - [ ] Optional smoke: logo upload + face enroll + SSE kiosk on device
 
 # Dette technique
+
+## Listes dashboard — pagination serveur (UI)
+
+L’API renvoie déjà `meta` sur la plupart des listes, mais plusieurs pages dashboard chargent `page:1, limit:100` et paginent seulement côté client (`DataTable`) ou pas du tout.
+
+**Fait :** `/manager/inbox` (approbations + messages) — pagination serveur branchée.
+
+**Priorité haute (croissance / volume) :**
+
+- [ ] `/employees`
+- [ ] `/attendance/events`, `/attendance/days`
+- [ ] `/timesheets`
+- [ ] `/anomalies`
+- [ ] `/leaves`, `/absences`, `/late-records`
+- [ ] `/audit-logs`, `/face-recognition-logs`
+- [ ] `/contracts`
+- [ ] `/manager/team` (si la liste membres dépasse ~50)
+
+**Priorité moyenne :**
+
+- [ ] `/shift-assignments`, `/payroll-runs`, `/client-missions`, `/kiosks`, `/locations`
+
+**Basse (référentiels courts) :** branches, departments, designations, leave-types, employment-types, pay-groups, compensation-grid, shift-types — OK en `limit:100` tant que le volume reste faible.
+
+Pattern cible : passer `page`/`limit` à l’API, utiliser `ListPagination` (ou `DataTable` en mode serveur) avec `meta.total` / `meta.totalPages`.
 
 ## Face engine — remplacer `face_recognition` / dlib
 
@@ -16,3 +41,12 @@
 **Impact :** enroll dashboard, verify kiosk, worker Python (`api/python/face_engine.py`), embeddings stockés, seuil `FACE_VERIFY_THRESHOLD`. Probable ré-enroll des employés si la dimension / l’espace des vecteurs change.
 
 **Docs :** `docs/ecosystem/integrations/face-and-kiosk.md` · `api/.skills/face-engine.md`
+
+# Restes de l’audit de septembre
+
+- [ ] Environnement de démonstration stable, puis remplir `docs/pilot/remise-client/03-acces.md`
+- [ ] Visite guidée du dashboard : bouton désactivé (`StartTourButton`). La réactiver ou supprimer le code
+- [x] Aligner les offres de la console sur `docs/metier/grille-tarifaire.md` (migration `20261228060000_align_offers_and_trial`)
+- [ ] Offre Essentiel : décider si elle comprend une borne, ou créer un écran de saisie manuelle des pointages
+- [ ] Page de confidentialité : raison sociale, adresse, région d’hébergement
+- [ ] Essai sur la vraie tablette : clignement, photo refusée, hors ligne

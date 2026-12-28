@@ -1,4 +1,5 @@
-import { Text, type TextProps, type TextStyle } from 'react-native';
+import { type TextProps, type TextStyle } from 'react-native';
+import { Text } from '@/components/ui/Text';
 
 import { useTheme } from '@/hooks/use-theme';
 
@@ -14,7 +15,7 @@ const TYPE_STYLES: Record<NonNullable<ThemedTextProps['type']>, TextStyle> = {
   defaultSemiBold: { fontSize: 16, lineHeight: 24, fontWeight: '600' },
   title: { fontSize: 32, fontWeight: '700', lineHeight: 32 },
   subtitle: { fontSize: 20, fontWeight: '700' },
-  link: { fontSize: 16, color: '#0a7ea4' },
+  link: { fontSize: 16, color: '#1273eb' },
   small: { fontSize: 14, lineHeight: 20 },
   smallBold: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
   code: { fontFamily: 'monospace', fontSize: 14, lineHeight: 20 },

@@ -8,12 +8,11 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
+import { Text, TextInput } from "../components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   createKioskIdempotencyKey,
@@ -110,7 +109,7 @@ export default function PinScreen() {
               <Ionicons
                 name="chevron-back"
                 size={22}
-                color={colors.tealLight}
+                color={colors.azurLight}
               />
               <Text style={styles.backText}>Retour au scan</Text>
             </Pressable>
@@ -194,7 +193,7 @@ const styles = StyleSheet.create({
     gap: Spacing[1],
     marginBottom: Spacing[2],
   },
-  backText: { color: colors.tealLight, fontWeight: "600" },
+  backText: { color: colors.azurLight, fontWeight: "600" },
   panel: {
     borderRadius: Radius.xl,
     borderWidth: 1,

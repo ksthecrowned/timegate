@@ -6,15 +6,15 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
+import { AppBar } from '@/components/AppBar';
+import { Text, TextInput } from '@/components/ui/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 
-import { Spacing } from '@/constants/theme';
+import { Brand, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { DateField } from '@/components/ui/DateField';
 import { useTheme } from '@/hooks/use-theme';
@@ -136,7 +136,7 @@ export default function LeaveRequestScreen() {
           <View
             style={[
               styles.successIcon,
-              { backgroundColor: theme.primary },
+              { backgroundColor: Brand.primary },
             ]}
           >
             <Ionicons name="checkmark" size={36} color="#fff" />
@@ -149,7 +149,7 @@ export default function LeaveRequestScreen() {
             style={({ pressed }) => [
               styles.successButton,
               {
-                backgroundColor: theme.primary,
+                backgroundColor: Brand.primary,
                 opacity: pressed ? 0.7 : 1,
               },
             ]}
@@ -163,9 +163,10 @@ export default function LeaveRequestScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: theme.background }]}
+      style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <AppBar title={STRINGS.leave.requestLeave} showBack showNotifications={false} rightAction={<View />} />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[
@@ -174,11 +175,6 @@ export default function LeaveRequestScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.header}>
-          <Text style={[styles.title, { color: theme.text }]}>
-            {STRINGS.leave.requestLeave}
-          </Text>
-        </View>
 
         {error && (
           <View style={styles.errorBox}>
@@ -339,7 +335,7 @@ export default function LeaveRequestScreen() {
             style={({ pressed }) => [
               styles.submitButton,
               {
-                backgroundColor: theme.primary,
+                backgroundColor: Brand.primary,
                 opacity: pressed || loading ? 0.7 : 1,
               },
             ]}
@@ -368,8 +364,6 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     flexGrow: 1,
   },
-  header: { marginBottom: S[4] },
-  title: { fontSize: 24, fontWeight: '700' },
   errorBox: {
     backgroundColor: '#FADBD8',
     borderRadius: S[2],
@@ -384,7 +378,7 @@ const styles = StyleSheet.create({
   },
   formCard: { borderRadius: S[4], padding: S[4] },
   inputGroup: { marginBottom: S[4] },
-  dateRow: { flexDirection: 'row', gap: S[3] },
+  dateRow: { flexDirection: 'row', gap: S[3], marginBottom: S[4] },
   label: {
     fontSize: 11,
     fontWeight: '700',

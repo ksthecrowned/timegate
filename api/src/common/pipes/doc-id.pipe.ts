@@ -6,7 +6,7 @@ export class DocIdPipe implements PipeTransform<string, string> {
   transform(value: string): string {
     const id = `${value ?? ''}`.trim();
     if (!DOC_ID_RE.test(id)) {
-      throw new BadRequestException('Invalid document id');
+      throw new BadRequestException('Identifiant invalide');
     }
     return id;
   }

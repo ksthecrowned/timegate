@@ -40,11 +40,11 @@ const columns: Column<AttendanceEvent>[] = [
     filterable: true,
     filterPlaceholder: "source",
     render: (v) =>
-      v === "KIOSK_ONLINE" ? "Kiosque actif" : v === "MANUAL" ? "Manuel" : "-",
+      v === "KIOSK_ONLINE" ? "Borne active" : v === "MANUAL" ? "Manuel" : "-",
   },
   {
     key: "kiosk",
-    label: "Kiosque",
+    label: "Borne",
     render: (_, row) => row.kiosk?.name ?? "—",
   },
   {

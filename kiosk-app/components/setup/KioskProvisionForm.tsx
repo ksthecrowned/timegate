@@ -3,10 +3,9 @@ import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { Text, TextInput } from "../ui/Text";
 import { OperatorLoginFields } from "./OperatorLoginFields";
 import { MessageBox } from "../shared/MessageBox";
 import { PrimaryButton } from "../shared/PrimaryButton";
@@ -87,7 +86,7 @@ export function KioskProvisionForm({
   if (loading) {
     return (
       <View style={styles.setupLoader}>
-        <ActivityIndicator color={colors.teal} />
+        <ActivityIndicator color={colors.azurLight} />
       </View>
     );
   }
@@ -147,7 +146,7 @@ export function KioskProvisionForm({
                 <Ionicons
                   name="business-outline"
                   size={20}
-                  color={colors.teal}
+                  color={colors.azurLight}
                 />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.setupChoiceTitle}>{site.name}</Text>
@@ -155,7 +154,7 @@ export function KioskProvisionForm({
                     {site.address ?? "Adresse non renseignée"}
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
               </View>
             </Pressable>
           ))}
@@ -195,7 +194,7 @@ export function KioskProvisionForm({
                       <Ionicons
                         name="desktop-outline"
                         size={20}
-                        color={selected ? colors.teal : "#94a3b8"}
+                        color={selected ? colors.azurLight : colors.textMuted}
                       />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.setupChoiceTitle}>{device.name}</Text>
@@ -208,13 +207,13 @@ export function KioskProvisionForm({
                         <Ionicons
                           name="checkmark-circle"
                           size={20}
-                          color={colors.teal}
+                          color={colors.azurLight}
                         />
                       ) : (
                         <Ionicons
                           name="chevron-forward"
                           size={18}
-                          color="#94a3b8"
+                          color={colors.textMuted}
                         />
                       )}
                     </View>
@@ -235,7 +234,7 @@ export function KioskProvisionForm({
               <Ionicons
                 name="add-circle-outline"
                 size={20}
-                color={colors.teal}
+                color={colors.azurLight}
               />
               <Text style={styles.setupSecondaryButtonText}>
                 Ajouter un nouvel appareil
@@ -249,7 +248,7 @@ export function KioskProvisionForm({
               <TextInput
                 style={styles.setupInput}
                 placeholder="Borne principale"
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor={colors.textMuted}
                 value={inputKioskName}
                 onChangeText={onInputKioskNameChange}
               />
@@ -260,7 +259,7 @@ export function KioskProvisionForm({
           <TextInput
             style={styles.setupInput}
             placeholder="Accueil"
-            placeholderTextColor="#94a3b8"
+            placeholderTextColor={colors.textMuted}
             value={location}
             onChangeText={onLocationChange}
           />
@@ -286,15 +285,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingVertical: Spacing[8],
   },
-  setupForm: { gap: 0 },
+  setupForm: { gap: Spacing[3] },
   setupIntro: {
-    color: "#64748b",
+    color: colors.textMuted,
     fontSize: 14,
     lineHeight: 20,
     textAlign: "center",
   },
   setupGroupLabel: {
-    color: "#64748b",
+    color: colors.textMuted,
     marginTop: Spacing[1],
     fontSize: 12,
     fontWeight: "700",
@@ -302,12 +301,12 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   setupHelperText: {
-    color: "#64748b",
+    color: colors.textMuted,
     fontSize: 13,
     lineHeight: 19,
   },
   setupInputLabel: {
-    color: "#0f172a",
+    color: colors.text,
     fontSize: 13,
     fontWeight: "600",
     marginTop: Spacing[2],
@@ -315,9 +314,9 @@ const styles = StyleSheet.create({
   setupInput: {
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
-    backgroundColor: "#ffffff",
-    color: "#0f172a",
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
+    color: colors.text,
     paddingHorizontal: Spacing[3],
     paddingVertical: Spacing[3],
     fontSize: 15,
@@ -325,26 +324,26 @@ const styles = StyleSheet.create({
   setupChoiceCard: {
     borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
-    backgroundColor: "#ffffff",
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
     paddingVertical: Spacing[3],
     paddingHorizontal: Spacing[3],
   },
   setupChoiceSelected: {
-    borderColor: colors.teal,
-    backgroundColor: "rgba(13, 148, 136, 0.08)",
+    borderColor: colors.azurLight,
+    backgroundColor: "rgba(18, 115, 235, 0.25)",
   },
   setupSecondaryButton: {
     borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: "#cbd5e1",
+    borderColor: colors.borderStrong,
     borderStyle: "dashed",
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.bg,
     paddingVertical: Spacing[3],
     paddingHorizontal: Spacing[3],
   },
   setupSecondaryButtonText: {
-    color: "#0f172a",
+    color: colors.text,
     fontWeight: "600",
   },
   block: { gap: Spacing[2] },
@@ -354,6 +353,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing[3],
   },
-  setupChoiceTitle: { color: "#0f172a", fontWeight: "600", fontSize: 15 },
-  setupChoiceMeta: { color: "#94a3b8", fontSize: 12, marginTop: 2 },
+  setupChoiceTitle: { color: colors.text, fontWeight: "600", fontSize: 15 },
+  setupChoiceMeta: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
 });

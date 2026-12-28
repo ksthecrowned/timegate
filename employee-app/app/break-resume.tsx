@@ -6,14 +6,14 @@ import {
   Alert,
   Platform,
   Pressable,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '@/components/ui/Text';
 
 import { PendingDeviceBlock } from '@/components/PendingDeviceBlock';
 import { ScreenLayout } from '@/components/ScreenLayout';
 import { STRINGS } from '@/constants/strings';
-import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { Brand, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiError, employeeApi } from '@/lib/api';
 import type { BreakResumeStatus } from '@/lib/types';
@@ -186,7 +186,7 @@ export default function BreakResumeScreen() {
                     minHeight: MinTouchTarget + 4,
                     paddingVertical: 14,
                     borderRadius: Radius.md,
-                    backgroundColor: eligible ? theme.primary : theme.border,
+                    backgroundColor: eligible ? Brand.primary : theme.surfaceMuted,
                     alignItems: 'center',
                     justifyContent: 'center',
                     opacity: submitting ? 0.7 : 1,
@@ -195,7 +195,13 @@ export default function BreakResumeScreen() {
                   {submitting ? (
                     <ActivityIndicator color="#fff" />
                   ) : (
-                    <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>
+                    <Text
+                      style={{
+                        color: eligible ? '#fff' : theme.textMuted,
+                        fontWeight: '700',
+                        fontSize: 16,
+                      }}
+                    >
                       {STRINGS.breakResume.action}
                     </Text>
                   )}

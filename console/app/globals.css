@@ -10,41 +10,55 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  /* Slate & Teal — palette RH / SaaS */
-  --color-primary: #0d9488;
-  --color-secondary: #0284c7;
-  --color-accent: #14b8a6;
-  --color-surface: #eef2f7;
+  /* Charte TimeGate : Nuit, Azur, Ciel, Corail (docs/marque) */
+  --color-primary: #1273eb;
+  --color-secondary: #0b4db3;
+  --color-accent: #6fb0ff;
+  --color-surface: #eef5ff;
   --color-surface-card: #ffffff;
   --color-surface-muted: #e2e8f0;
-  --color-surface-dark: #0b1120;
-  --color-surface-card-dark: #141c2e;
-  --color-surface-elevated-dark: #1c2740;
-  --color-border-dark: #2d3a52;
-  --font-sans: Comfortaa, sans-serif;
+  --color-surface-dark: #081633;
+  --color-surface-card-dark: #0e2046;
+  --color-surface-elevated-dark: #152c5c;
+  --color-border-dark: #264277;
+  --color-nuit: #0b1f4b;
+  --color-ciel: #cfe4ff;
+  --color-corail: #ff5a3c;
+  /* Les classes teal-* de l'interface suivent l'Azur de la marque. */
+  --color-teal-50: #eef5ff;
+  --color-teal-100: #dceaff;
+  --color-teal-200: #cfe4ff;
+  --color-teal-300: #93c3ff;
+  --color-teal-400: #6fb0ff;
+  --color-teal-500: #3b8ff5;
+  --color-teal-600: #1273eb;
+  --color-teal-700: #0e5cc4;
+  --color-teal-800: #0d4596;
+  --color-teal-900: #0c2f6b;
+  --color-teal-950: #0b1f4b;
+  --font-sans: 'Red Hat Display', system-ui, sans-serif;
 }
 
 @layer base {
   @font-face {
-    font-family: 'Comfortaa';
-    src: url('/fonts/Comfortaa/Comfortaa-VariableFont_wght.ttf') format('truetype');
-    font-weight: 300 700;
-    font-optical-sizing: auto;
+    font-family: 'Red Hat Display';
+    src: url('/fonts/RedHatDisplay/red-hat-display-latin-wght-normal.woff2') format('woff2');
+    font-weight: 300 900;
     font-style: normal;
     font-display: swap;
   }
 
   :root {
-    --color-primary: #0d9488;
-    --color-secondary: #0284c7;
-    --color-accent: #14b8a6;
-    --color-surface: #eef2f7;
+    --color-primary: #1273eb;
+    --color-secondary: #0b4db3;
+    --color-accent: #6fb0ff;
+    --color-surface: #eef5ff;
     --color-surface-card: #ffffff;
     --color-surface-muted: #e2e8f0;
-    --color-surface-dark: #0b1120;
-    --color-surface-card-dark: #141c2e;
-    --color-surface-elevated-dark: #1c2740;
-    --color-border-dark: #2d3a52;
+    --color-surface-dark: #081633;
+    --color-surface-card-dark: #0e2046;
+    --color-surface-elevated-dark: #152c5c;
+    --color-border-dark: #264277;
   }
 
   .dark {
@@ -59,8 +73,9 @@
   }
 
   body {
-    font-family: 'Comfortaa', sans-serif;
+    font-family: var(--font-sans);
     font-size: 16px;
+    font-weight: 500;
     @apply focus:outline-2 focus:outline-offset-2 focus:outline-primary;
   }
 
@@ -333,7 +348,7 @@
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #0d9488;
+    background: #1273eb;
   }
   .dark ::-webkit-scrollbar-track {
     background: var(--color-surface-dark);
@@ -342,7 +357,7 @@
     background: #334155;
   }
   .dark ::-webkit-scrollbar-thumb:hover {
-    background: #0d9488;
+    background: #1273eb;
   }
 
   .hs-dropdown-open > .hs-dropdown-menu {
@@ -354,12 +369,12 @@
   }
 
   .rdp-root {
-    --rdp-accent-color: var(--color-primary, #0d9488);
-    --rdp-accent-background-color: #ccfbf1;
+    --rdp-accent-color: var(--color-primary, #1273eb);
+    --rdp-accent-background-color: #dceaff;
   }
 
   .dark .rdp-root {
-    --rdp-accent-background-color: rgb(13 148 136 / 0.15);
+    --rdp-accent-background-color: rgb(18 115 235 / 0.15);
   }
 
   /* Cartes & panneaux — fonds cohérents */
@@ -373,7 +388,7 @@
   }
 
   .tg-sidebar-brand {
-    background: linear-gradient(135deg, #0d9488 0%, #0369a1 100%);
+    background: linear-gradient(135deg, #1273eb 0%, #0b1f4b 100%);
   }
 
   .toast-container {
@@ -388,3 +403,13 @@
 }
 
 @import 'react-day-picker/style.css';
+
+/* Azur éclairci en mode sombre : l'Azur plein manque de contraste sur le fond Nuit. */
+.dark .text-primary,
+.dark .hover\:text-primary:hover {
+  color: var(--color-accent);
+}
+
+.rdp-root {
+  --rdp-accent-color: var(--color-primary);
+}

@@ -38,7 +38,7 @@ export function FaceEnrollContent({
       <p className="mb-4 text-sm text-gray-600 dark:text-neutral-400">
         {hasFaceEmbedding
           ? 'Ajoutez un nouvel échantillon pour améliorer la reconnaissance.'
-          : 'Téléversez une photo claire du visage pour activer le pointage au kiosque.'}
+          : 'Téléversez une photo claire du visage pour activer le pointage à la borne.'}
       </p>
       <ApiErrorBanner message={error} />
       {success && (

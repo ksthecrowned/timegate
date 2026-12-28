@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "TMG Employee",
+    "name": "TimeGate",
     "slug": "timegate-employee-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -8,7 +8,7 @@
     "scheme": "timegate",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/icon.png",
       "bundleIdentifier": "com.timegate.employee",
       "infoPlist": {
         "NSCameraUsageDescription": "Autorisez TimeGate à utiliser la caméra pour scanner le QR de pointage de la borne.",
@@ -18,7 +18,7 @@
     "android": {
       "versionCode": 5,
       "adaptiveIcon": {
-        "backgroundColor": "#0d9488",
+        "backgroundColor": "#0b1f4b",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -55,7 +55,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0d9488",
+          "backgroundColor": "#0b1f4b",
           "android": {
             "image": "./assets/images/splash-icon.png",
             "imageWidth": 76
@@ -66,7 +66,7 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#0d9488"
+          "color": "#1273eb"
         }
       ],
       [

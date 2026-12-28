@@ -35,7 +35,7 @@ export class CompanyCapabilitiesService {
     const ok = await this.hasCapability(companyId, capability);
     if (!ok) {
       throw new ForbiddenException(
-        `Capacite requise non activee: ${capability}. Passez a un plan superieur ou activez cette option.`,
+        `Option non comprise dans votre offre : ${capability}. Passez à une offre supérieure ou activez-la.`,
       );
     }
   }

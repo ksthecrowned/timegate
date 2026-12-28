@@ -33,20 +33,20 @@ bun run start
 ## Doc locale
 
 - `AGENTS.md` / `CLAUDE.md` : pointer Expo versionnée + hub TimeGate
-- Spec migration : `../superpowers/specs/2026-06-22-employee-app-migration-design.md`
+- Spec migration : `../../archives/superpowers/specs/2026-06-22-employee-app-migration-design.md`
 
 ## Hub
 
 - `../integrations/auth-and-sessions.md`
 - `../integrations/face-and-kiosk.md` (QR punch)
 - `../integrations/attendance-and-planning.md`
-- Self-service catch-up : `../../metier/employee-app-rattrapage.md` · spec `../../superpowers/specs/2026-09-25-employee-app-catchup-design.md`
+- Self-service catch-up : `../../archives/employee-app-rattrapage.md` · spec `../../archives/superpowers/specs/2026-09-25-employee-app-catchup-design.md`
 
 ## Portal self-service (2026-09-25)
 
 | Endpoint | Usage app |
 |----------|-----------|
-| `GET /employee/home-insights` | Home cards (heures semaine, congés, paie, pending RH) |
+| `GET /employee/home-insights` | Accueil (heures semaine, congés, horaire du lendemain, paie, pending RH) |
 | `GET /employee/colleagues` | Shift swap (plus `GET /employees`) |
 | `GET /employee/timesheets` (+ `:id`) | Mes heures |
 | `GET /employee/payroll/summary` (+ `lines/:id`) | Paie lecture seule (non-DRAFT) |

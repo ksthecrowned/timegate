@@ -2,11 +2,10 @@ import type { ReactNode } from "react";
 import {
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   type TextInputProps,
 } from "react-native";
+import { Text, TextInput } from "@/components/ui/Text";
 import { Ionicons } from "@expo/vector-icons";
 
 import { Spacing } from "@/constants/theme";
@@ -29,9 +28,9 @@ const ALERT_COLORS: Record<
     icon: "alert-circle",
   },
   info: {
-    bg: "rgba(14, 165, 233, 0.12)",
-    border: "rgba(14, 165, 233, 0.35)",
-    text: "#0369a1",
+    bg: "rgba(18, 115, 235, 0.12)",
+    border: "rgba(18, 115, 235, 0.35)",
+    text: "#0b4db3",
     icon: "information-circle",
   },
   success: {

@@ -6,6 +6,7 @@ import {
   publicPaths,
   sessionCookieNames,
 } from '@/lib/auth/route-guard'
+import { isHiddenModulePath } from '@/lib/modules'
 
 function hasSessionCookie(request: NextRequest): boolean {
   return sessionCookieNames.some((name) => request.cookies.has(name))
@@ -57,6 +58,10 @@ export function middleware(request: NextRequest) {
   if (!isLoggedIn) {
     const returnTo = `${pathname}${request.nextUrl.search}`
     return loginRedirect(request, returnTo)
+  }
+
+  if (isHiddenModulePath(pathname)) {
+    return NextResponse.redirect(new URL('/', request.url))
   }
 
   const requestHeaders = new Headers(request.headers)
@@ -116,6 +121,12 @@ export const config = {
     '/payroll-runs/:path*',
     '/compensation-grid',
     '/compensation-grid/:path*',
+    '/pay-groups',
+    '/pay-groups/:path*',
+    '/messages',
+    '/messages/:path*',
+    '/client-missions',
+    '/client-missions/:path*',
     '/holidays',
     '/holidays/:path*',
     '/users',

@@ -140,7 +140,7 @@ export default function UserDetailPage() {
               ) : (
                 <FormField
                   label="Lieux gérés"
-                  hint="Le manager ne voit que l’équipe / anomalies de ces lieux."
+                  hint="Le responsable ne voit que l’équipe et les anomalies de ces lieux."
                 >
                   <MultiSelect
                     options={locationOptions}

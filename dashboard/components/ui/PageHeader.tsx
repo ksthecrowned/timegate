@@ -28,7 +28,7 @@ function CrumbSeparator() {
 
 export default function PageHeader({ breadcrumbs, action }: PageHeaderProps) {
   const crumbs = breadcrumbs ?? []
-  const pageTitle = crumbs.length > 0 ? crumbs[crumbs.length - 1]?.label : 'Dashboard'
+  const pageTitle = crumbs.length > 0 ? crumbs[crumbs.length - 1]?.label : 'Tableau de bord'
   const trail = crumbs.length > 1 ? crumbs.slice(0, -1) : []
 
   return (
@@ -57,7 +57,7 @@ export default function PageHeader({ breadcrumbs, action }: PageHeaderProps) {
                   />
                   <path strokeLinecap="round" strokeLinejoin="round" d="m12 12 3.5-3.5" />
                 </svg>
-                Dashboard
+                Tableau de bord
               </Link>
               <CrumbSeparator />
             </li>

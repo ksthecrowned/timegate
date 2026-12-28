@@ -8,6 +8,7 @@ import {
   TimeGateAttendanceEventStatus,
   TimeGateAttendanceEventType,
 } from '@prisma/client';
+import { resolveFaceVerifyThreshold } from '../face/face-match.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { generateDocId } from '../common/utils/doc-id.util';
 import {
@@ -25,7 +26,7 @@ export class AttendanceEventStatusService {
   ) {}
 
   getMatchFloor(): number {
-    return Number(this.config.get('FACE_VERIFY_THRESHOLD') ?? 0.82);
+    return resolveFaceVerifyThreshold(this.config.get('FACE_VERIFY_THRESHOLD'));
   }
 
   async resolveForCompany(
@@ -36,7 +37,7 @@ export class AttendanceEventStatusService {
       where: { companyId },
       select: { minConfidence: true },
     });
-    const minAccept = settings?.minConfidence ?? 0.75;
+    const minAccept = settings?.minConfidence ?? 0.92;
     return resolveAttendanceEventStatus(confidence, minAccept, this.getMatchFloor());
   }
 
@@ -55,7 +56,7 @@ export class AttendanceEventStatusService {
   /** Crée le punch legacy + lien log face lorsque l'événement est ACCEPTED (ou après review). */
   async materializeAcceptedEvent(event: TimeGateAttendanceEvent): Promise<string | null> {
     if (!event.employeeId) {
-      throw new NotFoundException('Event has no employee');
+      throw new NotFoundException('Ce pointage n’est lié à aucun employé');
     }
 
     let checkinId: string | null = null;
@@ -89,7 +90,7 @@ export class AttendanceEventStatusService {
       },
     });
     if (!employee || employee.status !== EmployeeStatus.ACTIVE) {
-      throw new NotFoundException('Employee not found or inactive');
+      throw new NotFoundException('Employé introuvable ou inactif');
     }
 
     if (!checkinId) {

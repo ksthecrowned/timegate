@@ -37,7 +37,7 @@ export class ShiftSwapsService {
       select: { id: true, companyId: true },
     });
     if (!requester || requester.companyId !== companyId) {
-      throw new NotFoundException('Employee not found');
+      throw new NotFoundException('Employé introuvable');
     }
 
     if (dto.targetEmployeeId) {
@@ -46,10 +46,10 @@ export class ShiftSwapsService {
         select: { companyId: true },
       });
       if (!target || target.companyId !== companyId) {
-        throw new NotFoundException('Target employee not found');
+        throw new NotFoundException('Collègue introuvable');
       }
       if (dto.targetEmployeeId === requester.id) {
-        throw new BadRequestException('Requester and target must be different employees');
+        throw new BadRequestException('Choisissez deux employés différents');
       }
     }
 
@@ -59,10 +59,10 @@ export class ShiftSwapsService {
         select: { companyId: true, employeeId: true },
       });
       if (!assignment || assignment.companyId !== companyId) {
-        throw new NotFoundException('Shift assignment not found');
+        throw new NotFoundException('Affectation introuvable');
       }
       if (assignment.employeeId !== requester.id) {
-        throw new BadRequestException('Shift assignment does not belong to requester');
+        throw new BadRequestException('Cette affectation n’est pas celle du demandeur');
       }
     }
 
@@ -90,6 +90,14 @@ export class ShiftSwapsService {
     const where: Prisma.TimeGateShiftSwapRequestWhereInput = {
       ...(companyId ? { companyId } : {}),
       ...(query.status ? { status: query.status } : {}),
+      ...(user.role === 'EMPLOYEE'
+        ? {
+            OR: [
+              { requesterEmployeeId: user.employeeId ?? '' },
+              { targetEmployeeId: user.employeeId ?? '' },
+            ],
+          }
+        : {}),
     };
 
     const [items, total] = await Promise.all([
@@ -114,10 +122,10 @@ export class ShiftSwapsService {
       where: { id },
       include: this.defaultInclude(),
     });
-    if (!row) throw new NotFoundException('Shift swap request not found');
+    if (!row) throw new NotFoundException('Demande d’échange introuvable');
     this.assertCompanyAccess(user, row.companyId);
     if (row.status !== TimeGateShiftSwapStatus.PENDING) {
-      throw new BadRequestException('Only pending requests can be reviewed');
+      throw new BadRequestException('Cette demande a déjà été traitée');
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -133,7 +141,7 @@ export class ShiftSwapsService {
         },
       });
       if (claimed.count === 0) {
-        throw new ConflictException('Shift swap request was already reviewed');
+        throw new ConflictException('Cette demande a déjà été traitée');
       }
 
       if (dto.status === TimeGateShiftSwapStatus.APPROVED) {
@@ -183,13 +191,13 @@ export class ShiftSwapsService {
     }
 
     if (!requesterAssignment || requesterAssignment.companyId !== row.companyId) {
-      throw new BadRequestException('No shift assignment found for requester on swap date');
+      throw new BadRequestException('Le demandeur n’a pas d’affectation à cette date');
     }
     if (requesterAssignment.employeeId !== row.requesterEmployeeId) {
-      throw new BadRequestException('Shift assignment does not belong to requester');
+      throw new BadRequestException('Cette affectation n’est pas celle du demandeur');
     }
     if (!this.coversDate(requesterAssignment.startDate, requesterAssignment.endDate, row.swapDate)) {
-      throw new BadRequestException('Requester assignment does not cover the swap date');
+      throw new BadRequestException('L’affectation du demandeur ne couvre pas cette date');
     }
 
     const targetAssignment = await this.findEmployeeAssignmentOnDate(
@@ -380,7 +388,7 @@ export class ShiftSwapsService {
   }
 
   private requireCompanyId(user: JwtUser): string {
-    if (!user.companyId) throw new BadRequestException('companyId is required');
+    if (!user.companyId) throw new BadRequestException('Organisation requise');
     return user.companyId;
   }
 
@@ -392,7 +400,7 @@ export class ShiftSwapsService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 }

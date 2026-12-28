@@ -4,11 +4,11 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '@/components/ui/Text';
 
-import { Spacing } from '@/constants/theme';
+import { Brand, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { ScreenLayout } from '@/components/ScreenLayout';
 import { useTheme } from '@/hooks/use-theme';
@@ -101,7 +101,7 @@ export default function LeaveBalancesScreen() {
             <View
               style={[
                 styles.summaryCard,
-                { backgroundColor: theme.primary },
+                { backgroundColor: Brand.primary },
               ]}
             >
               <Text style={styles.summaryLabel}>

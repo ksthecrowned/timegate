@@ -114,7 +114,7 @@ export class FaceEmbeddingService implements OnModuleInit, OnModuleDestroy {
    */
   async embedFromBuffer(buffer: Buffer): Promise<number[]> {
     if (!buffer?.length) {
-      throw new BadRequestException('Empty file');
+      throw new BadRequestException('Fichier vide');
     }
 
     const startedAt = Date.now();

@@ -27,7 +27,7 @@ export class PayGroupsService {
   async create(dto: CreatePayGroupDto, user: JwtUser) {
     const companyId = this.requireCompanyId(user);
     const name = this.normalizeName(dto.name);
-    if (!name) throw new BadRequestException('Pay group name is required');
+    if (!name) throw new BadRequestException('Nom du groupe de paie requis');
     await this.assertUniqueName(companyId, name);
 
     try {
@@ -55,7 +55,7 @@ export class PayGroupsService {
       return this.toShape(created);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw new ConflictException('Pay group name already exists for this company');
+        throw new ConflictException('Un groupe de paie porte déjà ce nom');
       }
       throw error;
     }
@@ -88,19 +88,19 @@ export class PayGroupsService {
 
   async findOne(id: string, user: JwtUser) {
     const row = await this.prisma.payGroup.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Pay group not found');
+    if (!row) throw new NotFoundException('Groupe de paie introuvable');
     this.assertCompanyAccess(user, row.companyId);
     return this.toShape(row);
   }
 
   async update(id: string, dto: UpdatePayGroupDto, user: JwtUser) {
     const existing = await this.prisma.payGroup.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException('Pay group not found');
+    if (!existing) throw new NotFoundException('Groupe de paie introuvable');
     this.assertCompanyAccess(user, existing.companyId);
 
     if (dto.name !== undefined) {
       const name = this.normalizeName(dto.name);
-      if (!name) throw new BadRequestException('Pay group name is required');
+      if (!name) throw new BadRequestException('Nom du groupe de paie requis');
       if (name !== existing.name) {
         await this.assertUniqueName(existing.companyId, name);
       }
@@ -140,7 +140,7 @@ export class PayGroupsService {
 
   async remove(id: string, user: JwtUser) {
     const existing = await this.prisma.payGroup.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException('Pay group not found');
+    if (!existing) throw new NotFoundException('Groupe de paie introuvable');
     this.assertCompanyAccess(user, existing.companyId);
 
     const total = await this.prisma.payGroup.count({ where: { companyId: existing.companyId } });
@@ -226,7 +226,7 @@ export class PayGroupsService {
       where: { companyId, name },
     });
     if (existing) {
-      throw new ConflictException('Pay group name already exists for this company');
+      throw new ConflictException('Un groupe de paie porte déjà ce nom');
     }
   }
 
@@ -244,9 +244,9 @@ export class PayGroupsService {
 
   private requireCompanyId(user: JwtUser): string {
     if (user.role === PLATFORM_ADMIN) {
-      throw new BadRequestException('Super admin must specify company via a dedicated flow');
+      throw new BadRequestException('Choisissez une organisation');
     }
-    if (!user.companyId) throw new BadRequestException('User not linked to a company');
+    if (!user.companyId) throw new BadRequestException('Ce compte n’est lié à aucune organisation');
     return user.companyId;
   }
 
@@ -258,7 +258,7 @@ export class PayGroupsService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied');
+      throw new ForbiddenException('Accès refusé');
     }
   }
 }

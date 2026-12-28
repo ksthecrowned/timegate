@@ -24,7 +24,7 @@ export default function EmployeeKioskPinCard({ employeeId, hasKioskPin, onUpdate
     setMessage('')
     try {
       await setEmployeeKioskPin(employeeId, nextPin)
-      setMessage(nextPin ? 'PIN kiosk enregistré.' : 'PIN kiosk supprimé.')
+      setMessage(nextPin ? 'PIN enregistré.' : 'PIN supprimé.')
       setPin('')
       onUpdated?.()
     } catch (err) {
@@ -35,7 +35,7 @@ export default function EmployeeKioskPinCard({ employeeId, hasKioskPin, onUpdate
   }
 
   return (
-    <DetailCard title={`PIN kiosk`}>
+    <DetailCard title={'PIN de la borne'}>
       <div className="px-5 py-3 gap-y-4 flex flex-col">
         <p className="text-sm text-gray-500 dark:text-neutral-400 mb-1">
           Code numérique 4–6 chiffres pour pointage sur borne si la reconnaissance faciale échoue.

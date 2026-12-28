@@ -5,12 +5,12 @@ import {
   FlatList,
   Pressable,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
+import { Text } from "../ui/Text";
 import { MessageBox } from "../shared/MessageBox";
 import { PrimaryButton } from "../shared/PrimaryButton";
 import { colors, Spacing } from "../../theme/colors";
@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    backgroundColor: "rgba(11, 31, 75, 0.65)",
     borderWidth: 1,
     borderColor: "rgba(148, 163, 184, 0.35)",
   },
@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
   },
   pageDotActive: {
     width: 22,
-    backgroundColor: colors.tealLight,
+    backgroundColor: colors.azurLight,
   },
   readyCenterGradient: { position: "absolute", width: "100%", height: "100%" },
   offlinePendingWrap: { gap: Spacing[2] },

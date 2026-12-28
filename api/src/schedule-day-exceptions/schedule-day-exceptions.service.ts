@@ -25,12 +25,12 @@ export class ScheduleDayExceptionsService {
       select: { id: true, companyId: true, shiftName: true },
     })
     if (!shiftType || shiftType.companyId !== companyId) {
-      throw new BadRequestException('Invalid shift type for this organization')
+      throw new BadRequestException('Horaire invalide pour cette organisation')
     }
 
     const isOff = dto.isOff === true
     if (!isOff && (!dto.startTime || !dto.endTime)) {
-      throw new BadRequestException('startTime and endTime are required when isOff is false')
+      throw new BadRequestException('Indiquez l’heure de début et l’heure de fin')
     }
 
     const workDate = this.toDateOnly(dto.workDate)
@@ -38,7 +38,7 @@ export class ScheduleDayExceptionsService {
       where: { shiftTypeId_workDate: { shiftTypeId: dto.shiftTypeId, workDate } },
     })
     if (existing) {
-      throw new ConflictException('An exception already exists for this shift on that date')
+      throw new ConflictException('Une exception existe déjà pour cet horaire à cette date')
     }
 
     const created = await this.prisma.timeGateScheduleDayException.create({
@@ -95,14 +95,14 @@ export class ScheduleDayExceptionsService {
       where: { id },
       include: { shiftType: { select: { id: true, shiftName: true } } },
     })
-    if (!row) throw new NotFoundException('Schedule day exception not found')
+    if (!row) throw new NotFoundException('Exception introuvable')
     if (user) this.assertCompanyAccess(user, row.companyId)
     return this.toApiShape(row)
   }
 
   async update(id: string, dto: UpdateScheduleDayExceptionDto, user: JwtUser) {
     const current = await this.prisma.timeGateScheduleDayException.findUnique({ where: { id } })
-    if (!current) throw new NotFoundException('Schedule day exception not found')
+    if (!current) throw new NotFoundException('Exception introuvable')
     this.assertCompanyAccess(user, current.companyId)
 
     let shiftTypeId = current.shiftTypeId
@@ -112,7 +112,7 @@ export class ScheduleDayExceptionsService {
         select: { id: true, companyId: true },
       })
       if (!shiftType || shiftType.companyId !== current.companyId) {
-        throw new BadRequestException('Invalid shift type for this organization')
+        throw new BadRequestException('Horaire invalide pour cette organisation')
       }
       shiftTypeId = dto.shiftTypeId
     }
@@ -132,7 +132,7 @@ export class ScheduleDayExceptionsService {
         : current.endTime
 
     if (!isOff && (!startTime || !endTime)) {
-      throw new BadRequestException('startTime and endTime are required when isOff is false')
+      throw new BadRequestException('Indiquez l’heure de début et l’heure de fin')
     }
 
     let workDate = current.workDate
@@ -148,7 +148,7 @@ export class ScheduleDayExceptionsService {
         where: { shiftTypeId_workDate: { shiftTypeId, workDate } },
       })
       if (clash && clash.id !== id) {
-        throw new ConflictException('An exception already exists for this shift on that date')
+        throw new ConflictException('Une exception existe déjà pour cet horaire à cette date')
       }
     }
 
@@ -176,14 +176,14 @@ export class ScheduleDayExceptionsService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company')
+      throw new ForbiddenException('Accès refusé pour cette organisation')
     }
   }
 
   private toDateOnly(value: string): Date {
     const d = new Date(`${value.slice(0, 10)}T00:00:00.000Z`)
     if (Number.isNaN(d.getTime())) {
-      throw new BadRequestException('Invalid date')
+      throw new BadRequestException('Date invalide')
     }
     return d
   }

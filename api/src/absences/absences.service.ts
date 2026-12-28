@@ -35,9 +35,9 @@ export class AbsencesService {
       where: { id: dto.employeeId },
       select: { id: true, companyId: true },
     });
-    if (!employee) throw new NotFoundException('Employee not found');
+    if (!employee) throw new NotFoundException('Employé introuvable');
     if (!employee.companyId) {
-      throw new BadRequestException('Employee is not linked to a company');
+      throw new BadRequestException('Cet employé n’est lié à aucune organisation');
     }
     this.assertCompanyAccess(user, employee.companyId);
 
@@ -67,7 +67,7 @@ export class AbsencesService {
       return this.toApiShape(created);
     } catch (e) {
       if (this.isUniqueViolation(e)) {
-        throw new ConflictException('Absence already exists for this employee/date');
+        throw new ConflictException('Une absence existe déjà pour cet employé à cette date');
       }
       throw e;
     }
@@ -116,14 +116,14 @@ export class AbsencesService {
         employee: { select: employeeSummarySelect },
       },
     });
-    if (!row) throw new NotFoundException('Absence not found');
+    if (!row) throw new NotFoundException('Absence introuvable');
     this.assertCompanyAccess(user, row.companyId);
     return this.toApiShape(row);
   }
 
   async update(id: string, dto: UpdateAbsenceDto, user: JwtUser) {
     const existing = await this.prisma.timeGateAbsenceRecord.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException('Absence not found');
+    if (!existing) throw new NotFoundException('Absence introuvable');
     this.assertCompanyAccess(user, existing.companyId);
 
     let nextEmployeeId = existing.employeeId;
@@ -133,10 +133,10 @@ export class AbsencesService {
         where: { id: dto.employeeId },
         select: { id: true, companyId: true },
       });
-      if (!employee?.companyId) throw new NotFoundException('Employee not found');
+      if (!employee?.companyId) throw new NotFoundException('Employé introuvable');
       this.assertCompanyAccess(user, employee.companyId);
       if (employee.companyId !== existing.companyId) {
-        throw new ForbiddenException('Access denied for this company');
+        throw new ForbiddenException('Accès refusé pour cette organisation');
       }
       nextEmployeeId = employee.id;
       nextCompanyId = employee.companyId;
@@ -165,7 +165,7 @@ export class AbsencesService {
 
   async remove(id: string, user: JwtUser) {
     const existing = await this.prisma.timeGateAbsenceRecord.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException('Absence not found');
+    if (!existing) throw new NotFoundException('Absence introuvable');
     this.assertCompanyAccess(user, existing.companyId);
     await this.prisma.timeGateAbsenceRecord.delete({ where: { id } });
     return { id, deleted: true };
@@ -176,13 +176,13 @@ export class AbsencesService {
     const from = this.toDateOnly(dto.from);
     const to = this.toDateOnly(dto.to);
     if (from > to) {
-      throw new BadRequestException('Invalid date range: from must be before to');
+      throw new BadRequestException('Période invalide : la date de début doit précéder la date de fin');
     }
 
     const companyId =
       this.resolveCompanyFilter(user) ?? dto.companyId?.trim() ?? undefined;
     if (!companyId) {
-      throw new BadRequestException('companyId is required for this operation');
+      throw new BadRequestException('Organisation requise');
     }
 
     const branchId = dto.branchId;
@@ -248,7 +248,7 @@ export class AbsencesService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 

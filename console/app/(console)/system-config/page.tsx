@@ -97,7 +97,7 @@ export default function SystemConfigPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader breadcrumbs={[{ label: 'System config' }]} />
+      <PageHeader breadcrumbs={[{ label: 'Configuration' }]} />
       <ApiErrorBanner message={error} />
       {success ? (
         <div className="p-3 bg-teal-50 border border-teal-200 rounded-lg text-sm text-teal-700 dark:bg-teal-900/20 dark:border-teal-800 dark:text-teal-400">

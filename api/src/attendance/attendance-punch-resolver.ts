@@ -121,7 +121,7 @@ export function resolveAttendancePunch(
     }
     return {
       action: 'REJECTED',
-      message: 'Départ anticipé non autorisé au kiosque. Utilisez une réclamation.',
+      message: 'Départ anticipé non autorisé à la borne. Utilisez une réclamation.',
     };
   }
 

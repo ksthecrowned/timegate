@@ -25,6 +25,7 @@ export const protectedPathPrefixes = [
   '/locations',
   '/kiosks',
   '/client-missions',
+  '/messages',
   '/departments',
   '/designations',
   '/employment-types',

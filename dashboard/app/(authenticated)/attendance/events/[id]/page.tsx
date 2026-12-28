@@ -114,7 +114,7 @@ export default function AttendanceEventDetailPage() {
             />
             <DetailRow label="Source" value={event.source} />
             <DetailRow label="Méthode" value={event.authMethod ?? '—'} />
-            <DetailRow label="Kiosk" value={event.kiosk?.name ?? '—'} />
+            <DetailRow label="Borne" value={event.kiosk?.name ?? '—'} />
             <DetailRow label="Branche" value={event.branch?.name} />
             <DetailRow
               label="Horodatage"

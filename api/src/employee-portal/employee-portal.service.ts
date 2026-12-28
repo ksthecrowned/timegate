@@ -79,7 +79,7 @@ export class EmployeePortalService {
         salaryCurrency: true,
       },
     });
-    if (!employee) throw new NotFoundException('Employee not found');
+    if (!employee) throw new NotFoundException('Employé introuvable');
 
     const deviceTrust = await this.trustedDevices.resolveTrustLevel(user);
 
@@ -172,7 +172,7 @@ export class EmployeePortalService {
 
   async findMyContracts(user: JwtUser, query: PaginationQueryDto) {
     const employeeId = user.employeeId;
-    if (!employeeId) throw new ForbiddenException('No employee profile linked');
+    if (!employeeId) throw new ForbiddenException('Aucun profil employé n’est lié à ce compte');
 
     const page = query.page ?? 1;
     const limit = Math.min(query.limit ?? 20, 50);
@@ -226,7 +226,7 @@ export class EmployeePortalService {
         where: { id: employeeId },
         select: { companyId: true },
       });
-      if (!employee?.companyId) throw new NotFoundException('Employee not found');
+      if (!employee?.companyId) throw new NotFoundException('Employé introuvable');
 
       const uploaded = await this.storage.uploadLeaveSupportDocument({
         organizationId: employee.companyId,
@@ -267,15 +267,15 @@ export class EmployeePortalService {
   /** Update the linked Employee + User record for the current employee. */
   async updateMyProfile(user: JwtUser, dto: UpdateMyProfileDto) {
     const employeeId = user.employeeId;
-    if (!employeeId) throw new ForbiddenException('No employee profile linked');
+    if (!employeeId) throw new ForbiddenException('Aucun profil employé n’est lié à ce compte');
 
     const employee = await this.prisma.employee.findUnique({
       where: { id: employeeId },
       select: { id: true, userId: true, companyId: true },
     });
-    if (!employee) throw new NotFoundException('Employee not found');
+    if (!employee) throw new NotFoundException('Employé introuvable');
     if (employee.companyId && user.companyId && employee.companyId !== user.companyId) {
-      throw new ForbiddenException('Cross-company access denied');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
 
     const employeeData: Record<string, unknown> = {};
@@ -303,7 +303,7 @@ export class EmployeePortalService {
    *  mapping `user.employeeId` to the DTO's requesterEmployeeId. */
   async createShiftSwap(user: JwtUser, dto: CreateSelfShiftSwapDto) {
     const employeeId = user.employeeId;
-    if (!employeeId) throw new ForbiddenException('No employee profile linked');
+    if (!employeeId) throw new ForbiddenException('Aucun profil employé n’est lié à ce compte');
 
     return this.shiftSwaps.create(
       {
@@ -321,12 +321,11 @@ export class EmployeePortalService {
    * Statut planning du jour : affectation employé → horaire défaut employé →
    * défaut entreprise, plus congé / férié. Aligné sur PunchWindowService.
    */
-  async getTodaySchedule(user: JwtUser) {
+  async getTodaySchedule(user: JwtUser, at = new Date()) {
     const employeeId = user.employeeId;
-    if (!employeeId) throw new ForbiddenException('No employee profile linked');
+    if (!employeeId) throw new ForbiddenException('Aucun profil employé n’est lié à ce compte');
 
-    const now = new Date();
-    const date = holidayDateKey(now);
+    const date = holidayDateKey(at);
     const dayStart = new Date(`${date}T00:00:00.000Z`);
 
     const employee = await this.prisma.employee.findUnique({
@@ -334,7 +333,7 @@ export class EmployeePortalService {
       select: { id: true, companyId: true, holidayListId: true },
     });
     if (!employee?.companyId) {
-      throw new NotFoundException('Employee not found');
+      throw new NotFoundException('Employé introuvable');
     }
 
     const leave = await this.prisma.leaveApplication.findFirst({
@@ -369,7 +368,7 @@ export class EmployeePortalService {
 
     const schedule = await this.punchWindows.resolveScheduleForEmployee(
       employeeId,
-      now,
+      at,
     );
 
     if (leave) {
@@ -433,8 +432,8 @@ export class EmployeePortalService {
 
   async findColleagues(user: JwtUser, query: FindColleaguesQueryDto) {
     const employeeId = user.employeeId;
-    if (!employeeId) throw new ForbiddenException('No employee profile linked');
-    if (!user.companyId) throw new ForbiddenException('No company context');
+    if (!employeeId) throw new ForbiddenException('Aucun profil employé n’est lié à ce compte');
+    if (!user.companyId) throw new ForbiddenException('Organisation requise');
 
     const page = query.page ?? 1;
     const limit = Math.min(query.limit ?? 20, 50);
@@ -489,7 +488,7 @@ export class EmployeePortalService {
 
   async findMyTimesheets(user: JwtUser, query: FindMyTimesheetsQueryDto) {
     const employeeId = user.employeeId;
-    if (!employeeId) throw new ForbiddenException('No employee profile linked');
+    if (!employeeId) throw new ForbiddenException('Aucun profil employé n’est lié à ce compte');
 
     const scoped = Object.assign(new FindTimesheetsQueryDto(), query, {
       employeeId,
@@ -504,18 +503,18 @@ export class EmployeePortalService {
 
   async findMyTimesheet(user: JwtUser, id: string) {
     const employeeId = user.employeeId;
-    if (!employeeId) throw new ForbiddenException('No employee profile linked');
+    if (!employeeId) throw new ForbiddenException('Aucun profil employé n’est lié à ce compte');
 
     const row = await this.timesheets.findOne(id, user);
     if (row.employeeId !== employeeId) {
-      throw new ForbiddenException('Access denied');
+      throw new ForbiddenException('Accès refusé');
     }
     return this.toEmployeeTimesheetShape(row);
   }
 
   async getMyPayrollSummary(user: JwtUser, query: PaginationQueryDto) {
     const employeeId = user.employeeId;
-    if (!employeeId) throw new ForbiddenException('No employee profile linked');
+    if (!employeeId) throw new ForbiddenException('Aucun profil employé n’est lié à ce compte');
 
     const page = query.page ?? 1;
     const limit = Math.min(query.limit ?? 12, 24);
@@ -562,7 +561,7 @@ export class EmployeePortalService {
 
   async getMyPayrollLine(user: JwtUser, id: string) {
     const employeeId = user.employeeId;
-    if (!employeeId) throw new ForbiddenException('No employee profile linked');
+    if (!employeeId) throw new ForbiddenException('Aucun profil employé n’est lié à ce compte');
 
     const row = await this.prisma.timeGatePayrollLine.findUnique({
       where: { id },
@@ -579,10 +578,10 @@ export class EmployeePortalService {
         },
       },
     });
-    if (!row) throw new NotFoundException('Payroll line not found');
-    if (row.employeeId !== employeeId) throw new ForbiddenException('Access denied');
+    if (!row) throw new NotFoundException('Ligne de paie introuvable');
+    if (row.employeeId !== employeeId) throw new ForbiddenException('Accès refusé');
     if (row.payrollRun.status === TimeGatePayrollRunStatus.DRAFT) {
-      throw new ForbiddenException('Payroll run not available');
+      throw new ForbiddenException('Cycle de paie indisponible');
     }
     return {
       ...this.toEmployeePayrollLineShape(row),
@@ -593,7 +592,7 @@ export class EmployeePortalService {
 
   async getPendingHr(user: JwtUser) {
     const employeeId = user.employeeId;
-    if (!employeeId) throw new ForbiddenException('No employee profile linked');
+    if (!employeeId) throw new ForbiddenException('Aucun profil employé n’est lié à ce compte');
 
     const [claims, events, timesheets] = await Promise.all([
       this.prisma.timeGatePunchClaim.findMany({
@@ -691,7 +690,7 @@ export class EmployeePortalService {
 
   async getHomeInsights(user: JwtUser) {
     const employeeId = user.employeeId;
-    if (!employeeId) throw new ForbiddenException('No employee profile linked');
+    if (!employeeId) throw new ForbiddenException('Aucun profil employé n’est lié à ce compte');
 
     const now = new Date();
     const day = now.getUTCDay();
@@ -705,7 +704,7 @@ export class EmployeePortalService {
     const todayKey = now.toISOString().slice(0, 10);
     const todayStart = new Date(`${todayKey}T00:00:00.000Z`);
 
-    const [weekRows, todayRow, balances, pendingHr, payroll, employeeMeta] =
+    const [weekRows, todayRow, balances, pendingHr, payroll, employeeMeta, tomorrow] =
       await Promise.all([
       this.prisma.timeGateTimesheetDay.findMany({
         where: {
@@ -736,6 +735,7 @@ export class EmployeePortalService {
           company: { select: { countryCode: true } },
         },
       }),
+      this.getTodaySchedule(user, new Date(now.getTime() + 24 * 60 * 60 * 1000)).catch(() => null),
     ]);
 
     const weekWorkedMinutes = weekRows.reduce((sum, r) => sum + r.workedMinutes, 0);
@@ -768,6 +768,7 @@ export class EmployeePortalService {
           }
         : null,
       leaveRemaining,
+      tomorrow,
       pendingHrCount: pendingHr.meta.total,
       latestPayroll: payroll.latest,
       currencyCode: this.resolveEmployeeCurrency(

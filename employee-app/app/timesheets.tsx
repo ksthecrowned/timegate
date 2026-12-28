@@ -3,13 +3,13 @@ import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '@/components/ui/Text';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { Brand, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { ScreenLayout } from '@/components/ScreenLayout';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
@@ -143,7 +143,7 @@ export default function TimesheetsScreen() {
         />
       ) : (
         <View style={styles.list}>
-          <View style={[styles.summary, { backgroundColor: theme.primary }]}>
+          <View style={[styles.summary, { backgroundColor: Brand.primary }]}>
             <Text style={styles.summaryLabel}>{STRINGS.timesheets.worked}</Text>
             <Text style={styles.summaryValue}>{formatHours(periodTotal)}</Text>
           </View>

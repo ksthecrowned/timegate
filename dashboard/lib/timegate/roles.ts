@@ -4,7 +4,7 @@ export const DASHBOARD_ROLES = ['ADMIN', 'MANAGER', 'EMPLOYEE'] as const satisfi
 
 const ROLE_LABELS: Record<TimeGateRole, string> = {
   ADMIN: 'Administrateur',
-  MANAGER: 'Manager',
+  MANAGER: 'Responsable',
   EMPLOYEE: 'Employé',
 }
 

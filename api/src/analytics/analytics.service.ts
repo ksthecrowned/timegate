@@ -20,7 +20,7 @@ export class AnalyticsService {
 
   async track(dto: TrackAnalyticsEventDto, user: JwtUser) {
     if (!user.companyId) {
-      throw new ForbiddenException('Company required');
+      throw new ForbiddenException('Organisation requise');
     }
     if (!TRACKED_EVENTS.includes(dto.event as TrackedEvent)) {
       // Accept silently for forward-compat client versions, but do not persist unknown events.
@@ -44,7 +44,7 @@ export class AnalyticsService {
       !user.companyId ||
       (user.role !== TimeGateUserRole.ADMIN && user.role !== TimeGateUserRole.MANAGER)
     ) {
-      throw new ForbiddenException('Manager access required');
+      throw new ForbiddenException('Accès réservé aux responsables');
     }
 
     const days = Math.min(90, Math.max(1, daysRaw ?? 30));

@@ -1,16 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   View,
-  Text,
   ScrollView,
   Pressable,
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
+import { Text } from '@/components/ui/Text';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useColorScheme } from 'react-native';
-import { Colors, MinTouchTarget, Spacing } from '@/constants/theme';
+import { Brand, Colors, MinTouchTarget, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { ScreenLayout } from '@/components/ScreenLayout';
 import { FilterChips } from '@/components/ui/FilterChips';
@@ -129,7 +129,7 @@ export default function ShiftSwapsScreen() {
             minWidth: MinTouchTarget,
             minHeight: MinTouchTarget,
             borderRadius: MinTouchTarget / 2,
-            backgroundColor: colors.primary,
+            backgroundColor: Brand.primary,
             alignItems: 'center',
             justifyContent: 'center',
           }}

@@ -2,7 +2,7 @@
 
 **Date** : 2026-09-24  
 **Statut** : **shippable** — suite unit + UC-20 API  
-**Feuille de route** : [`feuille-de-route-multisecteurs.md`](./feuille-de-route-multisecteurs.md)
+**Feuille de route** : [`feuille-de-route-multisecteurs.md`](../../archives/pilote/feuille-de-route-multisecteurs.md)
 
 ## Objectif
 

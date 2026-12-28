@@ -16,6 +16,16 @@ export interface Column<T> {
   className?: string
 }
 
+/** Pagination pilotée par l’API (`meta`) — pas de slice client sur `data`. */
+export type ServerPaginationProps = {
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+  onPageChange: (page: number) => void
+  onPageSizeChange?: (limit: number) => void
+}
+
 interface DataTableProps<T> {
   data: T[]
   columns: Column<T>[]
@@ -34,6 +44,8 @@ interface DataTableProps<T> {
   /** Id de la ligne développée (détail sous la ligne). */
   expandedRowId?: string | null
   renderExpandedRow?: (row: T) => React.ReactNode
+  /** Si défini : page courante = `data` déjà paginée côté API. */
+  serverPagination?: ServerPaginationProps
 }
 
 const toolbarBtnClass =
@@ -68,9 +80,10 @@ export default function DataTable<T extends Record<string, unknown>>({
   data, columns, searchPlaceholder = 'Recherche...', pageSize: defaultPageSize = 20,
   emptyMessage = 'Aucune donnée disponible.', actions, entityLabel = 'entrées', tableId = 'table',
   apiBaseUrl, periodeRange, loading = false, onRowClick, selectedRowId, rowIdKey = 'id' as keyof T,
-  expandedRowId = null, renderExpandedRow,
+  expandedRowId = null, renderExpandedRow, serverPagination,
 }: DataTableProps<T>) {
   const safeData = data ?? []
+  const serverMode = Boolean(serverPagination)
   const [search, setSearch] = useState('')
   const [colFilters, setColFilters] = useState<Record<string, string>>({})
   const [openFilter, setOpenFilter] = useState<string | null>(null)
@@ -82,6 +95,9 @@ export default function DataTable<T extends Record<string, unknown>>({
   const [exportingCSV, setExportingCSV] = useState(false)
   const [exportingPDF, setExportingPDF] = useState(false)
   const [error, setError] = useState('')
+
+  const activePage = serverMode ? serverPagination!.page : page
+  const activePageSize = serverMode ? serverPagination!.limit : pageSize
 
   const filtered = useMemo(() => {
     let rows = safeData
@@ -100,19 +116,43 @@ export default function DataTable<T extends Record<string, unknown>>({
     })
   }, [filtered, sortKey, sortDir])
 
-  const totalPages = Math.max(1, Math.ceil(sorted.length/pageSize))
-  const paginated = sorted.slice((page-1)*pageSize, page*pageSize)
-  const from = sorted.length===0?0:(page-1)*pageSize+1
-  const to = Math.min(page*pageSize, sorted.length)
+  const totalCount = serverMode ? serverPagination!.total : sorted.length
+  const totalPages = serverMode
+    ? Math.max(1, serverPagination!.totalPages || Math.ceil(totalCount / activePageSize) || 1)
+    : Math.max(1, Math.ceil(sorted.length / activePageSize))
+  const paginated = serverMode
+    ? sorted
+    : sorted.slice((activePage - 1) * activePageSize, activePage * activePageSize)
+  const from =
+    totalCount === 0 ? 0 : (activePage - 1) * activePageSize + 1
+  const to = Math.min(activePage * activePageSize, totalCount)
 
-  const handleSort = (key:string) => { if(sortKey===key) setSortDir(d=>d==='asc'?'desc':'asc'); else{setSortKey(key);setSortDir('asc')} setPage(1) }
+  const goToPage = (next: number) => {
+    if (serverMode) serverPagination!.onPageChange(next)
+    else setPage(next)
+  }
+
+  const changePageSize = (next: number) => {
+    if (serverMode) {
+      serverPagination!.onPageSizeChange?.(next)
+      return
+    }
+    setPageSize(next)
+    setPage(1)
+  }
+
+  const handleSort = (key:string) => {
+    if(sortKey===key) setSortDir(d=>d==='asc'?'desc':'asc')
+    else{setSortKey(key);setSortDir('asc')}
+    if (!serverMode) setPage(1)
+  }
 
   // Page numbers to show
   const pageNums: number[] = []
   if(totalPages<=7) { for(let i=1;i<=totalPages;i++) pageNums.push(i) }
-  else if(page<=4) { for(let i=1;i<=7;i++) pageNums.push(i) }
-  else if(page>=totalPages-3) { for(let i=totalPages-6;i<=totalPages;i++) pageNums.push(i) }
-  else { for(let i=page-3;i<=page+3;i++) pageNums.push(i) }
+  else if(activePage<=4) { for(let i=1;i<=7;i++) pageNums.push(i) }
+  else if(activePage>=totalPages-3) { for(let i=totalPages-6;i<=totalPages;i++) pageNums.push(i) }
+  else { for(let i=activePage-3;i<=activePage+3;i++) pageNums.push(i) }
 
 
   const exportCSV = async () => {
@@ -158,11 +198,11 @@ export default function DataTable<T extends Record<string, unknown>>({
       <div className="py-4 md:py-5 px-3 rounded-xl">
 
         {/* Toolbar */}
-        <div className="flex items-center space-x-2 mb-4">
-          <div className="flex-1">
-            <div className="relative max-w-xs">
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+            <div className="relative sm:max-w-xs">
               <label className="sr-only">Search</label>
-              <input type="text" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}
+              <input type="text" value={search} onChange={e=>{setSearch(e.target.value);if(!serverMode) setPage(1)}}
                 className={`ps-9 ${toolbarInputClass}`}
                 placeholder={searchPlaceholder} />
               <div className="absolute inset-y-0 start-0 flex items-center pointer-events-none ps-3">
@@ -172,19 +212,24 @@ export default function DataTable<T extends Record<string, unknown>>({
               </div>
             </div>
           </div>
-          <div className="flex items-center justify-end space-x-2">
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
             {/* Refresh */}
-            <button type="button" onClick={()=>{setSearch('');setColFilters({});setPage(1)}}
+            <button type="button" onClick={()=>{setSearch('');setColFilters({});if(!serverMode) setPage(1)}}
               className={toolbarBtnClass}>
               <svg className="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                 <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>
               </svg>
             </button>
             {/* Page size */}
-            <select value={pageSize} onChange={e=>{setPageSize(Number(e.target.value));setPage(1)}}
+            <div className="w-24 shrink-0">
+            <select
+              value={activePageSize}
+              onChange={e=>changePageSize(Number(e.target.value))}
+              disabled={serverMode && !serverPagination?.onPageSizeChange}
               className={`pe-8 ${toolbarInputClass}`}>
               {[10,15,20,25,50].map(n=><option key={n} value={n}>{n}</option>)}
             </select>
+            </div>
             {/* Export CSV */}
             <button
               type="button"
@@ -234,7 +279,7 @@ export default function DataTable<T extends Record<string, unknown>>({
                                   <div className="fixed inset-0 z-10" onClick={()=>setOpenFilter(null)}/>
                                   <div className="absolute z-20 tg-card shadow-md p-2 mt-2" style={{minWidth:160}}>
                                     <div className="max-w-sm flex gap-x-2">
-                                      <input type="text" autoFocus value={colFilters[String(col.key)]??''} onChange={e=>{setColFilters(f=>({...f,[String(col.key)]:e.target.value}));setPage(1)}}
+                                      <input type="text" autoFocus value={colFilters[String(col.key)]??''} onChange={e=>{setColFilters(f=>({...f,[String(col.key)]:e.target.value}));if(!serverMode) setPage(1)}}
                                         className="py-1 px-2.5 block w-full border border-slate-200/80 rounded-md text-[13px] bg-surface focus:border-primary focus:ring-primary dark:bg-surface-dark dark:border-border-dark dark:text-slate-200 dark:placeholder-slate-500"
                                         placeholder={col.filterPlaceholder??col.label.toLowerCase()}/>
                                     </div>
@@ -304,17 +349,17 @@ export default function DataTable<T extends Record<string, unknown>>({
         {/* Pagination */}
         <div className="flex items-center mt-4">
           <div className="flex items-center space-x-1">
-            <button onClick={()=>setPage(p=>Math.max(1,p-1))} disabled={page===1}
+            <button type="button" onClick={()=>goToPage(Math.max(1,activePage-1))} disabled={activePage===1}
               className={pageBtnClass}>
               <span>«</span>
             </button>
             {pageNums.map(pg=>(
-              <button key={pg} onClick={()=>setPage(pg)}
-                className={`${pageBtnClass} ${pg===page ? pageBtnActiveClass : ''}`}>
+              <button type="button" key={pg} onClick={()=>goToPage(pg)}
+                className={`${pageBtnClass} ${pg===activePage ? pageBtnActiveClass : ''}`}>
                 {pg}
               </button>
             ))}
-            <button onClick={()=>setPage(p=>Math.min(totalPages,p+1))} disabled={page===totalPages}
+            <button type="button" onClick={()=>goToPage(Math.min(totalPages,activePage+1))} disabled={activePage===totalPages || totalCount===0}
               className={pageBtnClass}>
               <span>»</span>
             </button>
@@ -324,9 +369,9 @@ export default function DataTable<T extends Record<string, unknown>>({
               <SkeletonBlock className="inline-block h-3 w-48 rounded-full align-middle" />
             ) : (
               <>
-                Affichage <span className="font-semibold">{from}</span> sur{' '}
-                <span className="font-semibold">{to}</span> des{' '}
-                <span className="font-semibold">{sorted.length}</span> {entityLabel}
+                Affichage <span className="font-semibold">{from}</span>–
+                <span className="font-semibold">{to}</span> sur{' '}
+                <span className="font-semibold">{totalCount}</span> {entityLabel}
               </>
             )}
           </div>

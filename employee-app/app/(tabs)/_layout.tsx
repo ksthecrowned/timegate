@@ -1,5 +1,7 @@
+import { brandFont } from '@/components/ui/Text';
 import { Colors, MinTouchTarget } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
+import { isModuleEnabled } from '@/lib/modules';
 import { openRootDrawer } from '@/lib/openDrawer';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
@@ -10,7 +12,7 @@ export default function TabsLayout() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
   const insets = useSafeAreaInsets();
-  const tabBarHeight = Math.max(56, MinTouchTarget) + Math.max(insets.bottom, 8);
+  const tabBarHeight = Math.max(62, MinTouchTarget) + Math.max(insets.bottom, 8);
 
   return (
     <Tabs
@@ -26,8 +28,9 @@ export default function TabsLayout() {
           paddingTop: 6,
         },
         tabBarLabelStyle: {
-          fontWeight: '600',
+          fontFamily: brandFont('600'),
           fontSize: 11,
+          lineHeight: 16,
         },
         tabBarItemStyle: {
           minHeight: MinTouchTarget,
@@ -59,6 +62,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="messages"
         options={{
+          // `href: null` retire l'onglet de la barre.
+          href: isModuleEnabled('messages') ? undefined : null,
           title: STRINGS.messages.title,
           tabBarAccessibilityLabel: STRINGS.messages.title,
           tabBarIcon: ({ color, size }) => (
@@ -70,6 +75,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="shift-swaps"
         options={{
+          href: isModuleEnabled('shift_swaps') ? undefined : null,
           title: 'Échanges',
           tabBarAccessibilityLabel: STRINGS.swaps.title,
           tabBarIcon: ({ color, size }) => (

@@ -1,0 +1,80 @@
+/* TimeGate : kit réseaux sociaux. Chaque <section> est exportée en PNG à sa taille exacte. */
+@font-face { font-family: "Red Hat Display"; src: url("../marque/polices/red-hat-display-latin-wght-normal.woff2") format("woff2"); font-weight: 300 900; }
+:root { --nuit: #0b1f4b; --azur: #1273eb; --ciel: #cfe4ff; --corail: #ff5a3c; --gris: #4a5a7d; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sprite { position: absolute; width: 0; height: 0; }
+body { font: 500 34px/1.3 "Red Hat Display", "Segoe UI", sans-serif; color: var(--nuit); background: #dfe3ea; padding: 40px; display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; }
+section { position: relative; overflow: hidden; flex: none; }
+section > * { position: relative; }
+.scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+h1, h2, strong, b { font-weight: 800; }
+h1, h2 { letter-spacing: -0.04em; line-height: 1; text-wrap: balance; }
+.logo { display: block; }
+.corail { background: var(--corail); } .azur { background: var(--azur); color: #fff; } .nuit { background: var(--nuit); color: #fff; } .blanc { background: #fff; } .ciel { background: var(--ciel); }
+.profil { background: var(--azur); }
+
+/* Couvertures */
+.cov .txt { position: absolute; }
+.cov .logo { height: 52px; margin-bottom: 34px; }
+.cov p { color: var(--ciel); }
+.fb .txt { left: 310px; top: 62px; width: 560px; } .fb h1 { font-size: 78px; } .fb p { margin-top: 24px; font-size: 32px; }
+.li .txt { left: 470px; top: 84px; width: 1000px; } .li h1 { font-size: 82px; } .li p { margin-top: 20px; font-size: 32px; }
+.lp .txt { left: 520px; top: 52px; width: 520px; } .lp h1 { font-size: 60px; } .lp .logo { height: 40px; margin-bottom: 24px; }
+.xx .txt { left: 90px; top: 62px; width: 780px; } .xx h1 { font-size: 80px; } .xx .logo { height: 46px; margin-bottom: 26px; }
+.og .txt { left: 70px; top: 64px; width: 640px; } .og h1 { font-size: 88px; }
+
+/* Publications */
+.post { padding: 80px 76px; }
+.post > .logo { position: absolute; right: 76px; bottom: 46px; height: 54px; }
+.heure { font-size: 250px; font-weight: 900; letter-spacing: -0.06em; line-height: 0.8; color: #fff; margin-left: -10px; white-space: nowrap; }
+.post h1 { margin-top: 46px; font-size: 92px; }
+.post h2 { font-size: 104px; }
+.dit { text-wrap: balance; margin-top: 30px; font-size: 42px; line-height: 1.25; }
+.azur h2 { font-size: 84px; }
+.quarts { display: flex; align-items: flex-end; gap: 40px; margin-top: 42px; }
+.quarts p { width: 330px; font-size: 44px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+.grille { display: block; height: 560px; margin-left: -35px; flex: none; }
+.total { margin-top: 26px; font-size: 76px; font-weight: 800; letter-spacing: -0.03em; line-height: 0.95; }
+.total strong { font-size: 250px; font-weight: 900; letter-spacing: -0.04em; line-height: 0.8; margin-right: 8px; }
+.suite { margin-top: 20px; font-size: 42px; font-weight: 700; }
+.note { position: absolute; left: 0; font-size: 25px; margin-top: 22px; color: #fff; }
+.blanc ol { list-style: none; display: grid; gap: 38px; }
+.blanc li { display: grid; grid-template-columns: 340px 1fr; gap: 52px; align-items: center; }
+.blanc li svg { width: 340px; display: block; }
+.blanc li b { display: block; font-size: 84px; letter-spacing: -0.045em; line-height: 1; white-space: nowrap; margin-left: 0; }
+.blanc li span { display: block; margin-top: 14px; font-size: 36px; line-height: 1.25; color: var(--gris); }
+.ciel h2 { font-size: 108px; }
+.ciel .tel { position: absolute; left: 500px; top: 560px; width: 500px; transform: rotate(6deg); }
+.ciel .dit { width: 370px; }
+.ciel > .logo { right: auto; left: 76px; }
+.tel text { font-family: inherit; fill: var(--nuit); }
+.tel .t0 { font-size: 8.2px; font-weight: 800; letter-spacing: -0.03em; }
+.tel .t1 { font-size: 6.4px; font-weight: 500; }
+.tel .t2 { font-size: 7px; font-weight: 800; text-anchor: end; }
+.tel .t3 { font-size: 6.4px; font-weight: 600; fill: #fff; }
+.tel .t4 { font-size: 19px; font-weight: 900; letter-spacing: -0.05em; fill: #fff; }
+.tel .t5 { font-size: 7px; font-weight: 800; text-anchor: middle; }
+.zero { margin: 60px -30px 0; padding: 48px 50px 44px; border-radius: 40px; background: var(--ciel); color: var(--nuit); }
+.zero p { font-size: 50px; font-weight: 700; }
+.zero strong { display: block; font-size: 280px; font-weight: 900; letter-spacing: -0.055em; line-height: 0.95; white-space: nowrap; }
+.zero small { font-size: 100px; font-weight: 800; letter-spacing: -0.03em; }
+.tel-no { font-size: 38px; margin-top: 44px; }
+.post .zero { margin-top: 90px; padding: 60px 50px; } .post .zero strong { font-size: 340px; }
+.post .tel-no { position: absolute; left: 76px; bottom: 44px; margin: 0; }
+.tel-no strong { display: block; font-size: 56px; letter-spacing: -0.03em; line-height: 1.15; white-space: nowrap; }
+
+/* Stories */
+.story { padding: 270px 76px 330px; }
+.story h1 { margin-top: 50px; font-size: 100px; }
+.story h2 { font-size: 128px; }
+.story > .logo { position: absolute; left: 76px; bottom: 210px; height: 66px; }
+.story .dit { font-size: 50px; margin-top: 50px; }
+.story .zero { margin-top: 80px; }
+.story .tel-no { margin-top: 60px; } .story .tel-no strong { font-size: 84px; }
+.tab { width: 560px; margin: 70px auto 0; background: var(--nuit); border-radius: 60px; padding: 28px; }
+.ecran { background: #eef5ff; border-radius: 36px; padding: 44px 20px 50px; display: grid; justify-items: center; line-height: 1.1; }
+.ecran svg { width: 350px; }
+.ecran b { margin-top: 26px; font-size: 46px; font-weight: 700; }
+.ecran strong { font-size: 118px; font-weight: 900; letter-spacing: -0.05em; white-space: nowrap; }
+.ecran span { margin-top: 10px; padding: 12px 30px; border-radius: 99px; background: var(--corail); font-size: 36px; font-weight: 800; white-space: nowrap; }

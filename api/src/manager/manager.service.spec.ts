@@ -1,8 +1,14 @@
 import { describe, expect, mock, test } from 'bun:test';
 import { EmployeeStatus, TimeGateUserRole } from '@prisma/client';
 import { dateToMinutesInTimeZone } from '../common/utils/punch-time.util';
+import { ManagerScopeService } from './manager-scope.service';
 import { ManagerService } from './manager.service';
 import { ManagerTeamTodayQueryDto } from './dto/manager-query.dto';
+
+/** Responsable sans restriction de site : capacité « scoped_managers » désactivée. */
+function buildScope(prisma: any) {
+  return new ManagerScopeService(prisma, { hasCapability: mock(async () => false) } as any);
+}
 
 function buildService(shiftStartMin: number, shiftEndMin?: number) {
   const employee = {
@@ -38,7 +44,7 @@ function buildService(shiftStartMin: number, shiftEndMin?: number) {
     })),
   } as any;
 
-  return new ManagerService(prisma, holidayCalendar, attendance, punchWindows);
+  return new ManagerService(prisma, holidayCalendar, attendance, punchWindows, buildScope(prisma));
 }
 
 function currentMinutes(): number {
@@ -133,6 +139,7 @@ describe('ManagerService teamToday status boundaries', () => {
           shiftEndMin: 17 * 60,
         })),
       } as any,
+      buildScope(prisma),
     );
 
     const result = await service.teamToday(new ManagerTeamTodayQueryDto(), MANAGER_USER);

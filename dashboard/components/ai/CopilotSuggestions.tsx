@@ -1,5 +1,6 @@
 'use client'
 
+import { isModuleEnabled } from '@/lib/modules'
 import { useSession } from 'next-auth/react'
 
 const SUGGESTIONS = [
@@ -27,11 +28,15 @@ const ADMIN_SUGGESTIONS = [
     prompt:
       'Donne-moi un bilan RH de l’organisation : effectifs, présence, congés, et ce qui cloche.',
   },
-  {
-    label: 'Paie & risques',
-    prompt:
-      'Comment se porte la paie en ce moment ? Impayés, retards de cycle, points de vigilance.',
-  },
+  ...(isModuleEnabled('payroll')
+    ? [
+        {
+          label: 'Paie & risques',
+          prompt:
+            'Comment se porte la paie en ce moment ? Impayés, retards de cycle, points de vigilance.',
+        },
+      ]
+    : []),
 ]
 
 export default function CopilotSuggestions({ onSelect }: { onSelect: (text: string) => void }) {

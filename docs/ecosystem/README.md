@@ -16,7 +16,6 @@ glossary.md                 # Termes métier
 integrations/               # Flux cross-package
 reference/                  # Cartes (env, modules, skills)
 projects/                   # Fiche 1 page par package
-specs/                      # Designs validés (ce système docs)
 ```
 
 ## Packages
@@ -33,4 +32,4 @@ specs/                      # Designs validés (ce système docs)
 
 Mettre à jour ce hub quand un flux cross-package change (auth, face/kiosk, envelope, env).  
 Les conventions locales restent dans chaque package (`.skills/`, docs techniques).  
-Specs produit / pilote restent dans `../superpowers/`, `../pilot/`, `../metier/`, etc.
+Le reste de la documentation est indexé dans [`../README.md`](../README.md).

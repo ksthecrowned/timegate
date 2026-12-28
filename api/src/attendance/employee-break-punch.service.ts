@@ -100,7 +100,7 @@ export class EmployeeBreakPunchService {
 
     if (branch.latitude == null || branch.longitude == null) {
       throw new BadRequestException(
-        'Géolocalisation du site non configurée. Reprise via kiosk uniquement.',
+        'Géolocalisation du site non configurée. Reprise à la borne uniquement.',
       );
     }
 
@@ -136,7 +136,7 @@ export class EmployeeBreakPunchService {
       select: { id: true },
     });
     if (!kiosk) {
-      throw new BadRequestException('Aucun kiosk actif sur votre site.');
+      throw new BadRequestException('Aucune borne active sur votre site.');
     }
 
     const { message } = await this.punchRecorder.recordEvent({

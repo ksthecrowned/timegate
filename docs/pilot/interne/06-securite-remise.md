@@ -33,7 +33,7 @@ Puis commit dédié + rotation `AUTH_SECRET` / URL si besoin.
 ## Données personnelles & biométrie
 
 - Informer le client : pointage facial = **données biométriques**.
-- Prévoir notice employés + base légale (responsabilité **client** en tant que responsable de traitement).
+- Remettre la notice [`06-information-employes.md`](../remise-client/06-information-employes.md) + base légale (responsabilité **client** en tant que responsable de traitement).
 - Staging : préférer **données fictives** (seed) ou employés volontaires informés.
 - Rétention photos : configurable côté tenant (ne pas laisser illimitée en pilote).
 

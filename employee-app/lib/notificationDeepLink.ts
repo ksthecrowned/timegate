@@ -1,3 +1,5 @@
+import { isModuleEnabled } from '@/lib/modules';
+
 /**
  * Maps notification type (+ optional meta/data) to an in-app route.
  * Used by the notifications list and push tap handlers.
@@ -43,6 +45,7 @@ export function resolveNotificationHref(input: NotificationNavInput): string {
     case 'HR_DOCUMENT_MISSING':
       return '/contracts';
     case 'MESSAGE_RECEIVED': {
+      if (!isModuleEnabled('messages')) return '/notifications';
       const conversationId =
         typeof data.conversationId === 'string' ? data.conversationId : null;
       return conversationId ? `/messages/${conversationId}` : '/messages';

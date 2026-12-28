@@ -1,3 +1,5 @@
+import { isModuleEnabled } from '@/lib/modules'
+
 /** Libellés FR pour les types de notification TimeGate. */
 const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   PUNCH_CHECK_IN: 'Pointage — entrée',
@@ -12,7 +14,7 @@ const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   UNCLOSED_CHECK_IN_REMINDER: 'Rappel — sortie oubliée',
   BREAK_RESUME_REMINDER: 'Rappel — reprise après pause',
   BREAK_OVERRUN: 'Pause dépassée',
-  KIOSK_OFFLINE: 'Kiosque hors ligne',
+  KIOSK_OFFLINE: 'Borne hors ligne',
   VERIFY_FAILURE_SPIKE: 'Pic d’échecs de vérification',
   SUBSCRIPTION_TRIAL_REMINDER: 'Abonnement — rappel essai',
   SUBSCRIPTION_EXPIRING: 'Abonnement — expiration proche',
@@ -32,7 +34,7 @@ const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   PAYROLL_OVERDUE: 'Paie — paiement en retard',
   ASSIGNMENT_EXPIRING: 'Affectation bientôt terminée',
   MISSION_NO_PUNCH: 'Mission sans pointage',
-  ANOMALY_BEFORE_PAYROLL: 'Anomalies avant clôture paie',
+  ANOMALY_BEFORE_PAYROLL: 'Anomalies avant clôture du mois',
 }
 
 export type NotificationRuleGroupId =
@@ -59,6 +61,14 @@ const NOTIFICATION_GROUPS: NotificationRuleGroup[] = [
 
 export function notificationTypeLabel(type: string): string {
   return NOTIFICATION_TYPE_LABELS[type] ?? type.replaceAll('_', ' ').toLowerCase()
+}
+
+/** Les alertes d'un module masqué n'ont pas à être réglées par le client. */
+export function isNotificationTypeVisible(type: string): boolean {
+  if (type.startsWith('PAYROLL_')) return isModuleEnabled('payroll')
+  if (type === 'MESSAGE_RECEIVED') return isModuleEnabled('messages')
+  if (type === 'MISSION_NO_PUNCH') return isModuleEnabled('client_missions')
+  return true
 }
 
 export function notificationTypeGroup(type: string): NotificationRuleGroupId {

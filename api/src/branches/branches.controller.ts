@@ -21,7 +21,7 @@ export class BranchesController {
   @Post()
   create(@Body() dto: CreateBranchDto, @CurrentUser() user: JwtUser) {
     if (!user.companyId) {
-      throw new BadRequestException('Authenticated user is not linked to a company');
+      throw new BadRequestException('Ce compte n’est lié à aucune organisation');
     }
     return this.branches.create(dto, user.companyId);
   }

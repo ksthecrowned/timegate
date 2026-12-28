@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/ui/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
-import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { Brand, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { ScreenLayout } from '@/components/ScreenLayout';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
@@ -140,7 +141,7 @@ export default function MessagesTabScreen() {
             </Text>
             {row.unread ? (
               <View
-                style={[styles.dot, { backgroundColor: theme.primary }]}
+                style={[styles.dot, { backgroundColor: Brand.primary }]}
                 accessibilityLabel="Non lu"
               />
             ) : null}

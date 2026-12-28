@@ -2,16 +2,17 @@ import {
   Pressable,
   Alert,
   View,
-  Text,
   ScrollView,
   StyleSheet,
 } from 'react-native';
+import { Text } from '@/components/ui/Text';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useColorScheme } from 'react-native';
-import { Colors, Spacing } from '@/constants/theme';
+import { Brand, Colors, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { removeToken } from '@/lib/api';
+import { isModuleEnabled } from '@/lib/modules';
 import { dispatchLogout } from '@/lib/authEvents';
 import { getMeCached } from '@/lib/meCache';
 import { useEffect, useState } from 'react';
@@ -58,11 +59,15 @@ const menuSections: { title: string; items: MenuItem[] }[] = [
         icon: 'timer-outline',
         href: '/timesheets',
       },
-      {
-        label: STRINGS.more.myPayroll,
-        icon: 'wallet-outline',
-        href: '/payroll',
-      },
+      ...(isModuleEnabled('payroll')
+        ? [
+            {
+              label: STRINGS.more.myPayroll,
+              icon: 'wallet-outline' as const,
+              href: '/payroll',
+            },
+          ]
+        : []),
       {
         label: STRINGS.more.pendingHr,
         icon: 'hourglass-outline',
@@ -177,7 +182,7 @@ export function DrawerMenu({ onNavigate }: DrawerMenuProps) {
           },
         ]}
       >
-        <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+        <View style={[styles.avatar, { backgroundColor: Brand.primary }]}>
           <Text style={styles.avatarText}>
             {profile ? initials(profile) : '…'}
           </Text>

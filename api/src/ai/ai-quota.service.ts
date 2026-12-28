@@ -65,7 +65,7 @@ export class AiQuotaService {
   async assertCanUseCopilot(companyId: string, estimatedTokens = 0) {
     const summary = await this.getUsageSummary(companyId);
     if (!summary.enabled) {
-      throw new ForbiddenException('Le copilote IA n’est pas activé pour votre abonnement.');
+      throw new ForbiddenException('L’assistant IA n’est pas compris dans votre abonnement.');
     }
     if (summary.unlimited || summary.quotaTokens === null) return summary;
     if (summary.usedTokens + estimatedTokens > summary.quotaTokens) {

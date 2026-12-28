@@ -113,7 +113,7 @@ export default function ManagerLeavesCalendarPage() {
   return (
     <div className="space-y-4" data-tour="manager-leaves">
       <PageHeader
-        breadcrumbs={[{ label: 'Manager', href: '/' }, { label: 'Absences équipe' }]}
+        breadcrumbs={[{ label: 'Équipe', href: '/' }, { label: 'Absences équipe' }]}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/planning" className={secondaryBtnClass}>
@@ -121,7 +121,7 @@ export default function ManagerLeavesCalendarPage() {
               Planning prévu
             </Link>
             <Link href="/manager/inbox" className={secondaryBtnClass}>
-              Boite de réception
+              Boîte de réception
             </Link>
           </div>
         }

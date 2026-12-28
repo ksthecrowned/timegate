@@ -10,7 +10,7 @@ Valider que TimeGate répond au besoin **pointage de confiance + RH de terrain**
 
 | Paramètre | Valeur suggérée |
 |-----------|-----------------|
-| Durée | **2 à 4 semaines** |
+| Durée | **30 jours** |
 | Sites | **1** (éventuellement 2 branches en lecture) |
 | Utilisateurs | **5–20 employés**, 1–2 managers, 1 admin |
 | Données | Org démo seed **ou** org dédiée isolée (préférable) |
@@ -29,14 +29,15 @@ Valider que TimeGate répond au besoin **pointage de confiance + RH de terrain**
 
 ## Exclu / hors scope (sauf accord écrit)
 
+- Paie, échanges de poste, messagerie et missions client : modules masqués pendant l’essai
 - Remplacement de la paie officielle ou export comptable définitif
 - Intégrations legacy (ADP, Sage, etc.)
 - **Intégration SIRH** (interfaçage API TimeGate ↔ SIRH client) — **noté, pas prioritaire** ; à rouvrir après un pilote terrain réussi
 - Accès client à l’API brute / Swagger / Console plateforme (réservé TimeGate ou intégrateur futur)
 - White-label / impersonation / Stripe
-- Shifts qui **chevauchent minuit** (limitation connue v1)
+- Équipes de nuit : possibles, à vérifier ensemble avant de compter dessus
 - Déploiement multi-pays / multi-fuseaux non validés
-- Usage biométrique **sans** notice / accord employés (responsabilité client)
+- Usage biométrique **sans** information des employés ([modèle fourni](./06-information-employes.md))
 
 ## Phases recommandées
 

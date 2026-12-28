@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, TextInput, Pressable, View } from "react-native";
+import { StyleSheet, Pressable, View } from "react-native";
+import type { TextInput as NativeTextInput } from "react-native";
+import { Text, TextInput } from "@/components/ui/Text";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -30,7 +32,7 @@ export default function VerifyCodeScreen() {
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
-  const inputRef = useRef<TextInput | null>(null);
+  const inputRef = useRef<NativeTextInput | null>(null);
 
   useEffect(() => {
     inputRef.current?.focus();

@@ -46,7 +46,7 @@ export class AttendanceDaysService {
     const branchId = query.resolvedBranchId();
 
     if (query.from && query.to && new Date(query.from) > new Date(query.to)) {
-      throw new BadRequestException('Invalid date range: from must be before to');
+      throw new BadRequestException('Période invalide : la date de début doit précéder la date de fin');
     }
 
     const where: Prisma.AttendanceWhereInput = {
@@ -161,10 +161,10 @@ export class AttendanceDaysService {
 
   private async fetchExportRows(query: ExportAttendanceDaysQueryDto, user?: JwtUser) {
     if (!query.from || !query.to) {
-      throw new BadRequestException('from and to are required');
+      throw new BadRequestException('Période requise');
     }
     if (new Date(query.from) > new Date(query.to)) {
-      throw new BadRequestException('Invalid date range: from must be before to');
+      throw new BadRequestException('Période invalide : la date de début doit précéder la date de fin');
     }
 
     const companyId = this.resolveCompanyFilter(user);
@@ -248,7 +248,7 @@ export class AttendanceDaysService {
       },
     });
     if (!row) {
-      throw new NotFoundException('Attendance day not found');
+      throw new NotFoundException('Journée introuvable');
     }
     if (user) {
       this.assertCompanyAccess(user, row.companyId ?? row.employee.companyId);
@@ -262,7 +262,7 @@ export class AttendanceDaysService {
       include: { employee: { select: { companyId: true } } },
     });
     if (!existing) {
-      throw new NotFoundException('Attendance day not found');
+      throw new NotFoundException('Journée introuvable');
     }
     const companyId = existing.companyId ?? existing.employee.companyId;
     this.assertCompanyAccess(user, companyId);
@@ -275,16 +275,16 @@ export class AttendanceDaysService {
 
     if (dto.leaveTypeId) {
       const leaveType = await this.prisma.leaveType.findUnique({ where: { id: dto.leaveTypeId } });
-      if (!leaveType) throw new NotFoundException('Leave type not found');
+      if (!leaveType) throw new NotFoundException('Type de congé introuvable');
       if (leaveType.companyId && leaveType.companyId !== companyId) {
-        throw new NotFoundException('Leave type not found');
+        throw new NotFoundException('Type de congé introuvable');
       }
     }
     if (dto.shiftId) {
       const shift = await this.prisma.shiftType.findUnique({ where: { id: dto.shiftId } });
-      if (!shift) throw new NotFoundException('Work schedule not found');
+      if (!shift) throw new NotFoundException('Horaire introuvable');
       if (shift.companyId && shift.companyId !== companyId) {
-        throw new NotFoundException('Work schedule not found');
+        throw new NotFoundException('Horaire introuvable');
       }
     }
 
@@ -338,13 +338,13 @@ export class AttendanceDaysService {
     const from = this.toDateOnly(dto.from);
     const to = this.toDateOnly(dto.to);
     if (from > to) {
-      throw new BadRequestException('Invalid date range: from must be before to');
+      throw new BadRequestException('Période invalide : la date de début doit précéder la date de fin');
     }
 
     const companyId =
       this.resolveCompanyFilter(user) ?? dto.companyId?.trim() ?? undefined;
     if (!companyId) {
-      throw new BadRequestException('companyId is required for this operation');
+      throw new BadRequestException('Organisation requise');
     }
 
     const branchId = dto.branchId;
@@ -711,7 +711,7 @@ export class AttendanceDaysService {
   private assertCompanyAccess(user: JwtUser, companyId: string | null) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 

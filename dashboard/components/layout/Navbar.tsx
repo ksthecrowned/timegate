@@ -492,7 +492,7 @@ export default function Navbar() {
             {/* Breadcrumb */}
             <ol className="ms-3 flex items-center whitespace-nowrap">
               <li className="text-sm font-semibold text-gray-800 truncate dark:text-neutral-400" aria-current="page">
-                Dashboard
+                Tableau de bord
               </li>
             </ol>
             {/* End Breadcrumb */}

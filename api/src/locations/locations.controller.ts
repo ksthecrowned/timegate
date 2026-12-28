@@ -31,7 +31,7 @@ export class LocationsController {
   @Post()
   create(@Body() dto: CreateLocationDto, @CurrentUser() user: JwtUser) {
     if (!user.companyId) {
-      throw new BadRequestException('Authenticated user is not linked to a company');
+      throw new BadRequestException('Ce compte n’est lié à aucune organisation');
     }
     return this.locations.create(dto, user.companyId);
   }

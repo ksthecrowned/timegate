@@ -220,7 +220,7 @@ export class ClientMissionsService {
         resultJson: true,
       },
     });
-    if (!challenge) throw new NotFoundException('Challenge not found');
+    if (!challenge) throw new NotFoundException('Code introuvable');
     if (challenge.redeemedAt) {
       return { status: 'REDEEMED' as const, result: challenge.resultJson ?? null };
     }
@@ -255,7 +255,7 @@ export class ClientMissionsService {
       throw new ForbiddenException('Mission pas encore ouverte');
     }
     if (row.endsAt && row.endsAt.getTime() < now) {
-      throw new ForbiddenException('Mission expiree');
+      throw new ForbiddenException('Mission expirée');
     }
     return row;
   }
@@ -264,7 +264,7 @@ export class ClientMissionsService {
     if (branchId) {
       const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
       if (!branch || branch.companyId !== companyId) {
-        throw new NotFoundException('Branch not found');
+        throw new NotFoundException('Branche introuvable');
       }
       return branch;
     }
@@ -286,7 +286,7 @@ export class ClientMissionsService {
         where: { id: dto.locationId },
       });
       if (!location || location.companyId !== companyId) {
-        throw new NotFoundException('Location not found');
+        throw new NotFoundException('Lieu introuvable');
       }
       if (
         location.type !== TimeGateLocationType.CLIENT_SITE &&
@@ -390,7 +390,7 @@ export class ClientMissionsService {
   }
 
   private requireCompanyId(user: JwtUser): string {
-    if (!user.companyId) throw new ForbiddenException('Company required');
+    if (!user.companyId) throw new ForbiddenException('Organisation requise');
     return user.companyId;
   }
 
@@ -402,10 +402,10 @@ export class ClientMissionsService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (user.companyId !== companyId) {
-      throw new ForbiddenException('Cross-company access denied');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
     if (user.role === TimeGateUserRole.EMPLOYEE) {
-      throw new ForbiddenException('Access denied');
+      throw new ForbiddenException('Accès refusé');
     }
   }
 }

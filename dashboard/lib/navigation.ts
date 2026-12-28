@@ -1,3 +1,4 @@
+import { isHiddenModulePath } from '@/lib/modules'
 import type { TimeGateRole } from '@/lib/timegate/types'
 
 export type NavItem = {
@@ -35,12 +36,12 @@ export const timegateNavSections: NavSection[] = [
     items: [{ label: 'Tableau de bord', href: '/', faIcon: 'fa-solid fa-gauge' }],
   },
   {
-    title: 'Manager',
+    title: 'Équipe',
     roles: ['ADMIN', 'MANAGER'],
     items: [
       { label: 'Centre de contrôle', href: '/manager/control', faIcon: 'fa-solid fa-tower-broadcast' },
       { label: 'Équipe du jour', href: '/manager/team', faIcon: 'fa-solid fa-people-group' },
-      { label: 'Boite de réception', href: '/manager/inbox', faIcon: 'fa-solid fa-inbox' },
+      { label: 'Boîte de réception', href: '/manager/inbox', faIcon: 'fa-solid fa-inbox' },
       { label: 'Absences équipe', href: '/manager/leaves', faIcon: 'fa-solid fa-umbrella-beach' },
     ],
   },
@@ -58,7 +59,7 @@ export const timegateNavSections: NavSection[] = [
             href: '/locations',
             faIcon: 'fa-solid fa-location-dot',
           },
-          { label: 'Bornes / kiosques', href: '/kiosks', faIcon: 'fa-solid fa-tablet-screen-button' },
+          { label: 'Bornes', href: '/kiosks', faIcon: 'fa-solid fa-tablet-screen-button' },
           {
             label: 'Missions client',
             href: '/client-missions',
@@ -183,7 +184,7 @@ export const timegateNavSections: NavSection[] = [
             faIcon: 'fa-solid fa-calendar-day',
           },
           {
-            label: 'Év...ents de pointage',
+            label: 'Événements de pointage',
             href: '/attendance/events',
             faIcon: 'fa-solid fa-list-check',
           },
@@ -244,7 +245,7 @@ export const timegateNavSections: NavSection[] = [
             roles: ['ADMIN'],
           },
           {
-            label: 'Par...tres de pointage',
+            label: 'Paramètres de pointage',
             href: '/organization/attendance-settings',
             faIcon: 'fa-solid fa-sliders',
             roles: ['ADMIN'],
@@ -262,7 +263,7 @@ export const timegateNavSections: NavSection[] = [
             roles: ['ADMIN'],
           },
           {
-            label: 'Analytics produit',
+            label: 'Statistiques d’usage',
             href: '/organization/analytics',
             faIcon: 'fa-solid fa-chart-line',
             roles: ['ADMIN'],
@@ -304,6 +305,7 @@ export const timegateNavSections: NavSection[] = [
 ]
 
 function itemVisible(item: NavItem, role?: TimeGateRole | null): boolean {
+  if (item.href && isHiddenModulePath(item.href)) return false
   if (!item.roles) return true
   if (!role) return false
   return item.roles.includes(role)

@@ -16,8 +16,8 @@ const columns: Column<Subscription>[] = [
     render: (_, row) => row.company?.name ?? row.companyId,
   },
   { key: 'plan', label: 'Plan', sortable: true },
-  { key: 'maxEmployees', label: 'Max emp.' },
-  { key: 'maxKiosks', label: 'Max kiosks' },
+  { key: 'maxEmployees', label: 'Employés max.' },
+  { key: 'maxKiosks', label: 'Bornes max.' },
   {
     key: 'expiresAt',
     label: 'Expiration',

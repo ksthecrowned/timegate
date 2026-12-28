@@ -33,7 +33,7 @@ export default function EmployeePunchEligibilityCard({ employee, bare = false }:
   const canPunch = reasons.length === 0
 
   return (
-    <DetailCard title="Pointage kiosk" bare={bare}>
+    <DetailCard title="Pointage à la borne" bare={bare}>
       <DetailRow
         label="Peut pointer"
         value={

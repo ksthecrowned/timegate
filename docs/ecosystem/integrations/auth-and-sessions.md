@@ -29,6 +29,8 @@
 
 **Authz** : `companyId` résolu côté serveur depuis la DB (JWT strategy) — ne jamais autoriser sur un `companyId` fourni par le client seul.
 
+**Comptes `EMPLOYEE`** : limités à `/employee/*`, `/notifications`, `/planning/calendar` et `/shift-swaps` (leurs propres lignes). Toute autre route de gestion répond 403 (`OperationalAccessGuard`, test UC-21).
+
 ## Dashboards Next.js
 
 | Aspect | dashboard | console |

@@ -18,7 +18,7 @@ export class SubscriptionPlansService {
 
   async findOne(id: string) {
     const plan = await this.prisma.timeGateSubscriptionPlan.findUnique({ where: { id } });
-    if (!plan) throw new NotFoundException('Plan not found');
+    if (!plan) throw new NotFoundException('Offre introuvable');
     return plan;
   }
 
@@ -32,7 +32,7 @@ export class SubscriptionPlansService {
     const code = dto.code.trim().toUpperCase();
     const existing = await this.prisma.timeGateSubscriptionPlan.findUnique({ where: { code } });
     if (existing) {
-      throw new BadRequestException('Plan code already exists');
+      throw new BadRequestException('Ce code d’offre existe déjà');
     }
     return this.prisma.timeGateSubscriptionPlan.create({
       data: {
@@ -56,7 +56,7 @@ export class SubscriptionPlansService {
       const conflict = await this.prisma.timeGateSubscriptionPlan.findFirst({
         where: { code, NOT: { id } },
       });
-      if (conflict) throw new BadRequestException('Plan code already exists');
+      if (conflict) throw new BadRequestException('Ce code d’offre existe déjà');
     }
     return this.prisma.timeGateSubscriptionPlan.update({
       where: { id },

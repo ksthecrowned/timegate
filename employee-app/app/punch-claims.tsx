@@ -3,13 +3,13 @@ import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '@/components/ui/Text';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { Brand, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { ScreenLayout } from '@/components/ScreenLayout';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
@@ -75,7 +75,7 @@ export default function PunchClaimsScreen() {
         onPress={() => router.push('/punch-claim-request' as never)}
         style={({ pressed }) => [
           styles.cta,
-          { backgroundColor: theme.primary, opacity: pressed ? 0.85 : 1 },
+          { backgroundColor: Brand.primary, opacity: pressed ? 0.85 : 1 },
         ]}
       >
         <Ionicons name="add" size={20} color="#fff" />

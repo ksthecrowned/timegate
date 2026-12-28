@@ -98,7 +98,7 @@ export default function KioskForm({
   return (
     <form onSubmit={handleSubmit}>
       <FormCard
-        title="Kiosque"
+        title="Borne"
         footer={
           <>
             {onCancel && (
@@ -140,7 +140,7 @@ export default function KioskForm({
             label={
               <span className="inline-flex items-center gap-1">
                 Emplacement horaire
-                <HintTooltip text="Zone physique optionnelle pour restreindre les employés éligibles au pointage sur ce kiosk (ex. entrée principale, entrepôt). Laissez vide pour tous les employés de la branche." />
+                <HintTooltip text="Zone physique optionnelle pour restreindre les employés éligibles au pointage sur cette borne (ex. entrée principale, entrepôt). Laissez vide pour tous les employés de la branche." />
               </span>
             }
           >
@@ -157,7 +157,7 @@ export default function KioskForm({
           {showActiveToggle && (
             <FormField label="Statut">
               <SwitcherField
-                label="Kiosque actif"
+                label="Borne active"
                 checked={form.isActive ?? true}
                 onCheckedChange={(checked) => setForm((f) => ({ ...f, isActive: checked }))}
               />

@@ -6,9 +6,9 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '@/components/ui/Text';
 import {
   CameraView,
   useCameraPermissions,
@@ -19,7 +19,7 @@ import { useRouter } from 'expo-router';
 
 import { ScreenLayout } from '@/components/ScreenLayout';
 import { PendingDeviceBlock } from '@/components/PendingDeviceBlock';
-import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { Brand, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiError, employeeApi } from '@/lib/api';
@@ -266,7 +266,7 @@ export default function QrPunchScreen() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={STRINGS.qrPunch.grantCamera}
-        style={[styles.btn, { backgroundColor: theme.primary }]}
+        style={[styles.btn, { backgroundColor: Brand.primary }]}
         onPress={() => void requestPermission()}
       >
         <Text style={styles.btnText}>{STRINGS.qrPunch.grantCamera}</Text>
@@ -403,7 +403,7 @@ export default function QrPunchScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={STRINGS.qrPunch.viewAttendance}
                 onPress={() => router.push('/attendance' as never)}
-                style={[styles.btn, { backgroundColor: theme.primary, marginTop: Spacing[3], width: '100%' }]}
+                style={[styles.btn, { backgroundColor: Brand.primary, marginTop: Spacing[3], width: '100%' }]}
               >
                 <Text style={styles.btnText}>{STRINGS.qrPunch.viewAttendance}</Text>
               </Pressable>
@@ -477,7 +477,7 @@ export default function QrPunchScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={STRINGS.qrPunch.syncPending(pendingCount)}
-              style={[styles.btn, { backgroundColor: theme.primary }]}
+              style={[styles.btn, { backgroundColor: Brand.primary }]}
               onPress={() => void runSync()}
             >
               <Text style={styles.btnText}>

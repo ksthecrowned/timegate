@@ -29,7 +29,7 @@ export default function KioskDetailPage() {
     try {
       setKiosk(await getKiosk(id))
     } catch (err) {
-      setError(err instanceof HttpError ? err.message : 'Kiosque introuvable.')
+      setError(err instanceof HttpError ? err.message : 'Borne introuvable.')
     } finally {
       setLoading(false)
     }
@@ -43,7 +43,7 @@ export default function KioskDetailPage() {
     <div>
       <PageHeader
         breadcrumbs={[
-          { label: 'Kiosques', href: '/kiosks' },
+          { label: 'Bornes', href: '/kiosks' },
           { label: kiosk?.name ?? 'Détail' },
         ]}
         action={
@@ -91,7 +91,7 @@ export default function KioskDetailPage() {
                   await deleteKiosk(id)
                   router.push('/kiosks')
                 }}
-                deleteMessage="Ce kiosque sera définitivement supprimé."
+                deleteMessage="Cette borne sera définitivement supprimée."
               />
             </div>
           )

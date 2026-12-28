@@ -1,15 +1,18 @@
 /**
  * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * Based on dashboard design system with teal primary color.
+ * Based on dashboard design system with la charte TimeGate (docs/marque) : Nuit, Azur, Ciel, Corail.
  *
  * Dashboard login CTA: linear-gradient left→right from primary → secondary.
  */
 
 /** Dashboard `@theme` tokens — keep in sync with `dashboard/app/globals.css`. */
 export const Brand = {
-  primary: '#0d9488',
-  secondary: '#0284c7',
-  accent: '#14b8a6',
+  primary: '#1273eb',
+  secondary: '#0b4db3',
+  accent: '#6fb0ff',
+  nuit: '#0b1f4b',
+  ciel: '#cfe4ff',
+  corail: '#ff5a3c',
 } as const;
 
 export const Colors = {
@@ -20,22 +23,22 @@ export const Colors = {
     accent: Brand.accent,
 
     // Surface colors
-    background: '#f8fafc',
-    surface: '#eef2f7',
+    background: '#f7faff',
+    surface: '#eef5ff',
     surfaceCard: '#ffffff',
-    surfaceMuted: '#e2e8f0',
-    surfaceDark: '#0b1120',
-    surfaceCardDark: '#141c2e',
-    surfaceElevatedDark: '#1c2740',
+    surfaceMuted: '#dceaff',
+    surfaceDark: '#081633',
+    surfaceCardDark: '#0e2046',
+    surfaceElevatedDark: '#152c5c',
 
     // Text colors
-    text: '#0f172a', // dark slate
-    textSecondary: '#475569', // stronger for AA on white
+    text: '#0b1f4b', // Nuit
+    textSecondary: '#4a5a7d', // stronger for AA on white
     textMuted: '#64748b',
 
     // Border
-    border: '#e2e8f0',
-    borderDark: '#2d3a52',
+    border: '#dceaff',
+    borderDark: '#264277',
 
     // Semantic
     success: '#059669',
@@ -44,28 +47,28 @@ export const Colors = {
     warningSoft: 'rgba(217, 119, 6, 0.12)',
     danger: '#dc2626',
     dangerSoft: 'rgba(220, 38, 38, 0.12)',
-    info: '#0284c7',
-    infoSoft: 'rgba(2, 132, 199, 0.12)',
+    info: '#0b4db3',
+    infoSoft: 'rgba(18, 115, 235, 0.12)',
   },
   dark: {
-    primary: '#2dd4bf',
-    secondary: '#38bdf8',
-    accent: '#5eead4',
+    primary: '#4f9bff',
+    secondary: '#93c3ff',
+    accent: '#cfe4ff',
 
-    background: '#0f172a',
-    surface: '#1e293b',
-    surfaceCard: '#1e293b',
-    surfaceMuted: '#334155',
-    surfaceDark: '#0f172a',
-    surfaceCardDark: '#0f172a',
-    surfaceElevatedDark: '#1e293b',
+    background: '#081633',
+    surface: '#0e2046',
+    surfaceCard: '#0e2046',
+    surfaceMuted: '#264277',
+    surfaceDark: '#081633',
+    surfaceCardDark: '#081633',
+    surfaceElevatedDark: '#0e2046',
 
     text: '#f8fafc',
-    textSecondary: '#cbd5e1',
-    textMuted: '#94a3b8',
+    textSecondary: '#cfe4ff',
+    textMuted: '#9db4dc',
 
-    border: '#334155',
-    borderDark: '#475569',
+    border: '#264277',
+    borderDark: '#3d5c96',
 
     success: '#34d399',
     successSoft: 'rgba(52, 211, 153, 0.15)',
@@ -73,8 +76,8 @@ export const Colors = {
     warningSoft: 'rgba(251, 191, 36, 0.15)',
     danger: '#f87171',
     dangerSoft: 'rgba(248, 113, 113, 0.15)',
-    info: '#38bdf8',
-    infoSoft: 'rgba(56, 189, 248, 0.15)',
+    info: '#6fb0ff',
+    infoSoft: 'rgba(111, 176, 255, 0.18)',
   },
 } as const;
 
@@ -93,26 +96,6 @@ export const ThemeAliases = {
   backgroundSelected: 'surfaceMuted',
   backgroundSelectedDark: 'surfaceElevatedDark',
 } as const;
-
-export const Fonts = {
-  // Use Comfortaa font from Google Fonts
-  // Will be loaded via useFont hook from @expo-google-fonts/comfortaa
-  ios: {
-    regular: 'Comfortaa_400Regular',
-    medium: 'Comfortaa_500Medium',
-    bold: 'Comfortaa_700Bold',
-  },
-  android: {
-    regular: 'Comfortaa_400Regular',
-    medium: 'Comfortaa_500Medium',
-    bold: 'Comfortaa_700Bold',
-  },
-  web: {
-    regular: 'Comfortaa',
-    medium: 'Comfortaa',
-    bold: 'Comfortaa',
-  },
-};
 
 export const Spacing = {
   px: 1,
@@ -174,10 +157,5 @@ export const Radius = {
   full: 999,
 } as const;
 
-/** Same as dashboard login: `bg-linear-to-r from-primary to-secondary`. */
-export function primaryCtaGradient(
-  scheme: 'light' | 'dark' | 'unspecified' = 'light',
-): readonly [string, string] {
-  const key = scheme === 'dark' ? 'dark' : 'light';
-  return [Colors[key].primary, Colors[key].secondary] as const;
-}
+/** Dégradé des boutons principaux, identique en clair et en sombre pour garder le texte blanc lisible. */
+export const PRIMARY_CTA_GRADIENT = [Brand.primary, Brand.secondary] as const;

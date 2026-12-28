@@ -71,7 +71,7 @@ export class LeaveBalancesService {
     if (existing) return existing;
 
     const leaveType = await this.prisma.leaveType.findUnique({ where: { id: leaveTypeId } });
-    if (!leaveType) throw new NotFoundException('Leave type not found');
+    if (!leaveType) throw new NotFoundException('Type de congé introuvable');
 
     const employee = await this.prisma.employee.findUnique({
       where: { id: employeeId },
@@ -95,7 +95,7 @@ export class LeaveBalancesService {
 
   async getBalance(employeeId: string, leaveTypeId: string, year: number, excludeLeaveId?: string) {
     const leaveType = await this.prisma.leaveType.findUnique({ where: { id: leaveTypeId } });
-    if (!leaveType) throw new NotFoundException('Leave type not found');
+    if (!leaveType) throw new NotFoundException('Type de congé introuvable');
 
     if (leaveType.isLwp || leaveType.maxDaysPerYear == null) {
       return {
@@ -129,7 +129,7 @@ export class LeaveBalancesService {
       where: { id: employeeId },
       select: { id: true, companyId: true },
     });
-    if (!employee) throw new NotFoundException('Employee not found');
+    if (!employee) throw new NotFoundException('Employé introuvable');
 
     const targetYear = year ?? new Date().getUTCFullYear();
     const leaveTypes = await this.prisma.leaveType.findMany({
@@ -154,7 +154,7 @@ export class LeaveBalancesService {
     const leaveType = await this.prisma.leaveType.findUnique({
       where: { id: params.leaveTypeId },
     });
-    if (!leaveType) throw new NotFoundException('Leave type not found');
+    if (!leaveType) throw new NotFoundException('Type de congé introuvable');
     if (leaveType.isLwp || leaveType.maxDaysPerYear == null) return;
 
     for (const year of this.yearsInRange(params.fromDate, params.toDate)) {
@@ -185,12 +185,12 @@ export class LeaveBalancesService {
       where: { id: employeeId },
       select: { id: true, companyId: true },
     });
-    if (!employee) throw new NotFoundException('Employee not found');
+    if (!employee) throw new NotFoundException('Employé introuvable');
 
     const leaveType = await this.prisma.leaveType.findUnique({ where: { id: leaveTypeId } });
-    if (!leaveType) throw new NotFoundException('Leave type not found');
+    if (!leaveType) throw new NotFoundException('Type de congé introuvable');
     if (leaveType.companyId && leaveType.companyId !== employee.companyId) {
-      throw new NotFoundException('Leave type not found');
+      throw new NotFoundException('Type de congé introuvable');
     }
 
     return this.prisma.leaveAllocation.upsert({

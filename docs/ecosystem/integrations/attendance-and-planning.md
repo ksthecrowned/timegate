@@ -33,4 +33,4 @@ Carte complète : `../reference/api-module-map.md`.
 ## Doc liée
 
 - Métier planning : `../metier/planning-et-horaires.md`
-- Specs QR / trusted device : `../superpowers/specs/`
+- Specs QR / trusted device : `../../archives/superpowers/specs/`

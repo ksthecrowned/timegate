@@ -16,7 +16,7 @@
 
 1. Détection locale sur l’appareil
 2. `POST /auth/kiosk/verify` — multipart `photo`, options `offlineSync`, `capturedAt`, geo, header `X-Idempotency-Key`
-3. API → Python face engine → match employé **company-wide** (seuil `FACE_VERIFY_THRESHOLD`, défaut ~0.82)
+3. API → Python face engine → match employé **company-wide** (seuil `FACE_VERIFY_THRESHOLD`, défaut 0.92 ; refus si le 2e employé est à moins de `FACE_MATCH_MARGIN`, défaut 0.015)
 4. Écrit log face + événement attendance (`KIOSK_ONLINE` / sync offline)
 
 ## Alternates
@@ -26,6 +26,11 @@
 | PIN | `POST /auth/kiosk/verify-pin` |
 | NFC | `POST /auth/kiosk/verify-nfc` |
 | QR challenge | kiosk `POST /auth/kiosk/qr-challenge` + `GET …/result` ; employé `POST /employee/qr-punch/scan` (trusted device) |
+
+## Codes d'erreur borne
+
+- **401 = token de borne révoqué** : l'app kiosk efface alors sa configuration. Ne jamais renvoyer 401 pour un PIN ou un badge erroné (→ 400).
+- PIN : essais comptés côté serveur (`timegate_kiosk_pin_lock`), 429 pendant le blocage, durée doublée à chaque série (max 1 h). Redéfinir le PIN lève le blocage.
 
 ## Clients
 
@@ -48,7 +53,7 @@ Libellés partagés API : `api/src/common/utils/punch-feedback.util.ts`.
 
 ## Env face (api)
 
-`FACE_ENGINE_PYTHON_BIN`, `FACE_ENGINE_SCRIPT_PATH`, `FACE_ENGINE_TIMEOUT_MS`, `FACE_VERIFY_THRESHOLD`
+`FACE_ENGINE_PYTHON_BIN`, `FACE_ENGINE_SCRIPT_PATH`, `FACE_ENGINE_TIMEOUT_MS`, `FACE_VERIFY_THRESHOLD`, `FACE_MATCH_MARGIN`
 
 ## Dette technique
 

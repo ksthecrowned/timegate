@@ -8,6 +8,7 @@ import { SkeletonBlock } from '@/components/ui/Skeleton'
 import { Switcher } from '@/components/ui/Switcher'
 import { HttpError } from '@/lib/http'
 import {
+  isNotificationTypeVisible,
   notificationRuleGroups,
   notificationTypeGroup,
   notificationTypeLabel,
@@ -161,7 +162,7 @@ export default function NotificationRulesPage() {
     setError('')
     try {
       const data = await listNotificationRules()
-      setRows(data)
+      setRows(data.filter((rule) => isNotificationTypeVisible(rule.type)))
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {

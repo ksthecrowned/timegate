@@ -71,3 +71,11 @@ employee-app/.expo/
 
 # Git worktrees (local isolation)
 .worktrees/
+
+# Aiola (auto-generated)
+.mcp.json
+.aiola/
+.cursor/mcp.json
+
+# Dossiers d’autres candidats : jamais dans le dépôt
+docs/archives/jibc-2026/concurrents/

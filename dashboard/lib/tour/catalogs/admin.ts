@@ -69,7 +69,7 @@ export const adminTourSteps: TourStep[] = [
     element: '[data-tour="branches-list"]',
     title: 'Multi-sites sans friction',
     description:
-      'Les branches représentent vos sites ou entités. Elles structurent kiosques, équipes et reporting. Même avec un seul site aujourd’hui, créez la branche siège pour poser le décor géographique de TimeGate.',
+      'Les branches représentent vos sites ou entités. Elles structurent bornes, équipes et reporting. Même avec un seul site aujourd’hui, créez la branche siège pour poser le décor géographique de TimeGate.',
     side: 'bottom',
     align: 'start',
   },
@@ -89,12 +89,12 @@ export const adminTourSteps: TourStep[] = [
   {
     id: 'kiosks-nav',
     type: 'navigate',
-    module: 'Kiosques',
+    module: 'Bornes',
     path: '/kiosks',
     element: '[data-tour="kiosks-list"]',
     title: 'Le pointage, là où ça compte',
     description:
-      'Les kiosques sont les terminaux de terrain (tablette, borne). Depuis cette liste vous suivez leur statut online/offline et vous provisionnez de nouveaux appareils. C’est le pont entre le cloud TimeGate et la porte d’entrée.',
+      'Les bornes sont les tablettes placées à l’entrée de vos sites. Depuis cette liste vous suivez leur état en ligne ou hors ligne et vous provisionnez de nouveaux appareils. C’est le pont entre le cloud TimeGate et la porte d’entrée.',
     side: 'bottom',
     align: 'start',
   },
@@ -113,7 +113,7 @@ export const adminTourSteps: TourStep[] = [
   {
     id: 'inbox-nav',
     type: 'navigate',
-    module: 'Inbox',
+    module: 'Boîte de réception',
     path: '/manager/inbox',
     element: '[data-tour="manager-inbox"]',
     title: 'Zéro dossier qui traîne',
@@ -128,6 +128,6 @@ export const adminTourSteps: TourStep[] = [
     module: 'Fin',
     title: 'Vous êtes opérationnel',
     description:
-      'Vous savez lire le dashboard, soigner la fiche org, ouvrir employés, branches, kiosques, pointage et inbox. Relancez « Start tour » quand vous voulez — et passez à l’action réelle : invitez votre équipe et branchez le premier kiosque.',
+      'Vous savez lire le tableau de bord, soigner la fiche org, ouvrir employés, branches, bornes, pointage et boîte de réception. Relancez « Visite guidée » quand vous voulez — et passez à l’action réelle : invitez votre équipe et branchez le premier borne.',
   },
 ]

@@ -70,7 +70,7 @@ export class AdminSaasService {
 
   async updateSystemConfig(id: string, dto: UpdateSystemConfigDto, user: JwtUser) {
     const row = await this.prisma.timeGateSystemSettings.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('System config not found');
+    if (!row) throw new NotFoundException('Configuration introuvable');
     this.assertCompanyAccess(user, row.companyId);
     await this.validateDefaultShiftType(row.companyId, dto.defaultShiftTypeId);
     const updated = await this.prisma.timeGateSystemSettings.update({
@@ -245,7 +245,7 @@ export class AdminSaasService {
 
   private requireCompanyId(user: JwtUser): string {
     if (!user.companyId) {
-      throw new ForbiddenException('Company context is required');
+      throw new ForbiddenException('Organisation requise');
     }
     return user.companyId;
   }
@@ -283,7 +283,7 @@ export class AdminSaasService {
       select: { companyId: true },
     });
     if (!shift || shift.companyId !== companyId) {
-      throw new BadRequestException('Invalid default shift type for this organization');
+      throw new BadRequestException('Horaire par défaut invalide pour cette organisation');
     }
   }
 
@@ -454,7 +454,7 @@ export class AdminSaasService {
       methods.faceEnabled || methods.nfcEnabled || methods.qrEnabled;
     if (!enabled) {
       throw new BadRequestException(
-        'At least one verification method must be enabled (face, NFC or QR).',
+        'Activez au moins une méthode : visage, NFC ou QR code.',
       );
     }
     const result = await this.prisma.timeGateKiosk.updateMany({
@@ -476,7 +476,7 @@ export class AdminSaasService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 }

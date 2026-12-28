@@ -5,14 +5,14 @@ import {
   ScrollView,
   StatusBar,
   StyleSheet,
-  Text,
   View,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { Spacing } from "@/constants/theme";
+import { Brand, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 
 type Props = {
@@ -68,7 +68,7 @@ export function AuthHero({
   const theme = useTheme();
   return (
     <View style={styles.hero}>
-      <View style={[styles.iconBubble, { backgroundColor: theme.primary }]}>
+      <View style={[styles.iconBubble, { backgroundColor: Brand.primary }]}>
         {icon}
       </View>
       {eyebrow ? (

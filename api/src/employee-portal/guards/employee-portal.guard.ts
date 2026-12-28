@@ -7,7 +7,7 @@ export class EmployeePortalGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const user = context.switchToHttp().getRequest<{ user?: JwtUser }>().user;
     if (!user?.employeeId || user.role !== TimeGateUserRole.EMPLOYEE) {
-      throw new ForbiddenException('Employee portal access required');
+      throw new ForbiddenException('Accès réservé aux employés');
     }
     return true;
   }

@@ -25,7 +25,7 @@ function ringColor(mode: FaceRingMode): string {
     case "verifying":
     case "ready":
     case "stabilizing":
-      return colors.tealLight;
+      return colors.azurLight;
     default:
       return colors.info;
   }

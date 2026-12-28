@@ -12,7 +12,7 @@ export default function NewShiftSwapPage() {
     <div>
       <PageHeader
         breadcrumbs={[
-          { label: 'Échanges de shifts', href: '/shift-swaps' },
+          { label: 'Échanges de poste', href: '/shift-swaps' },
           { label: 'Nouvelle demande' },
         ]}
       />

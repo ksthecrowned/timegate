@@ -4,13 +4,13 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '@/components/ui/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useColorScheme } from 'react-native';
 
-import { Colors, Spacing } from '@/constants/theme';
+import { Brand, Colors, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { ScreenLayout } from '@/components/ScreenLayout';
 import { FilterChips } from '@/components/ui/FilterChips';
@@ -329,7 +329,7 @@ export default function NotificationsScreen() {
                             width: 8,
                             height: 8,
                             borderRadius: 4,
-                            backgroundColor: colors.primary,
+                            backgroundColor: Brand.primary,
                             marginTop: 6,
                           }}
                           accessibilityElementsHidden

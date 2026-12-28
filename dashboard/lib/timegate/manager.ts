@@ -70,13 +70,24 @@ export type ManagerInboxResponse = {
     total: number
   }
   items: ManagerInboxItem[]
+  meta?: {
+    page: number
+    limit: number
+    total: number
+    totalPages: number
+  }
 }
 
 export function getManagerTeamToday(params?: { date?: string; branchId?: string }) {
   return http.get<TeamTodayResponse>('/manager/team-today', { params })
 }
 
-export function getManagerInbox(params?: { branchId?: string; limit?: number }) {
+export function getManagerInbox(params?: {
+  branchId?: string
+  page?: number
+  limit?: number
+  type?: InboxItemType
+}) {
   return http.get<ManagerInboxResponse>('/manager/inbox', { params })
 }
 
@@ -155,6 +166,6 @@ export const INBOX_TYPE_LABELS: Record<InboxItemType, string> = {
   ATTENDANCE_EVENT: 'Pointage',
   TIMESHEET_DAY: 'Journée',
   LEAVE: 'Congé',
-  SHIFT_SWAP: 'Échange shift',
+  SHIFT_SWAP: 'Échange de poste',
   PUNCH_CLAIM: 'Réclamation',
 }

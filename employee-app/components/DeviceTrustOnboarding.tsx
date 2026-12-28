@@ -3,12 +3,12 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '@/components/ui/Text';
 import { Ionicons } from '@expo/vector-icons';
 
-import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { Brand, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -107,7 +107,7 @@ export function DeviceTrustOnboarding() {
             style={({ pressed }) => [
               styles.cta,
               {
-                backgroundColor: theme.primary,
+                backgroundColor: Brand.primary,
                 opacity: pressed ? 0.85 : 1,
               },
             ]}
@@ -123,7 +123,7 @@ export function DeviceTrustOnboarding() {
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    backgroundColor: 'rgba(11, 31, 75, 0.55)',
     justifyContent: 'center',
     padding: Spacing[5],
   },

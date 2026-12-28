@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../ui/Text";
 import { getStoredKioskDetails, type KioskDetails } from "../../lib/timegate";
 import { colors, Radius, Spacing } from "../../theme/colors";
 import { formatEnabledModes } from "./punch-modes";
@@ -85,7 +86,7 @@ export function KioskInfoModal({
 const styles = StyleSheet.create({
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(2, 6, 23, 0.72)",
+    backgroundColor: "rgba(5, 15, 40, 0.72)",
     justifyContent: "center",
     paddingHorizontal: Spacing[5],
   },

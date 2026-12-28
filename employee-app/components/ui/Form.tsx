@@ -2,13 +2,12 @@ import type { ReactNode } from 'react';
 import {
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   type TextInputProps,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { Text, TextInput } from '@/components/ui/Text';
 import { Ionicons } from '@expo/vector-icons';
 
 import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';

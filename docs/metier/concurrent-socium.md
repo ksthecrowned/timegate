@@ -130,7 +130,7 @@ Priorités défensives / offensives face à Socium Time :
 4. **Ne pas** lancer ATS / GPEC / coffre docs « parce que Socium l’a ».
 
 Rattrapage **employee-app** (home, mes heures, paie lecture seule) :  
-[`employee-app-rattrapage.md`](./employee-app-rattrapage.md).
+[`employee-app-rattrapage.md`](../archives/employee-app-rattrapage.md).
 
 ---
 

@@ -1,14 +1,14 @@
 import { useEffect, useState, useCallback } from 'react';
 import {
   View,
-  Text,
   Pressable,
   ActivityIndicator,
 } from 'react-native';
+import { Text } from '@/components/ui/Text';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { Brand, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { ScreenLayout } from '@/components/ScreenLayout';
 import { useTheme } from '@/hooks/use-theme';
@@ -123,7 +123,7 @@ export default function ProfileScreen() {
             width: 96,
             height: 96,
             borderRadius: 48,
-            backgroundColor: theme.primary,
+            backgroundColor: Brand.primary,
             alignItems: 'center',
             justifyContent: 'center',
             marginBottom: S[3],

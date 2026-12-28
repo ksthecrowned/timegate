@@ -37,11 +37,14 @@ audience: agents
 create(@Body() dto: CreateXDto, @CurrentUser() user: JwtUser) { … }
 ```
 
-`OperationalAccessGuard` : **interdit** au platform admin d’accéder aux données ops tenant (employees, leaves…).
+`OperationalAccessGuard` : **interdit** au platform admin d’accéder aux données ops tenant (employees, leaves…), et **refuse les comptes `EMPLOYEE`** par défaut.
+
+Pour ouvrir une route de gestion à l’app employé : `@EmployeeAccess()` **et** un filtre sur `user.employeeId` dans le service. Sinon, passer par `/employee/*`. Vérifié par UC-21.
 
 ## Anti-patterns
 
 - ❌ Autoriser via `companyId` du body/query client (IDOR)
+- ❌ Un `@Get()` de gestion sans ce garde : un employé lirait les données de ses collègues
 - ❌ Traiter le kiosk comme un rôle Nest `ADMIN`
 - ❌ Laisser `PLATFORM_ADMIN` CRUD sur routes ops tenant
 

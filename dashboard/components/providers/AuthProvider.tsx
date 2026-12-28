@@ -4,7 +4,7 @@ import { SessionProvider } from 'next-auth/react'
 import { AuthSessionGuard } from '@/components/providers/AuthSessionGuard'
 
 /**
- * Enveloppe les zones authentifiées (dashboard).
+ * Enveloppe les zones authentifiées .
  * `refetchInterval` déclenche le callback JWT → refresh token si activé.
  */
 export function AuthProvider({ children }: { children: React.ReactNode }) {

@@ -47,7 +47,7 @@ export class MessagingService {
     this.requireEmployee(user);
     const conversation = await this.loadConversation(id, user.companyId!);
     if (conversation.employeeId !== user.employeeId) {
-      throw new ForbiddenException('Conversation not accessible');
+      throw new ForbiddenException('Conversation inaccessible');
     }
     await this.markRead(id, user.sub);
     return this.toDetail(conversation, user.sub);
@@ -75,14 +75,14 @@ export class MessagingService {
   async createAsManager(dto: CreateConversationDto, user: JwtUser) {
     this.requireManager(user);
     if (!dto.employeeId?.trim()) {
-      throw new BadRequestException('employeeId is required');
+      throw new BadRequestException('Employé requis');
     }
     const employee = await this.prisma.employee.findFirst({
       where: { id: dto.employeeId, companyId: user.companyId! },
       select: { id: true, userId: true, branchId: true },
     });
     if (!employee) {
-      throw new NotFoundException('Employee not found');
+      throw new NotFoundException('Employé introuvable');
     }
     return this.createConversation({
       companyId: user.companyId!,
@@ -99,7 +99,7 @@ export class MessagingService {
     this.requireEmployee(user);
     const conversation = await this.loadConversation(id, user.companyId!);
     if (conversation.employeeId !== user.employeeId) {
-      throw new ForbiddenException('Conversation not accessible');
+      throw new ForbiddenException('Conversation inaccessible');
     }
     return this.appendMessage(conversation, dto.body, user.sub, {
       notifyManagers: true,
@@ -116,17 +116,17 @@ export class MessagingService {
   }
 
   async markReadForUser(id: string, user: JwtUser) {
-    if (!user.companyId) throw new ForbiddenException('Company required');
+    if (!user.companyId) throw new ForbiddenException('Organisation requise');
     const conversation = await this.prisma.timeGateConversation.findFirst({
       where: { id, companyId: user.companyId },
       select: { id: true, employeeId: true },
     });
-    if (!conversation) throw new NotFoundException('Conversation not found');
+    if (!conversation) throw new NotFoundException('Conversation introuvable');
     if (
       user.role === TimeGateUserRole.EMPLOYEE &&
       conversation.employeeId !== user.employeeId
     ) {
-      throw new ForbiddenException('Conversation not accessible');
+      throw new ForbiddenException('Conversation inaccessible');
     }
     await this.markRead(id, user.sub);
     return { ok: true };
@@ -345,7 +345,7 @@ export class MessagingService {
       },
     });
     if (!conversation) {
-      throw new NotFoundException('Conversation not found');
+      throw new NotFoundException('Conversation introuvable');
     }
     return conversation;
   }
@@ -465,7 +465,7 @@ export class MessagingService {
 
   private requireEmployee(user: JwtUser) {
     if (!user.companyId || !user.employeeId || user.role !== TimeGateUserRole.EMPLOYEE) {
-      throw new ForbiddenException('Employee portal access required');
+      throw new ForbiddenException('Accès réservé aux employés');
     }
   }
 
@@ -474,7 +474,7 @@ export class MessagingService {
       !user.companyId ||
       (user.role !== TimeGateUserRole.ADMIN && user.role !== TimeGateUserRole.MANAGER)
     ) {
-      throw new ForbiddenException('Manager access required');
+      throw new ForbiddenException('Accès réservé aux responsables');
     }
   }
 }

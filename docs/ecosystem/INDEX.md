@@ -36,7 +36,7 @@
 
 1. Lire cette index + l’intégration pertinente **avant** une exploration large du codebase.
 2. Conventions locales → `.skills/` du package ouvert (2–4 fichiers max via table dans `CLAUDE.md` / `AGENTS.md`).
-3. Feature en cours → `docs/superpowers/` du monorepo.
+3. Feature en cours → `docs/superpowers/` ; livrée → `docs/archives/superpowers/`. État des modules → `docs/fonctionnalites.md`.
 4. Flux cross-package modifié → proposer mise à jour de ce hub.
-5. Ne pas explorer `node_modules`, `dist`, `.git`, assets marketing lourds (`docs/jibc-2026/`, PDF) sauf demande explicite.
+5. Ne pas explorer `node_modules`, `dist`, `.git`, `docs/archives/`, PDF sauf demande explicite.
 6. **companyId** : toujours scopé serveur depuis la DB / JWT validé — jamais faire confiance à un ID client pour l’authz (IDOR).

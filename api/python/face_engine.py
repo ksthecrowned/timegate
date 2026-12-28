@@ -28,6 +28,11 @@ def load_rgb_image(data: bytes):
     return np.array(pil)
 
 
+def largest_face(locations):
+    """Closest person to the camera — not someone standing behind."""
+    return max(locations, key=lambda loc: (loc[2] - loc[0]) * (loc[1] - loc[3]))
+
+
 def embed_image(face_recognition, data: bytes) -> dict:
     if not data:
         return {"error": "empty image bytes"}
@@ -40,7 +45,7 @@ def embed_image(face_recognition, data: bytes) -> dict:
             return {"error": "no face detected"}
         encodings = face_recognition.face_encodings(
             image,
-            known_face_locations=locations,
+            known_face_locations=[largest_face(locations)],
             num_jitters=0,
         )
         if not encodings:

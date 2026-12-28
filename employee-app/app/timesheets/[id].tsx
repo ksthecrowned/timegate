@@ -3,12 +3,12 @@ import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '@/components/ui/Text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-import { Radius, Spacing } from '@/constants/theme';
+import { Brand, Radius, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { ScreenLayout } from '@/components/ScreenLayout';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
@@ -132,7 +132,7 @@ export default function TimesheetDetailScreen() {
             }
             style={({ pressed }) => [
               styles.cta,
-              { backgroundColor: theme.primary, opacity: pressed ? 0.85 : 1 },
+              { backgroundColor: Brand.primary, opacity: pressed ? 0.85 : 1 },
             ]}
           >
             <Text style={styles.ctaText}>{STRINGS.timesheets.claimCta}</Text>

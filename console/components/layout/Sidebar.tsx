@@ -46,7 +46,7 @@ export default function Sidebar() {
             className="flex items-center justify-start rounded-lg focus:outline-none focus:opacity-90"
             aria-label="Console Plateforme TimeGate"
           >
-            <BrandLogo variant="full" tone="on-dark" className="max-h-12 w-auto" priority />
+            <BrandLogo variant="full" tone="auto" className="max-h-12 w-auto" priority />
           </Link>
           <p className="mt-1 px-1 text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-500">
             Console plateforme

@@ -23,7 +23,7 @@ export class KiosksService {
   async create(dto: CreateKioskDto, user: JwtUser) {
     const branchId = dto.branchId;
     if (!branchId) {
-      throw new NotFoundException('branchId is required');
+      throw new NotFoundException('Branche requise');
     }
     const branch = await this.ensureBranch(branchId);
     this.assertCompanyAccess(user, branch.companyId);
@@ -117,7 +117,7 @@ export class KiosksService {
       include: { branch: true, shiftLocation: { select: { id: true, locationName: true } } },
     });
     if (!kiosk) {
-      throw new NotFoundException('Kiosk not found');
+      throw new NotFoundException('Borne introuvable');
     }
     if (user) {
       this.assertCompanyAccess(user, kiosk.companyId);
@@ -227,7 +227,7 @@ export class KiosksService {
       Boolean(flags.faceEnabled) || Boolean(flags.nfcEnabled) || Boolean(flags.qrEnabled);
     if (!enabled) {
       throw new BadRequestException(
-        'At least one verification method must be enabled (face, NFC or QR).',
+        'Activez au moins une méthode : visage, NFC ou QR code.',
       );
     }
   }
@@ -241,33 +241,33 @@ export class KiosksService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 
   private async ensureBranch(branchId: string) {
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
     if (!branch) {
-      throw new NotFoundException('Branch not found');
+      throw new NotFoundException('Branche introuvable');
     }
     return branch;
   }
 
   private async ensureShiftLocationForCompany(id: string, companyId: string | null) {
     const row = await this.prisma.shiftLocation.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Shift location not found');
+    if (!row) throw new NotFoundException('Zone introuvable');
     if (!companyId) {
-      throw new NotFoundException('Shift location not found');
+      throw new NotFoundException('Zone introuvable');
     }
     if (!row.branchId) {
-      throw new BadRequestException('Shift location has no branch assignment');
+      throw new BadRequestException('Cette zone n’est rattachée à aucune branche');
     }
     const branch = await this.prisma.branch.findUnique({
       where: { id: row.branchId },
       select: { companyId: true },
     });
     if (!branch || branch.companyId !== companyId) {
-      throw new NotFoundException('Shift location not found');
+      throw new NotFoundException('Zone introuvable');
     }
     return row;
   }

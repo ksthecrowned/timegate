@@ -1,5 +1,6 @@
 'use client'
 
+import { isModuleEnabled } from '@/lib/modules'
 import EmployeeCompensationItemsCard from '@/components/timegate/EmployeeCompensationItemsCard'
 import EmployeeCompensationSummaryCard from '@/components/timegate/EmployeeCompensationSummaryCard'
 import EmployeeContractsCard from '@/components/timegate/EmployeeContractsCard'
@@ -130,10 +131,9 @@ export default function EmployeeDetailPage() {
                     label: 'Jours fériés',
                     value: employee.holidayList?.name ?? 'Par défaut (entreprise)',
                   },
-                  {
-                    label: 'Groupe de paie',
-                    value: employee.payGroup?.name ?? '—',
-                  },
+                  ...(isModuleEnabled('payroll')
+                    ? [{ label: 'Groupe de paie', value: employee.payGroup?.name ?? '—' }]
+                    : []),
                 ]}
               />
               <EmployeeLeaveBalancesCard employeeId={employee.id} bare />
@@ -161,28 +161,32 @@ export default function EmployeeDetailPage() {
         label: 'Contrats',
         content: <EmployeeContractsCard employeeId={employee.id} embedded />,
       },
-      {
-        id: 'pay',
-        label: 'Rémunération',
-        content: (
-          <div className="space-y-4">
-            <EmployeeCompensationSummaryCard
-              bare
-              employeeId={employee.id}
-              refreshKey={compRefreshKey}
-            />
-            <EmployeeCompensationItemsCard
-              bare
-              employeeId={employee.id}
-              onChanged={() => setCompRefreshKey((k) => k + 1)}
-            />
-            <EmployeeSalaryAdvancesCard
-              bare
-              employeeId={employee.id}
-            />
-          </div>
-        ),
-      },
+      ...(isModuleEnabled('payroll')
+        ? [
+            {
+              id: 'pay',
+              label: 'Rémunération',
+              content: (
+                <div className="space-y-4">
+                  <EmployeeCompensationSummaryCard
+                    bare
+                    employeeId={employee.id}
+                    refreshKey={compRefreshKey}
+                  />
+                  <EmployeeCompensationItemsCard
+                    bare
+                    employeeId={employee.id}
+                    onChanged={() => setCompRefreshKey((k) => k + 1)}
+                  />
+                  <EmployeeSalaryAdvancesCard
+                    bare
+                    employeeId={employee.id}
+                  />
+                </div>
+              ),
+            },
+          ]
+        : []),
     ]
   }, [employee, compRefreshKey, load])
 

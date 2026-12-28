@@ -76,7 +76,7 @@ export class DashboardService {
   async home(user: JwtUser) {
     const companyId = this.resolveCompanyFilter(user);
     if (!companyId) {
-      throw new BadRequestException('companyId is required for this operation');
+      throw new BadRequestException('Organisation requise');
     }
 
     const company = await this.prisma.company.findUnique({
@@ -268,12 +268,12 @@ export class DashboardService {
     const from = toDateOnly(query.from);
     const to = toDateOnly(query.to);
     if (from > to) {
-      throw new BadRequestException('Invalid date range: from must be before to');
+      throw new BadRequestException('Période invalide : la date de début doit précéder la date de fin');
     }
 
     const companyId = this.resolveCompanyFilter(user);
     if (!companyId) {
-      throw new BadRequestException('companyId is required for this operation');
+      throw new BadRequestException('Organisation requise');
     }
 
     const branchId = query.branchId?.trim() || undefined;
@@ -443,7 +443,7 @@ export class DashboardService {
       select: { id: true, companyId: true },
     });
     if (!branch || branch.companyId !== companyId) {
-      throw new NotFoundException('Branch not found');
+      throw new NotFoundException('Branche introuvable');
     }
     return branch;
   }

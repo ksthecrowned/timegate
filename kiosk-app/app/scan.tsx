@@ -8,9 +8,9 @@ import {
   Image,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { Text } from "../components/ui/Text";
 import {
   CameraView,
   FaceDetectorClassifications,
@@ -25,6 +25,7 @@ import { FaceRing } from "../components/scan/FaceRing";
 import { OvalScrimOverlay } from "../components/scan/OvalScrimOverlay";
 import { StatusDock } from "../components/scan/StatusDock";
 import { PunchModeHeader } from "../components/shared/PunchModeHeader";
+import { BlinkChallenge } from "../lib/blink-challenge";
 import {
   FacePresenceSmoother,
   faceQualityMessage,
@@ -62,6 +63,8 @@ const AUTO_RESET_SECONDS = 10;
 const SUCCESS_REDIRECT_SECONDS = 2;
 const LOCAL_DETECTION_COOLDOWN_MS = 10000;
 const OFFLINE_SYNC_INTERVAL_MS = 15000;
+/** Laisse le temps de lire le message avant une nouvelle tentative. */
+const BLINK_RETRY_DELAY_MS = 4000;
 
 // Vertical bands reserved for the fixed overlays — the CaptureStage is
 // placed in the remaining space so the dark scrim never overlaps the
@@ -134,11 +137,14 @@ export default function ScanScreen() {
   const [headerHeight, setHeaderHeight] = useState(HEADER_HEIGHT_FALLBACK);
   const stabilityTrackerRef = useRef(new FaceStabilityTracker());
   const facePresenceRef = useRef(new FacePresenceSmoother());
+  const blinkRef = useRef(new BlinkChallenge());
+  const blinkRetryAtRef = useRef(0);
 
   const resetToIdle = useCallback(() => {
     captureInFlight.current = false;
     stabilityTrackerRef.current.reset();
     facePresenceRef.current.reset();
+    blinkRef.current.reset();
     setStabilityProgress(0);
     setVerifyState("idle");
     setCoachSignal("none");
@@ -286,6 +292,7 @@ export default function ScanScreen() {
   const processFacesDetected = useCallback(
     ({ faces }: FaceDetectionResult) => {
       if (verifyState !== "idle" || captureInFlight.current || !cameraRef.current) return;
+      if (Date.now() < blinkRetryAtRef.current) return;
       const detectedFaces = Array.isArray(faces) ? faces.length : 0;
       if (detectedFaces < 1) {
         logFaceCaptureDebug({
@@ -297,6 +304,7 @@ export default function ScanScreen() {
         }
         stabilityTrackerRef.current.reset();
         facePresenceRef.current.reset();
+        blinkRef.current.reset();
         setStabilityProgress(0);
         setCoachSignal("no_face");
         setStatusMessage(
@@ -309,6 +317,7 @@ export default function ScanScreen() {
       if (detectedFaces > 1) {
         logFaceCaptureDebug({ phase: "multiple_faces", count: detectedFaces });
         stabilityTrackerRef.current.reset();
+        blinkRef.current.reset();
         setStabilityProgress(0);
         setCoachSignal("multiple_faces");
         setStatusMessage(
@@ -334,6 +343,47 @@ export default function ScanScreen() {
       }
       const faceCenterX = fb.origin.x + fb.size.width / 2;
       const faceCenterY = fb.origin.y + fb.size.height / 2;
+
+      // Pendant l'épreuve, les contrôles « yeux ouverts » et « immobile » ne s'appliquent plus.
+      if (blinkRef.current.active) {
+        const blink = blinkRef.current.update({
+          at: Date.now(),
+          faceId: face.faceID,
+          centerX: faceCenterX,
+          centerY: faceCenterY,
+          height: fb.size.height,
+          leftEyeOpen: face.leftEyeOpenProbability,
+          rightEyeOpen: face.rightEyeOpenProbability,
+        });
+        logFaceCaptureDebug(
+          { phase: `blink_${blink}`, face: faceToDebugSnapshot(face) },
+          { force: blink !== "close_eyes" },
+        );
+        if (blink === "close_eyes") return;
+        if (blink === "open_eyes") {
+          setCoachSignal("open_eyes");
+          setStatusMessage("Parfait, rouvrez les yeux.");
+          return;
+        }
+        if (blink === "passed") {
+          lastDetectionAttemptAtRef.current = Date.now();
+          setCoachSignal("capture");
+          setStatusMessage("Capture en cours...");
+          setStabilityProgress(0);
+          void runVerification();
+          return;
+        }
+        setStabilityProgress(0);
+        setCoachSignal("none");
+        if (blink === "expired") {
+          const retry =
+            "Mouvement des yeux non détecté. Réessayez, ou utilisez le PIN ou le QR.";
+          blinkRetryAtRef.current = Date.now() + BLINK_RETRY_DELAY_MS;
+          setStatusMessage(retry);
+          speakMessage(retry);
+        }
+        return;
+      }
 
       const marginX = oval.width * 0.12;
       const marginY = oval.height * 0.12;
@@ -442,11 +492,9 @@ export default function ScanScreen() {
         return;
       }
 
-      setCoachSignal("capture");
-      setStatusMessage("Visage stable. Capture en cours...");
       logFaceCaptureDebug(
         {
-          phase: "capture_triggered",
+          phase: "blink_started",
           face: faceToDebugSnapshot(face),
           faceRatio,
           stabilityProgress: progress,
@@ -457,10 +505,19 @@ export default function ScanScreen() {
       );
       const now = Date.now();
       if (now - lastDetectionAttemptAtRef.current < LOCAL_DETECTION_COOLDOWN_MS) return;
-      lastDetectionAttemptAtRef.current = now;
       stabilityTrackerRef.current.reset();
-      setStabilityProgress(0);
-      void runVerification();
+      blinkRef.current.begin({
+        at: now,
+        faceId: face.faceID,
+        centerX: faceCenterX,
+        centerY: faceCenterY,
+        height: fb.size.height,
+      });
+      // Consigne aussi à voix haute : la personne aura les yeux fermés.
+      const instruction = "Fermez les yeux, puis rouvrez-les.";
+      setCoachSignal("close_eyes");
+      setStatusMessage(instruction);
+      speakMessage(instruction);
     },
     [runVerification, verifyState],
   );
@@ -504,7 +561,7 @@ export default function ScanScreen() {
       >
         <SafeAreaView style={styles.center}>
           <View style={styles.permissionIcon}>
-            <Ionicons name="camera-outline" size={36} color={colors.tealLight} />
+            <Ionicons name="camera-outline" size={36} color={colors.azurLight} />
           </View>
           <Text style={styles.title}>Permission caméra requise</Text>
           <Text style={styles.sub}>
@@ -681,10 +738,10 @@ function CaptureStage({
 
   const overlayColor =
     state === "success"
-      ? "rgba(2, 6, 23, 0.78)"
+      ? "rgba(5, 15, 40, 0.78)"
       : state === "error"
-        ? "rgba(2, 6, 23, 0.78)"
-        : "rgba(2, 6, 23, 0.72)";
+        ? "rgba(5, 15, 40, 0.78)"
+        : "rgba(5, 15, 40, 0.72)";
 
   return (
     <View
@@ -750,7 +807,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: Radius.lg,
-    backgroundColor: "rgba(13, 148, 136, 0.18)",
+    backgroundColor: "rgba(18, 115, 235, 0.18)",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: Spacing[2],
@@ -801,7 +858,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: Radius.pill,
-    backgroundColor: colors.teal,
+    backgroundColor: colors.azur,
     paddingHorizontal: Spacing[6],
     paddingVertical: Spacing[3],
   },

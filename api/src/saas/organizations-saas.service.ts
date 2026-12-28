@@ -7,7 +7,7 @@ export class OrganizationsSaasService {
 
   async setSuspension(companyId: string, suspended: boolean) {
     const company = await this.prisma.company.findUnique({ where: { id: companyId } });
-    if (!company) throw new NotFoundException('Organization not found');
+    if (!company) throw new NotFoundException('Organisation introuvable');
 
     return this.prisma.company.update({
       where: { id: companyId },

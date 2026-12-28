@@ -5,26 +5,20 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '@/components/ui/Text';
 import { Ionicons } from '@expo/vector-icons';
 
-import { Spacing } from '@/constants/theme';
+import { Brand, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { ScreenLayout } from '@/components/ScreenLayout';
 import { useTheme } from '@/hooks/use-theme';
-import { employeeApi } from '@/lib/api';
-import type { ShiftAssignment } from '@/lib/types';
+import { formatClock } from '@/lib/home-summary';
+import { getMyPlanning } from '@/lib/my-planning';
+import type { PlanningDay } from '@/lib/types';
 
 const S = Spacing;
-
-type PlanningDay = {
-  date: string;
-  assignments: ShiftAssignment[];
-  leaves: unknown[];
-  holidays: unknown[];
-};
 
 function isoDay(d: Date): string {
   const y = d.getFullYear();
@@ -71,8 +65,7 @@ export default function PlanningScreen() {
     try {
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
-      const res = await employeeApi.getPlanningCalendar({ from, to });
-      setDays(res.days ?? []);
+      setDays(await getMyPlanning({ from, to }));
       setError(null);
     } catch (err: any) {
       setError(err?.message ?? STRINGS.errors.networkError);
@@ -91,10 +84,7 @@ export default function PlanningScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [from, to]);
 
-  const totalShifts = days.reduce(
-    (s, d) => s + (d.assignments?.length ?? 0),
-    0,
-  );
+  const totalShifts = days.filter((day) => day.assignments.length > 0).length;
 
   const showSpinner = loading && days.length === 0;
 
@@ -146,7 +136,7 @@ export default function PlanningScreen() {
               ]}
             >
               {totalShifts}{' '}
-              {totalShifts === 1 ? 'shift prévu' : 'shifts prévus'}
+              {totalShifts > 1 ? 'jours de travail' : 'jour de travail'}
             </Text>
           </View>
           <Pressable
@@ -241,8 +231,8 @@ function DayCard({ day }: { day: PlanningDay }) {
         styles.card,
         {
           backgroundColor: theme.surfaceCard,
-          borderLeftColor: isToday ? theme.primary : 'transparent',
           borderColor: theme.border,
+          ...(isToday && { borderLeftColor: theme.primary, borderLeftWidth: 4 }),
         },
       ]}
     >
@@ -261,7 +251,7 @@ function DayCard({ day }: { day: PlanningDay }) {
           <View
             style={[
               styles.holidayBadge,
-              { backgroundColor: theme.primary },
+              { backgroundColor: Brand.primary },
             ]}
           >
             <Text style={styles.badgeText}>Férié</Text>
@@ -282,22 +272,10 @@ function DayCard({ day }: { day: PlanningDay }) {
 
       {assignments.length === 0 ? (
         <Text style={[styles.noShift, { color: theme.textMuted }]}>
-          Aucun shift
+          Repos
         </Text>
       ) : (
         assignments.map((a) => {
-          const start = (a as any).startTime
-            ? new Date((a as any).startTime).toLocaleTimeString('fr-FR', {
-                hour: '2-digit',
-                minute: '2-digit',
-              })
-            : null;
-          const end = (a as any).endTime
-            ? new Date((a as any).endTime).toLocaleTimeString('fr-FR', {
-                hour: '2-digit',
-                minute: '2-digit',
-              })
-            : null;
           return (
             <View
               key={a.id}
@@ -313,7 +291,7 @@ function DayCard({ day }: { day: PlanningDay }) {
                     { color: theme.text },
                   ]}
                 >
-                  {a.shiftName ?? 'Shift'}
+                  {a.shiftName ?? 'Horaire'}
                 </Text>
                 {a.location ? (
                   <Text
@@ -329,7 +307,9 @@ function DayCard({ day }: { day: PlanningDay }) {
               <Text
                 style={[styles.assignmentTime, { color: theme.primary }]}
               >
-                {start && end ? `${start} – ${end}` : '—'}
+                {a.startTime && a.endTime
+                  ? `${formatClock(a.startTime)} – ${formatClock(a.endTime)}`
+                  : '—'}
               </Text>
             </View>
           );
@@ -392,7 +372,7 @@ const styles = StyleSheet.create({
     borderRadius: S[3],
     padding: S[4],
     marginBottom: S[3],
-    borderLeftWidth: 4,
+    borderLeftWidth: 1,
     borderWidth: 1,
   },
   cardHeader: {

@@ -66,7 +66,7 @@ export class CompaniesService {
   async uploadLogo(user: JwtUser, file: UploadedFile) {
     const company = await this.requireCompany(user);
     if (!file?.buffer?.length) {
-      throw new BadRequestException('Logo file is required');
+      throw new BadRequestException('Fichier du logo requis');
     }
 
     const logoUrl = await this.storage.uploadCompanyLogo({
@@ -91,13 +91,13 @@ export class CompaniesService {
 
   private async requireCompany(user: JwtUser) {
     if (!user.companyId) {
-      throw new ForbiddenException('Authenticated user is not linked to a company');
+      throw new ForbiddenException('Ce compte n’est lié à aucune organisation');
     }
     const company = await this.prisma.company.findUnique({
       where: { id: user.companyId },
     });
     if (!company) {
-      throw new NotFoundException('Company not found');
+      throw new NotFoundException('Organisation introuvable');
     }
     return company;
   }

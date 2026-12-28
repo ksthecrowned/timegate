@@ -28,8 +28,8 @@ export class SubscriptionStateService {
       update: {},
       create: {
         id: PLATFORM_SETTINGS_ID,
-        trialDays: 14,
-        trialMaxEmployees: 10,
+        trialDays: 30,
+        trialMaxEmployees: 20,
         trialMaxKiosks: 1,
         trialMaxLocations: 1,
         gracePeriodDays: 7,

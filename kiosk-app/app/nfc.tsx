@@ -2,7 +2,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import * as Speech from "expo-speech";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   classifyError,
@@ -273,7 +274,7 @@ export default function NfcScreen() {
       setAttempts(newCount);
       const nfcHint =
         error instanceof Error && error.message === "NFC_DISABLED"
-          ? "Activez le NFC dans les parametres de l'appareil."
+          ? "Activez le NFC dans les paramètres de l'appareil."
           : error instanceof Error && error.message === "NFC_UNSUPPORTED"
             ? "Lecteur NFC indisponible sur cet appareil."
             : error instanceof Error && error.message === "NFC_TIMEOUT"
@@ -476,15 +477,15 @@ const styles = StyleSheet.create({
     height: 200,
     borderRadius: 100,
     borderWidth: 4,
-    borderColor: colors.tealLight,
-    backgroundColor: "rgba(13, 148, 136, 0.18)",
+    borderColor: colors.azurLight,
+    backgroundColor: "rgba(18, 115, 235, 0.18)",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: Spacing[3],
   },
   iconWrapVerifying: {
-    borderColor: colors.teal,
-    backgroundColor: "rgba(13, 148, 136, 0.3)",
+    borderColor: colors.azur,
+    backgroundColor: "rgba(18, 115, 235, 0.3)",
   },
   iconWrapSuccess: {
     borderColor: colors.success,
@@ -542,7 +543,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: Radius.pill,
-    backgroundColor: colors.teal,
+    backgroundColor: colors.azur,
     paddingHorizontal: Spacing[6],
     paddingVertical: Spacing[3],
   },

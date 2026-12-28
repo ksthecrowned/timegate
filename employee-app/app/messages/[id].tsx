@@ -6,13 +6,12 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
+import { Text, TextInput } from '@/components/ui/Text';
 import { useLocalSearchParams } from 'expo-router';
 
-import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { Brand, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { ScreenLayout } from '@/components/ScreenLayout';
 import { ErrorState } from '@/components/ui/EmptyState';
@@ -145,7 +144,7 @@ export default function ConversationScreen() {
                     style={[
                       styles.bubble,
                       {
-                        backgroundColor: mine ? theme.primary : theme.surface,
+                        backgroundColor: mine ? Brand.primary : theme.surface,
                         borderColor: theme.border,
                       },
                     ]}
@@ -203,7 +202,7 @@ export default function ConversationScreen() {
               style={({ pressed }) => [
                 styles.sendBtn,
                 {
-                  backgroundColor: theme.primary,
+                  backgroundColor: Brand.primary,
                   opacity: sending || !reply.trim() || pressed ? 0.7 : 1,
                 },
               ]}

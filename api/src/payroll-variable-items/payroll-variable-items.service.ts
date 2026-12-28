@@ -15,10 +15,10 @@ export class PayrollVariableItemsService {
 
   async create(runId: string, dto: CreatePayrollVariableItemDto, user: JwtUser) {
     const run = await this.prisma.timeGatePayrollRun.findUnique({ where: { id: runId } });
-    if (!run) throw new NotFoundException('Payroll run not found');
+    if (!run) throw new NotFoundException('Cycle de paie introuvable');
     this.assertCompanyAccess(user, run.companyId);
     if (run.status !== TimeGatePayrollRunStatus.DRAFT) {
-      throw new BadRequestException('Can only add variable items to DRAFT runs');
+      throw new BadRequestException('Ce cycle n’est plus en brouillon : ajout impossible');
     }
 
     const employee = await this.prisma.employee.findUnique({
@@ -26,7 +26,7 @@ export class PayrollVariableItemsService {
       select: { id: true, companyId: true },
     });
     if (!employee || employee.companyId !== run.companyId) {
-      throw new NotFoundException('Employee not found');
+      throw new NotFoundException('Employé introuvable');
     }
 
     const item = await this.prisma.payrollVariableItem.create({
@@ -48,7 +48,7 @@ export class PayrollVariableItemsService {
 
   async findForRun(runId: string, user: JwtUser) {
     const run = await this.prisma.timeGatePayrollRun.findUnique({ where: { id: runId } });
-    if (!run) throw new NotFoundException('Payroll run not found');
+    if (!run) throw new NotFoundException('Cycle de paie introuvable');
     this.assertCompanyAccess(user, run.companyId);
 
     const items = await this.prisma.payrollVariableItem.findMany({
@@ -61,7 +61,7 @@ export class PayrollVariableItemsService {
 
   async remove(id: string, user: JwtUser) {
     const item = await this.prisma.payrollVariableItem.findUnique({ where: { id } });
-    if (!item) throw new NotFoundException('Variable item not found');
+    if (!item) throw new NotFoundException('Élément variable introuvable');
     this.assertCompanyAccess(user, item.companyId);
 
     if (item.payrollRunId) {
@@ -69,13 +69,13 @@ export class PayrollVariableItemsService {
         where: { id: item.payrollRunId },
       });
       if (run && run.status !== TimeGatePayrollRunStatus.DRAFT) {
-        throw new BadRequestException('Cannot remove items from a non-DRAFT run');
+        throw new BadRequestException('Ce cycle n’est plus en brouillon : retrait impossible');
       }
     }
 
     if (item.source === 'SALARY_ADVANCE') {
       throw new BadRequestException(
-        'Cannot remove salary-advance deductions here; cancel the advance or regenerate the run',
+        'Une retenue d’avance ne se supprime pas ici : annulez l’avance ou recalculez le cycle',
       );
     }
 
@@ -101,7 +101,7 @@ export class PayrollVariableItemsService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied');
+      throw new ForbiddenException('Accès refusé');
     }
   }
 }

@@ -23,11 +23,11 @@ export class ShiftAssignmentsService {
       where: { id: dto.employeeId },
       select: { id: true, companyId: true, homeLocationId: true, branchId: true },
     });
-    if (!employee) throw new NotFoundException('Employee not found');
+    if (!employee) throw new NotFoundException('Employé introuvable');
     this.assertCompanyAccess(user, employee.companyId);
 
     const shiftType = await this.prisma.shiftType.findUnique({ where: { id: dto.shiftTypeId } });
-    if (!shiftType) throw new NotFoundException('Work schedule not found');
+    if (!shiftType) throw new NotFoundException('Horaire introuvable');
     this.assertCompanyAccess(user, shiftType.companyId);
 
     if (dto.shiftLocationId) {
@@ -48,14 +48,14 @@ export class ShiftAssignmentsService {
         select: { id: true, companyId: true },
       });
       if (!loc || loc.companyId !== employee.companyId) {
-        throw new NotFoundException('Location not found');
+        throw new NotFoundException('Lieu introuvable');
       }
     }
 
     const startDate = dto.startDate ? this.toDateOnly(dto.startDate) : null;
     const endDate = dto.endDate ? this.toDateOnly(dto.endDate) : null;
     if (startDate && endDate && startDate > endDate) {
-      throw new BadRequestException('startDate must be on or before endDate');
+      throw new BadRequestException('La date de début doit précéder la date de fin');
     }
 
     const created = await this.prisma.shiftAssignment.create({
@@ -110,14 +110,14 @@ export class ShiftAssignmentsService {
       where: { id },
       include: this.defaultInclude(),
     });
-    if (!row) throw new NotFoundException('Shift assignment not found');
+    if (!row) throw new NotFoundException('Affectation introuvable');
     this.assertCompanyAccess(user, row.companyId);
     return this.toApiShape(row);
   }
 
   async update(id: string, dto: UpdateShiftAssignmentDto, user: JwtUser) {
     const current = await this.prisma.shiftAssignment.findUnique({ where: { id } });
-    if (!current) throw new NotFoundException('Shift assignment not found');
+    if (!current) throw new NotFoundException('Affectation introuvable');
     this.assertCompanyAccess(user, current.companyId);
 
     if (dto.employeeId) {
@@ -125,12 +125,12 @@ export class ShiftAssignmentsService {
         where: { id: dto.employeeId },
         select: { id: true, companyId: true },
       });
-      if (!employee) throw new NotFoundException('Employee not found');
+      if (!employee) throw new NotFoundException('Employé introuvable');
       this.assertCompanyAccess(user, employee.companyId);
     }
     if (dto.shiftTypeId) {
       const shiftType = await this.prisma.shiftType.findUnique({ where: { id: dto.shiftTypeId } });
-      if (!shiftType) throw new NotFoundException('Work schedule not found');
+      if (!shiftType) throw new NotFoundException('Horaire introuvable');
       this.assertCompanyAccess(user, shiftType.companyId);
     }
     if (dto.shiftLocationId) {
@@ -148,7 +148,7 @@ export class ShiftAssignmentsService {
     const nextStart = startDate !== undefined ? startDate : current.startDate;
     const nextEnd = endDate !== undefined ? endDate : current.endDate;
     if (nextStart && nextEnd && nextStart > nextEnd) {
-      throw new BadRequestException('startDate must be on or before endDate');
+      throw new BadRequestException('La date de début doit précéder la date de fin');
     }
 
     const updated = await this.prisma.shiftAssignment.update({
@@ -181,7 +181,7 @@ export class ShiftAssignmentsService {
       where: { id },
       include: this.defaultInclude(),
     });
-    if (!current) throw new NotFoundException('Shift assignment not found');
+    if (!current) throw new NotFoundException('Affectation introuvable');
     this.assertCompanyAccess(user, current.companyId);
     if (!current.companyId) {
       throw new BadRequestException('Affectation sans société');
@@ -193,7 +193,7 @@ export class ShiftAssignmentsService {
       : this.toDateOnly(new Date().toISOString().slice(0, 10));
 
     if (current.startDate && current.startDate > endDate) {
-      throw new BadRequestException('endDate must be on or after startDate');
+      throw new BadRequestException('La date de fin doit suivre la date de début');
     }
 
     const before = {
@@ -283,24 +283,24 @@ export class ShiftAssignmentsService {
 
   private async ensureShiftLocation(id: string) {
     const row = await this.prisma.shiftLocation.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Shift location not found');
+    if (!row) throw new NotFoundException('Zone introuvable');
     return row;
   }
 
   private async ensureShiftLocationForCompany(id: string, companyId: string | null) {
     const row = await this.ensureShiftLocation(id);
     if (!companyId) {
-      throw new NotFoundException('Shift location not found');
+      throw new NotFoundException('Zone introuvable');
     }
     if (!row.branchId) {
-      throw new BadRequestException('Shift location has no branch assignment');
+      throw new BadRequestException('Cette zone n’est rattachée à aucune branche');
     }
     const branch = await this.prisma.branch.findUnique({
       where: { id: row.branchId },
       select: { companyId: true },
     });
     if (!branch || branch.companyId !== companyId) {
-      throw new NotFoundException('Shift location not found');
+      throw new NotFoundException('Zone introuvable');
     }
     return row;
   }
@@ -308,7 +308,7 @@ export class ShiftAssignmentsService {
   private toDateOnly(value: string): Date {
     const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) {
-      throw new BadRequestException('Invalid date');
+      throw new BadRequestException('Date invalide');
     }
     return new Date(Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate()));
   }
@@ -316,7 +316,7 @@ export class ShiftAssignmentsService {
   private assertCompanyAccess(user: JwtUser, companyId: string | null) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!companyId || !user.companyId || user.companyId !== companyId) {
-      throw new NotFoundException('Shift assignment not found');
+      throw new NotFoundException('Affectation introuvable');
     }
   }
 

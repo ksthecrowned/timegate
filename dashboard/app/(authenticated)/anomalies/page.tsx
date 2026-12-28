@@ -27,10 +27,6 @@ const columns: Column<AnomalyItem>[] = [
     sortable: true,
   },
   {
-    key: 'type',
-    label: 'Type',
-  },
-  {
     key: 'employee',
     label: 'Employé',
     render: (_, row) =>
@@ -48,7 +44,7 @@ const columns: Column<AnomalyItem>[] = [
       const labels: Record<string, string> = {
         ATTENDANCE_EVENT: 'Pointage',
         PUNCH_CLAIM: 'Réclamation',
-        TIMESHEET_DAY: 'Timesheet',
+        TIMESHEET_DAY: 'Feuille de temps',
       }
       return labels[String(v)] ?? String(v)
     },

@@ -39,7 +39,7 @@ export default function LocationDetailPage() {
     if (!location?.isActive) return
     if (
       !window.confirm(
-        'Archiver ce lieu ? Les kiosks seront désactivés et les affectations ouvertes clôturées. L’historique est conservé.',
+        'Archiver ce lieu ? Les bornes seront désactivées et les affectations ouvertes clôturées. L’historique est conservé.',
       )
     ) {
       return

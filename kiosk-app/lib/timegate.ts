@@ -279,7 +279,7 @@ export async function bootstrapOperator(
   });
   if (!res.ok) {
     const message = await parseErrorBody(res);
-    throw new KioskApiError(`Echec connexion API: ${message}`, res.status);
+    throw new KioskApiError(`Connexion impossible: ${message}`, res.status);
   }
   const json = (await res.json()) as {
     operator_token?: string;
@@ -416,7 +416,7 @@ export async function sendKioskHeartbeat(): Promise<void> {
   if (res.status === 401) {
     await clearProvisioning();
     throw new KioskApiError(
-      "Session expiree. Un administrateur doit reinitialiser les acces puis provisionner la borne.",
+      "Session expirée. Un administrateur doit réinitialiser les accès, puis reconfigurer la borne.",
       401,
     );
   }
@@ -561,7 +561,7 @@ export function getVerificationUserMessage(
   }
 
   if (msg.includes("nfc_disabled")) {
-    return "NFC desactive. Activez le NFC dans les parametres de l'appareil.";
+    return "NFC désactivé. Activez-le dans les paramètres de l'appareil.";
   }
   if (msg.includes("nfc_timeout")) {
     return "Aucun badge detecte a temps. Presentez votre badge pres du lecteur.";
@@ -587,12 +587,12 @@ export function getVerificationUserMessage(
   }
 
   // Auth/provisioning
-  if (msg.includes("non provisionne") || msg.includes("missing bearer")) {
-    return "Appareil non configuré. Contactez un administrateur pour provisionner la borne.";
+  if (msg.includes("non configurée") || msg.includes("missing bearer")) {
+    return "Appareil non configuré. Contactez un administrateur pour configurer la borne.";
   }
   if (error instanceof KioskApiError) {
     if (error.status === 401) {
-      return "Session expirée. Un administrateur doit réinitialiser les accès puis re-provisionner la borne.";
+      return "Session expirée. Un administrateur doit réinitialiser les accès puis reconfigurer la borne.";
     }
     if (error.status === 403) {
       return "Accès refusé. Vérifiez les droits de cet appareil auprès de votre administrateur.";
@@ -634,7 +634,7 @@ export async function verifyFacePhoto(
   if (!token) {
     kioskLog("warn", "verifyFacePhoto aborted: no lifetime token");
     throw new Error(
-      "Appareil non provisionné. Configurez l'app au premier lancement.",
+      "Borne non configurée. Terminez l'installation avant de pointer.",
     );
   }
   const photoPart = buildPhotoUploadPart(photoUri);
@@ -761,7 +761,7 @@ export async function verifyKioskPin(
   const token = await getLifetimeToken();
   if (!token) {
     throw new Error(
-      "Appareil non provisionné. Configurez l'app au premier lancement.",
+      "Borne non configurée. Terminez l'installation avant de pointer.",
     );
   }
   const res = await fetch(`${API_BASE}/auth/kiosk/verify-pin`, {
@@ -857,7 +857,7 @@ export async function verifyNfcBadge(
   const token = await getLifetimeToken();
   if (!token) {
     throw new Error(
-      "Appareil non provisionné. Configurez l'app au premier lancement.",
+      "Borne non configurée. Terminez l'installation avant de pointer.",
     );
   }
   const res = await fetch(`${API_BASE}/auth/kiosk/verify-nfc`, {

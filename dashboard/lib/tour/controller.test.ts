@@ -8,7 +8,7 @@ const steps: TourStep[] = [
   {
     id: 'b',
     type: 'spotlight',
-    module: 'Dashboard',
+    module: 'Tableau de bord',
     title: 'B',
     description: '…',
     element: '[data-tour="missing"]',

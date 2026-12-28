@@ -59,19 +59,19 @@ export class AttendanceService {
   async createCheckin(dto: CreateAttendanceDto, user: JwtUser) {
     const employee = await this.prisma.employee.findUnique({ where: { id: dto.employeeId } });
     if (!employee || employee.status !== EmployeeStatus.ACTIVE) {
-      throw new NotFoundException('Employee not found or inactive');
+      throw new NotFoundException('Employé introuvable ou inactif');
     }
 
     const kiosk = await this.prisma.timeGateKiosk.findUnique({ where: { id: dto.kioskId } });
     if (!kiosk) {
-      throw new NotFoundException('Kiosk not found');
+      throw new NotFoundException('Borne introuvable');
     }
     this.assertCompanyAccess(user, employee.companyId);
     if (employee.companyId !== kiosk.companyId) {
-      throw new BadRequestException('Employee and kiosk must belong to the same company');
+      throw new BadRequestException('L’employé et la borne appartiennent à des organisations différentes');
     }
     if (!employee.branchId) {
-      throw new BadRequestException('Employee has no branch assignment');
+      throw new BadRequestException('Cet employé n’est rattaché à aucune branche');
     }
 
     const at = dto.timestamp ? new Date(dto.timestamp) : new Date();
@@ -85,7 +85,7 @@ export class AttendanceService {
       if (last?.logType === CheckinLogType.IN) {
         const delta = at.getTime() - last.time.getTime();
         if (delta >= 0 && delta < this.duplicateWindowMs()) {
-          throw new ConflictException('Duplicate check-in within the allowed time window');
+          throw new ConflictException('Pointage déjà enregistré il y a un instant');
         }
       }
     }
@@ -145,7 +145,7 @@ export class AttendanceService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     if (query.from && query.to && new Date(query.from) > new Date(query.to)) {
-      throw new BadRequestException('Invalid date range: from must be before to');
+      throw new BadRequestException('Période invalide : la date de début doit précéder la date de fin');
     }
 
     const branchId = query.resolvedBranchId();
@@ -203,7 +203,7 @@ export class AttendanceService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     if (query.from && query.to && new Date(query.from) > new Date(query.to)) {
-      throw new BadRequestException('Invalid date range: from must be before to');
+      throw new BadRequestException('Période invalide : la date de début doit précéder la date de fin');
     }
 
     const branchId = query.resolvedBranchId();
@@ -255,7 +255,7 @@ export class AttendanceService {
       },
     });
     if (!event) {
-      throw new NotFoundException('Attendance event not found');
+      throw new NotFoundException('Pointage introuvable');
     }
     this.assertCompanyAccess(user, event.companyId);
     return this.toCanonicalEventShape(event);
@@ -264,17 +264,17 @@ export class AttendanceService {
   async reviewEvent(eventId: string, dto: ReviewAttendanceEventDto, user: JwtUser) {
     const event = await this.prisma.timeGateAttendanceEvent.findUnique({ where: { id: eventId } });
     if (!event) {
-      throw new NotFoundException('Attendance event not found');
+      throw new NotFoundException('Pointage introuvable');
     }
 
     this.assertCompanyAccess(user, event.companyId);
 
     if (event.status !== TimeGateAttendanceEventStatus.REVIEW_REQUIRED) {
-      throw new BadRequestException('Only events with REVIEW_REQUIRED status can be reviewed');
+      throw new BadRequestException('Ce pointage n’est pas à vérifier');
     }
 
     if (dto.status === 'REJECTED' && !dto.reason?.trim()) {
-      throw new BadRequestException('reason is required when rejecting an event');
+      throw new BadRequestException('Indiquez le motif du refus');
     }
 
     const previousStatus = event.status;
@@ -333,7 +333,7 @@ export class AttendanceService {
   async getEventReviews(eventId: string, user: JwtUser) {
     const event = await this.prisma.timeGateAttendanceEvent.findUnique({ where: { id: eventId } });
     if (!event) {
-      throw new NotFoundException('Attendance event not found');
+      throw new NotFoundException('Pointage introuvable');
     }
 
     this.assertCompanyAccess(user, event.companyId);
@@ -380,7 +380,7 @@ export class AttendanceService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 

@@ -8,20 +8,25 @@ import AddPageLink from '@/components/timegate/AddPageLink'
 import { deleteEmploymentType, listEmploymentTypes } from '@/lib/timegate/employment-types'
 import type { EmploymentType } from '@/lib/timegate/types'
 import { HttpError } from '@/lib/http'
+import { isModuleEnabled } from '@/lib/modules'
 import { formatApiDate } from '@/lib/date-utils'
 
 const columns: Column<EmploymentType>[] = [
   { key: 'name', label: 'Nom', sortable: true },
-  {
-    key: 'payMode',
-    label: 'Paie',
-    render: (v) => (v === 'FLAT' ? 'Forfait' : 'Mensuel'),
-  },
-  {
-    key: 'includeInPayroll',
-    label: 'Cycles',
-    render: (v) => (v ? 'Oui' : 'Non'),
-  },
+  ...(isModuleEnabled('payroll')
+    ? ([
+        {
+          key: 'payMode',
+          label: 'Paie',
+          render: (v) => (v === 'FLAT' ? 'Forfait' : 'Mensuel'),
+        },
+        {
+          key: 'includeInPayroll',
+          label: 'Cycles',
+          render: (v) => (v ? 'Oui' : 'Non'),
+        },
+      ] satisfies Column<EmploymentType>[])
+    : []),
   {
     key: 'accruesLeave',
     label: 'Congés',

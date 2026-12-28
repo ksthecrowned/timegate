@@ -15,12 +15,12 @@ export class PlanningService {
     const from = this.toDateOnly(query.from);
     const to = this.toDateOnly(query.to);
     if (from > to) {
-      throw new BadRequestException('Invalid date range: from must be before to');
+      throw new BadRequestException('Période invalide : la date de début doit précéder la date de fin');
     }
 
     const companyId = this.resolveCompanyFilter(user);
     if (!companyId) {
-      throw new BadRequestException('companyId is required for this operation');
+      throw new BadRequestException('Organisation requise');
     }
 
     const branchId = query.branchId?.trim() || undefined;
@@ -28,9 +28,12 @@ export class PlanningService {
       await this.ensureBranchForCompany(branchId, companyId);
     }
     const branchFilter = branchId ? { branchId } : {};
+    // Un employé ne voit que son planning et ses congés, jamais ceux de ses collègues.
+    const ownFilter = user.role === 'EMPLOYEE' ? { employeeId: user.employeeId ?? '' } : {};
 
     const assignmentWhere: Prisma.ShiftAssignmentWhereInput = {
       companyId,
+      ...ownFilter,
       employee: branchFilter,
       OR: [
         { startDate: null, endDate: null },
@@ -62,6 +65,7 @@ export class PlanningService {
       this.prisma.leaveApplication.findMany({
         where: {
           companyId,
+          ...ownFilter,
           status: { in: [LeaveApplicationStatus.OPEN, LeaveApplicationStatus.APPROVED] },
           employee: branchFilter,
           fromDate: { lte: to },
@@ -194,7 +198,7 @@ export class PlanningService {
       select: { id: true, companyId: true },
     });
     if (!branch || branch.companyId !== companyId) {
-      throw new NotFoundException('Branch not found');
+      throw new NotFoundException('Branche introuvable');
     }
     return branch;
   }
@@ -202,7 +206,7 @@ export class PlanningService {
   private toDateOnly(value: string): Date {
     const d = new Date(`${value.slice(0, 10)}T00:00:00.000Z`);
     if (Number.isNaN(d.getTime())) {
-      throw new BadRequestException('Invalid date');
+      throw new BadRequestException('Date invalide');
     }
     return d;
   }

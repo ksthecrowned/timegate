@@ -37,7 +37,7 @@ export default function PrivacyPage() {
       <header className="border-b border-slate-200/80 bg-surface-card dark:border-slate-700/80 dark:bg-surface-card-dark">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <Link href="/login" className="inline-flex items-center gap-3" aria-label="TimeGate">
-            <BrandLogo variant="full" tone="on-light" className="max-h-10 max-w-[180px]" priority />
+            <BrandLogo variant="full" tone="auto" className="max-h-10 max-w-[180px]" priority />
           </Link>
           <Link
             href="/login"
@@ -121,9 +121,9 @@ export default function PrivacyPage() {
           <Section id="perimetre" title="3. Périmètre des services">
             <p>Cette politique couvre notamment :</p>
             <ul className="list-disc space-y-1 pl-5">
-              <li>le tableau de bord web administrateur / RH (dashboard) ;</li>
+              <li>le tableau de bord web administrateur / RH  ;</li>
               <li>l’application mobile employé (consultation, congés, pointage assisté) ;</li>
-              <li>l’application kiosk de pointage (y compris vérification faciale) ;</li>
+              <li>l’application de la borne de pointage (y compris vérification faciale) ;</li>
               <li>l’API TimeGate et les services d’infrastructure associés.</li>
             </ul>
           </Section>
@@ -142,13 +142,13 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong>Données biométriques / images</strong> : modèles ou templates
-                faciaux et/ou images de vérification capturées via le kiosk, utilisés
+                faciaux et/ou images de vérification capturées à la borne, utilisés
                 pour authentifier le pointage. Il s’agit de données sensibles ; leur
                 usage relève en premier lieu de l’employeur et d’une base légale adaptée.
               </li>
               <li>
                 <strong>Appareils et sécurité</strong> : jetons d’appareils de confiance,
-                identifiants de kiosk, journaux de reconnaissance, adresses IP et
+                identifiants de borne, journaux de reconnaissance, adresses IP et
                 métadonnées techniques raisonnablement nécessaires à la sécurité.
               </li>
               <li>
@@ -197,7 +197,7 @@ export default function PrivacyPage() {
           <Section id="partage" title="7. Destinataires et sous-traitants">
             <p>Les données peuvent être accessibles à :</p>
             <ul className="list-disc space-y-1 pl-5">
-              <li>les utilisateurs autorisés de l’organisation (admin, managers, RH) ;</li>
+              <li>les utilisateurs autorisés de l’organisation (administrateurs, responsables, RH) ;</li>
               <li>l’équipe TimeGate, dans la limite du besoin (support, exploitation) ;</li>
               <li>
                 des prestataires techniques (hébergement cloud, stockage d’objets type
@@ -213,8 +213,8 @@ export default function PrivacyPage() {
 
           <Section id="conservation" title="8. Durées de conservation">
             <p>
-              Les durées sont définies avec le client et/ou dans la configuration du
-              tenant (ex. rétention des photos / logs de reconnaissance). En l’absence
+              Les durées sont définies avec le client et/ou dans les réglages de
+              l’organisation. En l’absence
               d’instruction spécifique :
             </p>
             <ul className="list-disc space-y-1 pl-5">
@@ -227,8 +227,12 @@ export default function PrivacyPage() {
                 sociales / comptables ;
               </li>
               <li>
-                données biométriques et images de vérification : durée limitée au besoin
-                du pointage et à la politique de rétention du tenant ;
+                photos prises par la borne au moment du pointage : 30 jours, sauf durée
+                différente choisie par l’employeur ;
+              </li>
+              <li>
+                photo d’inscription et empreinte du visage : conservées avec la fiche de
+                l’employé, tant que l’employeur les juge nécessaires au pointage ;
               </li>
               <li>logs techniques : durée limitée nécessaire à la sécurité et au diagnostic.</li>
             </ul>
@@ -238,7 +242,7 @@ export default function PrivacyPage() {
             <p>
               Nous mettons en œuvre des mesures techniques et organisationnelles
               appropriées : contrôle d’accès par rôles, authentification, chiffrement en
-              transit (HTTPS), cloisonnement multi-tenant, journalisation, et principes
+              transit (HTTPS), séparation des données de chaque entreprise, journalisation, et principes
               de moindre privilège. Aucune mesure ne garantit une sécurité absolue ;
               signalez tout incident suspect au contact indiqué ci-dessus.
             </p>
@@ -246,7 +250,8 @@ export default function PrivacyPage() {
 
           <Section id="droits" title="10. Vos droits">
             <p>
-              Selon la loi applicable, vous pouvez disposer de droits d’accès,
+              Selon la loi applicable (au Congo, la loi n° 29-2019 du 10 octobre 2019
+              sur la protection des données à caractère personnel), vous pouvez disposer de droits d’accès,
               rectification, effacement, limitation, opposition, portabilité, et du droit
               d’introduire une réclamation auprès d’une autorité de protection des
               données.
@@ -266,7 +271,7 @@ export default function PrivacyPage() {
 
           <Section id="cookies" title="11. Cookies et stockage local">
             <p>
-              Le dashboard utilise des cookies ou un stockage local nécessaires à la
+              Le tableau de bord utilise des cookies ou un stockage local nécessaires à la
               session d’authentification et aux préférences (ex. thème clair / sombre).
               Ces éléments ne sont pas utilisés pour de la publicité comportementale
               tierce. Les applications mobiles peuvent stocker des jetons de session et

@@ -8,7 +8,7 @@ export const managerTourSteps: TourStep[] = [
     module: 'Intro',
     title: 'Pilotez votre journée avec TimeGate',
     description:
-      'En tant que manager, TimeGate vous donne le pouls de l’équipe : qui est là, qui manque, quoi valider. Cette visite parcourt les écrans du quotidien — dashboard, équipe, inbox, congés, pointage et planning — avec une explication claire de chaque zone.',
+      'En tant que manager, TimeGate vous donne le pouls de l’équipe : qui est là, qui manque, quoi valider. Cette visite parcourt les écrans du quotidien — tableau de bord, équipe, boîte de réception, congés, pointage et planning — avec une explication claire de chaque zone.',
   },
   ...dashboardTourSteps,
   {
@@ -38,12 +38,12 @@ export const managerTourSteps: TourStep[] = [
   {
     id: 'inbox-nav',
     type: 'navigate',
-    module: 'Inbox',
+    module: 'Boîte de réception',
     path: '/manager/inbox',
     element: '[data-tour="manager-inbox"]',
     title: 'Validez sans perdre le fil',
     description:
-      'L’inbox concentre validations et messagerie au même endroit. Onglet « Boite de réception » pour pointages, congés et claims ; onglet « Messagerie » pour écrire à un collaborateur. Moins de menus, plus de décisions tracées.',
+      'La boîte de réception réunit validations et messagerie au même endroit. Onglet « Boîte de réception » pour pointages, congés et réclamations ; onglet « Messagerie » pour écrire à un collaborateur. Moins de menus, plus de décisions tracées.',
     side: 'bottom',
     align: 'start',
   },
@@ -67,7 +67,7 @@ export const managerTourSteps: TourStep[] = [
     element: '[data-tour="attendance-events"]',
     title: 'Le terrain remonte ici',
     description:
-      'Les événements de pointage remontent ce qui s’est passé aux kiosques. Surveillez les anomalies et les passages à revoir pour garder des timesheets propres.',
+      'Les événements de pointage remontent ce qui s’est passé aux bornes. Surveillez les anomalies et les passages à revoir pour garder des feuilles de temps justes.',
     side: 'bottom',
     align: 'start',
   },
@@ -90,7 +90,7 @@ export const managerTourSteps: TourStep[] = [
     element: '[data-tour="search"]',
     title: 'Toujours trouvable',
     description:
-      'La recherche globale retrouve employés, branches, départements ou kiosques en quelques caractères. Utilisez-la dès que vous connaissez un nom — plus rapide que de dérouler le menu.',
+      'La recherche globale retrouve employés, branches, départements ou bornes en quelques caractères. Utilisez-la dès que vous connaissez un nom — plus rapide que de dérouler le menu.',
     side: 'bottom',
     align: 'start',
   },
@@ -101,7 +101,7 @@ export const managerTourSteps: TourStep[] = [
     element: '[data-tour="notifications"]',
     title: 'Toujours informé',
     description:
-      'La cloche regroupe les alertes TimeGate : validations, anomalies, kiosques. Un badge indique le non-lu. Ouvrez-la pour traiter sans quitter le fil de votre journée.',
+      'La cloche regroupe les alertes TimeGate : validations, anomalies, bornes. Un badge indique le non-lu. Ouvrez-la pour traiter sans quitter le fil de votre journée.',
     side: 'bottom',
     align: 'end',
   },
@@ -111,6 +111,6 @@ export const managerTourSteps: TourStep[] = [
     module: 'Fin',
     title: 'Prêt à manager',
     description:
-      'Vous maîtrisez le dashboard, l’équipe du jour, l’inbox, les congés, le pointage et le planning. Relancez « Start tour » à tout moment. Bonne journée — votre équipe compte sur vous.',
+      'Vous maîtrisez le tableau de bord, l’équipe du jour, la boîte de réception, les congés, le pointage et le planning. Relancez « Visite guidée » à tout moment. Bonne journée — votre équipe compte sur vous.',
   },
 ]

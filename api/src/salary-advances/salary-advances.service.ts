@@ -46,11 +46,11 @@ export class SalaryAdvancesService {
 
   async disburse(id: string, user: JwtUser) {
     const row = await this.prisma.salaryAdvance.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Salary advance not found');
+    if (!row) throw new NotFoundException('Avance introuvable');
     this.assertCompanyAccess(user, row.companyId);
 
     if (row.status !== SalaryAdvanceStatus.PENDING) {
-      throw new BadRequestException('Only PENDING advances can be marked as disbursed');
+      throw new BadRequestException('Seule une avance en attente peut être versée');
     }
 
     const updated = await this.prisma.salaryAdvance.update({
@@ -65,11 +65,11 @@ export class SalaryAdvancesService {
 
   async cancel(id: string, user: JwtUser) {
     const row = await this.prisma.salaryAdvance.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Salary advance not found');
+    if (!row) throw new NotFoundException('Avance introuvable');
     this.assertCompanyAccess(user, row.companyId);
 
     if (row.status === SalaryAdvanceStatus.DEDUCTED) {
-      throw new BadRequestException('Cannot cancel an advance already deducted from payroll');
+      throw new BadRequestException('Cette avance a déjà été retenue sur une paie');
     }
     if (row.status === SalaryAdvanceStatus.CANCELLED) {
       return this.toShape(row);
@@ -87,7 +87,7 @@ export class SalaryAdvancesService {
       where: { id: employeeId },
       select: { id: true, companyId: true },
     });
-    if (!employee) throw new NotFoundException('Employee not found');
+    if (!employee) throw new NotFoundException('Employé introuvable');
     this.assertCompanyAccess(user, employee.companyId);
     return employee;
   }
@@ -95,7 +95,7 @@ export class SalaryAdvancesService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied');
+      throw new ForbiddenException('Accès refusé');
     }
   }
 

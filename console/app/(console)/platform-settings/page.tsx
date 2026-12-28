@@ -104,7 +104,7 @@ export default function PlatformSettingsPage() {
                   onChange={(e) => setForm((f) => ({ ...f, gracePeriodDays: e.target.value }))}
                 />
               </FormField>
-              <FormField label="Max employés (trial)">
+              <FormField label="Employés max. (essai)">
                 <Input
                   required
                   type="number"
@@ -113,7 +113,7 @@ export default function PlatformSettingsPage() {
                   onChange={(e) => setForm((f) => ({ ...f, trialMaxEmployees: e.target.value }))}
                 />
               </FormField>
-              <FormField label="Max kiosks (trial)">
+              <FormField label="Bornes max. (essai)">
                 <Input
                   required
                   type="number"

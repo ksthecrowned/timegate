@@ -11,13 +11,13 @@ export class CitiesService {
 
   async create(dto: CreateCityDto) {
     const country = await this.prisma.country.findUnique({ where: { id: dto.countryId } });
-    if (!country) throw new NotFoundException('Country not found');
+    if (!country) throw new NotFoundException('Pays introuvable');
 
     const name = dto.name.trim();
     const existing = await this.prisma.city.findFirst({
       where: { countryId: dto.countryId, name },
     });
-    if (existing) throw new ConflictException('City already exists for this country');
+    if (existing) throw new ConflictException('Cette ville existe déjà pour ce pays');
 
     const created = await this.prisma.city.create({
       data: {
@@ -59,7 +59,7 @@ export class CitiesService {
       where: { id },
       include: { country: { select: { id: true, name: true, isoCode: true } } },
     });
-    if (!row) throw new NotFoundException('City not found');
+    if (!row) throw new NotFoundException('Ville introuvable');
     return this.toApiShape(row);
   }
 
@@ -67,14 +67,14 @@ export class CitiesService {
     const current = await this.findOne(id);
     if (dto.countryId) {
       const country = await this.prisma.country.findUnique({ where: { id: dto.countryId } });
-      if (!country) throw new NotFoundException('Country not found');
+      if (!country) throw new NotFoundException('Pays introuvable');
     }
     const nextName = dto.name?.trim() ?? current.name;
     const nextCountryId = dto.countryId ?? current.countryId;
     const clash = await this.prisma.city.findFirst({
       where: { countryId: nextCountryId, name: nextName, NOT: { id } },
     });
-    if (clash) throw new ConflictException('City already exists for this country');
+    if (clash) throw new ConflictException('Cette ville existe déjà pour ce pays');
 
     const updated = await this.prisma.city.update({
       where: { id },

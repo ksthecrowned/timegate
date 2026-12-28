@@ -23,7 +23,7 @@ export class EmploymentTypesService {
       where: { companyId, employeeTypeName: name },
     })
     if (existing) {
-      throw new ConflictException('Employment type name already exists for this company')
+      throw new ConflictException('Un type de contrat porte déjà ce nom')
     }
 
     const created = await this.prisma.employmentType.create({
@@ -64,14 +64,14 @@ export class EmploymentTypesService {
 
   async findOne(id: string, user?: JwtUser) {
     const row = await this.prisma.employmentType.findUnique({ where: { id } })
-    if (!row) throw new NotFoundException('Employment type not found')
+    if (!row) throw new NotFoundException('Type de contrat introuvable')
     if (user) this.assertCompanyAccess(user, row.companyId)
     return this.toApiShape(row)
   }
 
   async update(id: string, dto: UpdateEmploymentTypeDto, user: JwtUser) {
     const current = await this.prisma.employmentType.findUnique({ where: { id } })
-    if (!current) throw new NotFoundException('Employment type not found')
+    if (!current) throw new NotFoundException('Type de contrat introuvable')
     this.assertCompanyAccess(user, current.companyId)
 
     if (dto.name && dto.name.trim() !== current.employeeTypeName) {
@@ -79,7 +79,7 @@ export class EmploymentTypesService {
         where: { companyId: current.companyId, employeeTypeName: dto.name.trim() },
       })
       if (clash) {
-        throw new ConflictException('Employment type name already exists for this company')
+        throw new ConflictException('Un type de contrat porte déjà ce nom')
       }
     }
 
@@ -106,7 +106,7 @@ export class EmploymentTypesService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company')
+      throw new ForbiddenException('Accès refusé pour cette organisation')
     }
   }
 

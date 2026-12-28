@@ -44,7 +44,7 @@ export class CompaniesController {
     @UploadedBinaryFile() file: UploadedBinary,
   ) {
     if (!file) {
-      throw new BadRequestException('Logo file is required');
+      throw new BadRequestException('Fichier du logo requis');
     }
     return this.companies.uploadLogo(user, file);
   }

@@ -1,5 +1,6 @@
 'use client'
 
+import { isModuleEnabled } from '@/lib/modules'
 import { useState } from 'react'
 import { FormField, Input, SwitcherField } from '@/components/ui/FormField'
 import { SelectSearch } from '@/components/ui/SelectSearch'
@@ -82,19 +83,23 @@ export default function EmploymentTypeForm({
         <FormField label="Nom *">
           <Input required value={name} onChange={(e) => setName(e.target.value)} />
         </FormField>
-        <FormField label="Mode de paie">
-          <SelectSearch
-            instanceId="employment-type-pay-mode"
-            options={PAY_MODE_OPTIONS}
-            value={findOption(PAY_MODE_OPTIONS, payMode) ?? PAY_MODE_OPTIONS[0]}
-            onChange={(opt) => setPayMode((opt?.value as EmploymentPayMode) ?? 'MONTHLY')}
-          />
-        </FormField>
-        <SwitcherField
-          label="Inclure dans les cycles de paie"
-          checked={includeInPayroll}
-          onCheckedChange={setIncludeInPayroll}
-        />
+        {isModuleEnabled('payroll') ? (
+          <>
+            <FormField label="Mode de paie">
+              <SelectSearch
+                instanceId="employment-type-pay-mode"
+                options={PAY_MODE_OPTIONS}
+                value={findOption(PAY_MODE_OPTIONS, payMode) ?? PAY_MODE_OPTIONS[0]}
+                onChange={(opt) => setPayMode((opt?.value as EmploymentPayMode) ?? 'MONTHLY')}
+              />
+            </FormField>
+            <SwitcherField
+              label="Inclure dans les cycles de paie"
+              checked={includeInPayroll}
+              onCheckedChange={setIncludeInPayroll}
+            />
+          </>
+        ) : null}
         <SwitcherField
           label="Acquiert des congés payés"
           checked={accruesLeave}

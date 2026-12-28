@@ -231,8 +231,8 @@ export class AuthController {
 
   @Roles(TimeGateUserRole.ADMIN, TimeGateUserRole.MANAGER)
   @Post('kiosk/provision')
-  provisionKiosk(@Body() dto: MobileProvisionDto) {
-    return this.auth.provisionMobile(dto);
+  provisionKiosk(@CurrentUser() user: JwtUser, @Body() dto: MobileProvisionDto) {
+    return this.auth.provisionMobile(user, dto);
   }
 
   @Public()

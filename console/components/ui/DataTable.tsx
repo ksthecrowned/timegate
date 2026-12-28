@@ -154,9 +154,9 @@ export default function DataTable<T extends Record<string, unknown>>({
       <div className="py-4 md:py-5 px-3 rounded-xl">
 
         {/* Toolbar */}
-        <div className="flex items-center space-x-2 mb-4">
-          <div className="flex-1">
-            <div className="relative max-w-xs">
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+            <div className="relative sm:max-w-xs">
               <label className="sr-only">Search</label>
               <input type="text" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}
                 className={`ps-9 ${toolbarInputClass}`}
@@ -168,7 +168,7 @@ export default function DataTable<T extends Record<string, unknown>>({
               </div>
             </div>
           </div>
-          <div className="flex items-center justify-end space-x-2">
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
             {/* Refresh */}
             <button type="button" onClick={()=>{setSearch('');setColFilters({});setPage(1)}}
               className={toolbarBtnClass}>
@@ -177,10 +177,12 @@ export default function DataTable<T extends Record<string, unknown>>({
               </svg>
             </button>
             {/* Page size */}
+            <div className="w-24 shrink-0">
             <select value={pageSize} onChange={e=>{setPageSize(Number(e.target.value));setPage(1)}}
               className={`pe-8 ${toolbarInputClass}`}>
               {[10,15,20,25,50].map(n=><option key={n} value={n}>{n}</option>)}
             </select>
+            </div>
             {/* Export CSV */}
             <button
               type="button"

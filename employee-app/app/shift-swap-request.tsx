@@ -6,19 +6,21 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
+import { AppBar } from '@/components/AppBar';
+import { Text, TextInput } from '@/components/ui/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
-import { Spacing } from '@/constants/theme';
+import { Brand, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { DateField } from '@/components/ui/DateField';
 import { useTheme } from '@/hooks/use-theme';
 import { employeeApi } from '@/lib/api';
 import { getMeCached } from '@/lib/meCache';
+import { formatClock } from '@/lib/home-summary';
+import { getMyPlanning } from '@/lib/my-planning';
 import type { Colleague, Profile } from '@/lib/types';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -74,19 +76,19 @@ export default function ShiftSwapRequestScreen() {
       try {
         const [me, upcoming] = await Promise.all([
           getMeCached(),
-          employeeApi.getMyShifts({
+          getMyPlanning({
             from: isoDay(new Date()),
             to: isoDay(addDays(new Date(), 14)),
           }),
         ]);
         setProfile(me);
         setShifts(
-          (upcoming ?? []).map((a) => ({
+          upcoming.flatMap((day) => day.assignments).map((a) => ({
             id: a.id,
-            date: (a as any).date,
+            date: a.date,
             shiftName: a.shiftName ?? null,
-            startTime: (a as any).startTime,
-            endTime: (a as any).endTime,
+            startTime: a.startTime,
+            endTime: a.endTime,
           })),
         );
       } catch (err: any) {
@@ -177,7 +179,7 @@ export default function ShiftSwapRequestScreen() {
           <View
             style={[
               styles.successIcon,
-              { backgroundColor: theme.primary },
+              { backgroundColor: Brand.primary },
             ]}
           >
             <Ionicons name="checkmark" size={36} color="#fff" />
@@ -190,7 +192,7 @@ export default function ShiftSwapRequestScreen() {
             style={({ pressed }) => [
               styles.successButton,
               {
-                backgroundColor: theme.primary,
+                backgroundColor: Brand.primary,
                 opacity: pressed ? 0.7 : 1,
               },
             ]}
@@ -204,9 +206,10 @@ export default function ShiftSwapRequestScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: theme.background }]}
+      style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <AppBar title={STRINGS.swaps.requestSwap} showBack showNotifications={false} rightAction={<View />} />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[
@@ -215,11 +218,6 @@ export default function ShiftSwapRequestScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.header}>
-          <Text style={[styles.title, { color: theme.text }]}>
-            {STRINGS.swaps.requestSwap}
-          </Text>
-        </View>
 
         {error && (
           <View style={styles.errorBox}>
@@ -303,13 +301,7 @@ export default function ShiftSwapRequestScreen() {
                             month: 'short',
                           })}
                           {s.startTime && s.endTime
-                            ? ` · ${new Date(s.startTime).toLocaleTimeString(
-                                'fr-FR',
-                                { hour: '2-digit', minute: '2-digit' },
-                              )} – ${new Date(s.endTime).toLocaleTimeString(
-                                'fr-FR',
-                                { hour: '2-digit', minute: '2-digit' },
-                              )}`
+                            ? ` · ${formatClock(s.startTime)} – ${formatClock(s.endTime)}`
                             : ''}
                         </Text>
                       </View>
@@ -453,7 +445,7 @@ export default function ShiftSwapRequestScreen() {
             style={({ pressed }) => [
               styles.submitButton,
               {
-                backgroundColor: theme.primary,
+                backgroundColor: Brand.primary,
                 opacity: pressed || submitting ? 0.7 : 1,
               },
             ]}
@@ -482,8 +474,6 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     flexGrow: 1,
   },
-  header: { marginBottom: S[4] },
-  title: { fontSize: 24, fontWeight: '700' },
   errorBox: {
     backgroundColor: '#FADBD8',
     borderRadius: S[2],

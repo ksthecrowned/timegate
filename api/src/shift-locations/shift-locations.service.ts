@@ -19,7 +19,7 @@ export class ShiftLocationsService {
   async create(dto: CreateShiftLocationDto, user: JwtUser) {
     const branchId = dto.branchId;
     if (!branchId && user.role !== PLATFORM_ADMIN) {
-      throw new BadRequestException('branchId is required');
+      throw new BadRequestException('Branche requise');
     }
 
     let resolvedBranchId: string | null = null;
@@ -32,7 +32,7 @@ export class ShiftLocationsService {
     const name = dto.name.trim();
     const existing = await this.prisma.shiftLocation.findUnique({ where: { locationName: name } });
     if (existing) {
-      throw new ConflictException('Shift location name already exists');
+      throw new ConflictException('Une zone porte déjà ce nom');
     }
 
     const created = await this.prisma.shiftLocation.create({
@@ -99,7 +99,7 @@ export class ShiftLocationsService {
     if (branchId !== undefined) {
       if (!branchId) {
         if (user.role !== PLATFORM_ADMIN) {
-          throw new BadRequestException('branchId is required');
+          throw new BadRequestException('Branche requise');
         }
       } else {
         const branch = await this.ensureBranch(branchId);
@@ -111,7 +111,7 @@ export class ShiftLocationsService {
       const clash = await this.prisma.shiftLocation.findUnique({
         where: { locationName: dto.name.trim() },
       });
-      if (clash) throw new ConflictException('Shift location name already exists');
+      if (clash) throw new ConflictException('Une zone porte déjà ce nom');
     }
 
     const updated = await this.prisma.shiftLocation.update({
@@ -141,14 +141,14 @@ export class ShiftLocationsService {
       where: { id },
       include: { branch: { select: { id: true, branchName: true, companyId: true } } },
     });
-    if (!row) throw new NotFoundException('Shift location not found');
+    if (!row) throw new NotFoundException('Zone introuvable');
     return row;
   }
 
   private assertRowAccess(user: JwtUser, row: ShiftLocationRow) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!row.branch?.companyId) {
-      throw new NotFoundException('Shift location not found');
+      throw new NotFoundException('Zone introuvable');
     }
     this.assertCompanyAccess(user, row.branch.companyId);
   }
@@ -156,13 +156,13 @@ export class ShiftLocationsService {
   private assertCompanyAccess(user: JwtUser, companyId: string | null) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!companyId || !user.companyId || user.companyId !== companyId) {
-      throw new NotFoundException('Shift location not found');
+      throw new NotFoundException('Zone introuvable');
     }
   }
 
   private async ensureBranch(branchId: string) {
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
-    if (!branch) throw new NotFoundException('Branch not found');
+    if (!branch) throw new NotFoundException('Branche introuvable');
     return branch;
   }
 

@@ -1,209 +1,60 @@
 # TimeGate
 
-TimeGate est une solution de **pointage intelligent par reconnaissance faciale** pour environnements professionnels (entreprises, sites, ateliers, agences), avec:
+Pointage par reconnaissance du visage, suivi des heures et des congés, pour les entreprises. Conçu à Brazzaville.
 
-- une app mobile kiosk pour la capture/verification en temps reel
-- une API metier (auth, RH, planning, logs, contrats, salaires, absences)
-- un dashboard admin pour piloter les operations
-- une app employé Expo pour consulter pointages et congés
+Un employé se présente devant une tablette, cligne des yeux, et son arrivée est notée. Le responsable voit qui est là. L'employé retrouve ses heures sur son téléphone.
 
-Le projet est organise en monorepo.
+- **Voir le produit :** [présentation complète (PDF)](docs/presentation/TimeGate-presentation.pdf)
+- **Savoir ce qui existe :** [liste des fonctionnalités](docs/fonctionnalites.md)
+- **Tous les documents :** [`docs/README.md`](docs/README.md)
+- **Agents et contexte technique :** [`docs/ecosystem/INDEX.md`](docs/ecosystem/INDEX.md)
 
-## Contexte agents
+## Les cinq projets
 
-Avant d’explorer le codebase : **[`docs/ecosystem/INDEX.md`](./docs/ecosystem/INDEX.md)**  
-(`AGENTS.md` racine + skill `.cursor/skills/timegate-ecosystem/`).
+| Dossier | Rôle | Technologie | Port |
+| --- | --- | --- | --- |
+| `api/` | API métier et moteur de visage | NestJS, Prisma, PostgreSQL, Python | 4001 (`/api/v1`) |
+| `dashboard/` | Tableau de bord de l'entreprise | Next.js | 3000 |
+| `console/` | Console de la plateforme, réservée à TimeGate | Next.js | 3002 |
+| `kiosk-app/` | La borne, sur tablette | Expo, React Native | Metro |
+| `employee-app/` | L'application des employés | Expo, React Native | Metro |
 
-## Vision du projet
+## Démarrer en local
 
-TimeGate remplace le pointage manuel ou badge classique par un flux simple:
-
-1. l'employe se presente devant le kiosk mobile
-2. le visage est detecte localement
-3. une verification serveur est lancee
-4. le systeme confirme l'identite et enregistre les evenements de presence
-5. les donnees sont visibles en temps reel dans le dashboard
-
-Objectifs principaux:
-
-- reduire la fraude au pointage
-- automatiser les workflows RH
-- centraliser les donnees multi-sites dans une interface unique
-
-## Architecture
-
-```text
-TimeGate/
-  api/           -> NestJS + Prisma + PostgreSQL + moteur facial Python
-  dashboard/     -> Next.js (backoffice admin, port 3000)
-  console/       -> Next.js (Console Plateforme SaaS, port 3002)
-  employee-app/  -> Expo (espace employé)
-  kiosk-app/     -> Expo / React Native (kiosk facial)
-  docs/ecosystem/ -> hub contexte agents (INDEX, integrations, projects)
-```
-
-### `api`
-
-API principale de TimeGate:
-
-- authentification (admin, manager, mobile device token)
-- multi-tenant (organisation/site)
-- verification faciale
-- gestion RH (employes, contrats, absences, retards, salaires, conges)
-- pointage et logs de reconnaissance
-- upload d'images (ex: Cloudflare R2)
-
-La reconnaissance faciale fonctionne via le moteur Python interne (`api/python/face_engine.py`).
-
-Variables : `FACE_ENGINE_PYTHON_BIN`, `FACE_ENGINE_SCRIPT_PATH`, `FACE_ENGINE_TIMEOUT_MS`, `FACE_VERIFY_THRESHOLD`.
-
-Un mode service facial externe est planifié (hors scope actuel).
-
-### `dashboard`
-
-Backoffice web pour les equipes admin/RH:
-
-- suivi des employes et de leurs profils
-- visualisation des presences, retards, absences, conges
-- gestion des contrats et salaires
-- suivi des logs de verification faciale
-- administration globale (selon role)
-
-### `employee-app`
-
-Application **Expo** pour les employes (separee du dashboard admin) :
-
-- connexion via `POST /auth/employee/identify` puis `POST /auth/employee/login`
-- consultation des pointages et soldes de conges
-- demandes de conge, QR punch (trusted device)
-
-Env : `EXPO_PUBLIC_API_URL` (voir `docs/ecosystem/projects/employee-app.md`).
-
-### `kiosk-app`
-
-Application kiosk (tablet/telephone):
-
-- ecran de provisioning initial de l'appareil
-- detection faciale live
-- capture + envoi de l'image de verification
-- feedback utilisateur en temps reel (etat, messages, progression)
-- usage en mode point de pointage partage
-
-## Stack technique
-
-- **Backend**: NestJS, Prisma, PostgreSQL
-- **Face engine**: Python (`face_recognition` / dlib)
-- **Frontend admin**: Next.js, React, TypeScript
-- **Mobile**: Expo, React Native, Expo Router
-
-## Demarrage rapide (local)
-
-## 1) API
+Il faut [Bun](https://bun.sh), PostgreSQL et Python 3.
 
 ```bash
+# API
 cd api
+cp .env.example .env          # DATABASE_URL, JWT_SECRET, CORS_ORIGIN…
 bun install
-bun run prisma:generate
+bunx prisma migrate deploy
+bun run prisma:seed           # entreprise de démonstration SOTR
 bun run start:dev
-```
 
-L'API ecoute par defaut sur le port **4001** avec le prefixe global **`/api/v1`**.
-
-Copier `api/.env.example` vers `api/.env`.
-
-Variables importantes dans `api/.env` :
-
-- `PORT` (defaut `4001`)
-- `CORS_ORIGIN` (ex: `http://localhost:3000,http://localhost:3002` pour dashboard + console ; ajouter origins Expo/LAN si besoin)
-- `DATABASE_URL`
-- `JWT_SECRET`
-- `FACE_ENGINE_PYTHON_BIN`
-- `FACE_ENGINE_SCRIPT_PATH` (optionnel, défaut `api/python/face_engine.py`)
-- `FACE_ENGINE_TIMEOUT_MS`
-- `FACE_VERIFY_THRESHOLD`
-
-## 2) Dashboard
-
-```bash
+# Tableau de bord, dans un autre terminal
 cd dashboard
+cp .env.example .env.local
 bun install
 bun run dev
-```
 
-URL par defaut: `http://localhost:3000`
-
-Copier `dashboard/.env.example` vers `dashboard/.env.local` :
-
-- `NEXT_PUBLIC_TIMEGATE_API_URL=http://localhost:4001/api/v1` (API Nest sur port **4001**, prefixe **/api/v1**)
-
-## 3) Console Plateforme (SaaS)
-
-```bash
-cd console
-bun install
-bun run dev
-```
-
-URL par defaut: `http://localhost:3002`
-
-Copier `console/.env.example` vers `console/.env.local` :
-
-- `NEXT_PUBLIC_TIMEGATE_API_URL=http://localhost:4001/api/v1`
-- `AUTH_SECRET` (meme valeur que dashboard en local si besoin)
-
-Connexion reservee aux comptes **SUPER_ADMIN** (sans SKU).
-
-## 4) Espace employé (Expo)
-
-```bash
-cd employee-app
+# Borne ou application employé, avec l'adresse de l'API sur le réseau local
+cd kiosk-app                  # ou employee-app
 bun install
 bun run start
 ```
 
-Copier / definir `EXPO_PUBLIC_API_URL` (ex. `http://<IP-LAN>:4001/api/v1`).
+Sur un appareil réel, l'adresse de l'API est l'IP de l'ordinateur : `EXPO_PUBLIC_TIMEGATE_API_URL` pour la borne, `EXPO_PUBLIC_API_URL` pour l'application employé. Toutes les variables sont dans [`env-vars.md`](docs/ecosystem/reference/env-vars.md).
 
-Compte seed employe : `patrick.mukendi@sotrafer.cg` / `ChangeMe123!`
-
-## 5) Kiosk App
+## Vérifier
 
 ```bash
-cd kiosk-app
-bun install
-bun run android
+cd api && bun test src                 # tests unitaires
+cd api && bun run test:use-cases:e2e   # parcours complets, sur une base dédiée
+cd kiosk-app && bun test
+cd employee-app && bun test
 ```
 
-Copier `kiosk-app/.env.example` vers `kiosk-app/.env` :
+## Marque
 
-- `EXPO_PUBLIC_TIMEGATE_API_URL` (ex: `http://<IP-LAN>:4001/api/v1` sur appareil physique)
-
-## Bonnes pratiques
-
-- ne pas versionner les fichiers `.env` locaux
-- pour Android + API en `http://`, verifier que le trafic cleartext est autorise en dev
-- si la verification faciale timeout, augmenter `FACE_ENGINE_TIMEOUT_MS` (ex: 45000 ou 60000)
-- **démo uniquement** : `DEMO_AUTO_ATTENDANCE_SEED=1` **et** une allowlist (`DEMO_AUTO_ATTENDANCE_SEED_SKUS` et/ou `DEMO_AUTO_ATTENDANCE_SEED_COMPANY_IDS`, séparés par des virgules). Sans allowlist, aucune org n’est touchée. À 10h fuseau org, si **aucun** pointage n’existe le jour local pour une org listée, injection de CHECK_IN/CHECK_OUT cohérents ; dès qu’un pointage existe, no-op. Ne pas activer sur des orgs clients réelles.
-
-## Statut
-
-Projet en evolution active, avec focus sur:
-
-- robustesse de la verification faciale
-- ergonomie kiosk mobile
-- industrialisation SaaS / multi-tenant
-- extraction des modules reutilisables (ex: service facial dedie)
-
-## Kit pilote (essai entreprise)
-
-Documentation prête à remettre / à compléter avant un pilote client :
-
-→ [`docs/pilot/remise-client/`](docs/pilot/remise-client/) — **pack à envoyer au client**  
-→ [`docs/pilot/`](docs/pilot/README.md) — index (interne + remise)
-
-## CI
-
-Workflow GitHub Actions : [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
-
-- Job **api** : Postgres, migrate, seed, tests use-cases (`bun run test:use-cases`)
-- Job **frontend** : `tsc --noEmit` sur `dashboard`, `console`
-
+Logo, couleurs et police sont dans [`docs/marque/`](docs/marque/). Nuit `#0b1f4b`, Azur `#1273eb`, Ciel `#cfe4ff`, Corail `#ff5a3c` (réservé aux retards et aux alertes). Police : Red Hat Display.

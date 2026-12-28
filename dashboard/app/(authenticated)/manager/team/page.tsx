@@ -273,13 +273,13 @@ function ManagerTeamView() {
     <div className="space-y-4" data-tour="manager-team">
       <PageHeader
         breadcrumbs={[
-          { label: 'Manager', href: '/' },
+          { label: 'Équipe', href: '/' },
           { label: 'Équipe du jour' },
         ]}
         action={
           <Link href="/manager/inbox" className={secondaryBtnClass}>
             <i className="fa-solid fa-inbox" />
-            Boite de réception
+            Boîte de réception
           </Link>
         }
       />
@@ -462,7 +462,7 @@ function ManagerTeamView() {
                       {member.lateMinutes > 0 ? (
                         <span
                           className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-200"
-                          title="Retard à l’arrivée par rapport au début de shift"
+                          title="Retard à l’arrivée par rapport à l’heure prévue"
                         >
                           Arrivée +{member.lateMinutes} min
                         </span>

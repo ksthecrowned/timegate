@@ -222,7 +222,7 @@ export function useKioskHome() {
 
   const setupSubtitle =
     step === "login"
-      ? "Configuration du kiosque"
+      ? "Configuration de la borne"
       : step === "site"
         ? "Choix du site"
         : "Association de l'appareil";

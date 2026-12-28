@@ -78,27 +78,27 @@ export class PunchClaimsService {
         reviewedBy: { select: { id: true, email: true, firstName: true, lastName: true } },
       },
     });
-    if (!row) throw new NotFoundException('Punch claim not found');
+    if (!row) throw new NotFoundException('Réclamation introuvable');
     this.assertCompanyAccess(user, row.companyId);
     if (user.role === TimeGateUserRole.EMPLOYEE && user.employeeId !== row.employeeId) {
-      throw new ForbiddenException('Access denied');
+      throw new ForbiddenException('Accès refusé');
     }
     return this.toApiShape(row);
   }
 
   async createForEmployee(user: JwtUser, dto: CreatePunchClaimDto) {
     const employeeId = user.employeeId;
-    if (!employeeId) throw new ForbiddenException('No employee profile linked');
+    if (!employeeId) throw new ForbiddenException('Aucun profil employé n’est lié à ce compte');
 
     const employee = await this.prisma.employee.findUnique({
       where: { id: employeeId },
       select: { id: true, companyId: true },
     });
-    if (!employee?.companyId) throw new NotFoundException('Employee not found');
+    if (!employee?.companyId) throw new NotFoundException('Employé introuvable');
 
     const workDate = this.toDateOnly(dto.workDate);
     const reason = dto.reason.trim();
-    if (!reason) throw new BadRequestException('reason is required');
+    if (!reason) throw new BadRequestException('Motif requis');
 
     const timesheetDay = await this.prisma.timeGateTimesheetDay.findUnique({
       where: {
@@ -139,19 +139,19 @@ export class PunchClaimsService {
 
   async review(id: string, dto: ReviewPunchClaimDto, user: JwtUser) {
     if (user.role === TimeGateUserRole.EMPLOYEE) {
-      throw new ForbiddenException('Only managers can review punch claims');
+      throw new ForbiddenException('Seul un responsable peut traiter une réclamation');
     }
 
     const row = await this.prisma.timeGatePunchClaim.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Punch claim not found');
+    if (!row) throw new NotFoundException('Réclamation introuvable');
     this.assertCompanyAccess(user, row.companyId);
 
     if (row.status !== TimeGatePunchClaimStatus.OPEN) {
-      throw new BadRequestException('Claim already reviewed');
+      throw new BadRequestException('Cette réclamation a déjà été traitée');
     }
 
     if (dto.status === 'REJECTED' && !dto.reviewNote?.trim()) {
-      throw new BadRequestException('reviewNote is required when rejecting');
+      throw new BadRequestException('Indiquez le motif du refus');
     }
 
     const updated = await this.prisma.timeGatePunchClaim.update({
@@ -197,7 +197,7 @@ export class PunchClaimsService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 

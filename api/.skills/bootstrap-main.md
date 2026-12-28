@@ -33,7 +33,7 @@ Registre tous les modules domaine — ajouter tout nouveau module ici.
 ## Liens
 
 - Security rule repo : `.cursor/rules/security-guidance.mdc`
-- Spec migration : `../docs/superpowers/specs/2026-09-07-api-fastify-migration-design.md`
+- Spec migration : `../docs/archives/superpowers/specs/2026-09-07-api-fastify-migration-design.md`
 
 ---
 

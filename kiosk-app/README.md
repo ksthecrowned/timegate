@@ -2,14 +2,14 @@
 
 Terminal de vérification faciale pour borne / tablette Android (ou iOS).
 
-L’espace employé (congés, soldes, pointages personnels) est sur **`employee-web`** (port 3001), pas dans cette app.
+L’espace employé (congés, soldes, pointages personnels) est dans **`employee-app`**, pas ici.
 
 ## Prérequis
 
 - API TimeGate en cours d'exécution (`api`, port **4001** par défaut)
 - Compte **ADMIN** ou **MANAGER** + SKU organisation (ex. **`SOTR`** après seed)
 - Employés avec visage enrôlé sur la branche du kiosk choisi
-- Moteur facial configuré côté API (`FACE_RECO_MODE`, Python ou service externe)
+- Moteur facial configuré côté API (`FACE_ENGINE_*`, voir `docs/ecosystem/reference/env-vars.md`)
 
 ## Configuration
 
@@ -50,7 +50,7 @@ Android autorise le HTTP en dev via `usesCleartextTraffic` dans `app.json`. En p
 | Provision kiosk | `admin@sotrafer.cg` | `ChangeMe123!` | `SOTR` |
 | Manager kiosk | `manager@sotrafer.cg` | `ChangeMe123!` | `SOTR` |
 
-Portail employé (web) : `patrick.mukendi@sotrafer.cg` / `ChangeMe123!` → `employee-web` sur http://localhost:3001
+Application employé : `patrick.mukendi@sotrafer.cg` / `ChangeMe123!`
 
 **PIN fallback démo :** Patrick Mukendi — PIN `1234` (copier l’ID employé depuis le dashboard RH)
 

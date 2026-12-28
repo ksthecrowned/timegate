@@ -6,14 +6,14 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { AppBar } from "@/components/AppBar";
+import { Text, TextInput } from "@/components/ui/Text";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter, useLocalSearchParams } from "expo-router";
 
-import { MinTouchTarget, Radius, Spacing } from "@/constants/theme";
+import { Brand, MinTouchTarget, Radius, Spacing } from "@/constants/theme";
 import { STRINGS } from "@/constants/strings";
 import { DateField } from "@/components/ui/DateField";
 import { useTheme } from "@/hooks/use-theme";
@@ -98,7 +98,7 @@ export default function PunchClaimRequestScreen() {
             onPress={() => router.back()}
             accessibilityRole="button"
             accessibilityLabel={STRINGS.app.back}
-            style={[styles.primaryBtn, { backgroundColor: theme.primary }]}
+            style={[styles.primaryBtn, { backgroundColor: Brand.primary }]}
           >
             <Text style={styles.primaryBtnText}>{STRINGS.app.back}</Text>
           </Pressable>
@@ -109,9 +109,10 @@ export default function PunchClaimRequestScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: theme.background }]}
+      style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
+      <AppBar title={STRINGS.punchClaim.title} showBack showNotifications={false} rightAction={<View />} />
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
@@ -119,9 +120,6 @@ export default function PunchClaimRequestScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={[styles.title, { color: theme.text }]}>
-          {STRINGS.punchClaim.title}
-        </Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
           {STRINGS.punchClaim.subtitle}
         </Text>
@@ -151,7 +149,7 @@ export default function PunchClaimRequestScreen() {
                   {
                     borderColor: selected ? theme.primary : theme.border,
                     backgroundColor: selected
-                      ? theme.successSoft
+                      ? theme.infoSoft
                       : theme.surfaceCard,
                   },
                 ]}
@@ -201,7 +199,7 @@ export default function PunchClaimRequestScreen() {
           accessibilityLabel={STRINGS.punchClaim.submit}
           style={[
             styles.primaryBtn,
-            { backgroundColor: theme.primary, opacity: loading ? 0.7 : 1 },
+            { backgroundColor: Brand.primary, opacity: loading ? 0.7 : 1 },
           ]}
         >
           {loading ? (
@@ -219,7 +217,6 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   centered: { alignItems: "center", justifyContent: "center", padding: S[4] },
   scroll: { padding: S[4], gap: S[3] },
-  title: { fontSize: 22, fontWeight: "700" },
   subtitle: { fontSize: 14, marginBottom: S[2], lineHeight: 20 },
   label: {
     fontSize: 12,

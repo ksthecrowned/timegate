@@ -3,11 +3,11 @@ import { useRouter } from "expo-router";
 import {
   Pressable,
   StyleSheet,
-  Text,
   View,
   type LayoutChangeEvent,
   type ViewStyle,
 } from "react-native";
+import { Text } from "../ui/Text";
 import { colors, Spacing } from "../../theme/colors";
 import { MessageBox } from "./MessageBox";
 

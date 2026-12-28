@@ -30,11 +30,11 @@ function buildMultiSelectStyles(error?: boolean): StylesConfig<SelectOption, tru
 
       borderRadius: '0.5rem',
 
-      borderColor: error ? '#f87171' : state.isFocused ? 'var(--color-primary, #f97316)' : '#e5e7eb',
+      borderColor: error ? '#f87171' : state.isFocused ? 'var(--color-primary, #1273eb)' : '#e5e7eb',
 
       boxShadow: state.isFocused
 
-        ? `0 0 0 2px ${error ? '#f87171' : 'var(--color-primary, #f97316)33'}`
+        ? `0 0 0 2px ${error ? '#f87171' : 'rgb(18 115 235 / 0.2)'}`
 
         : 'none',
 
@@ -46,7 +46,7 @@ function buildMultiSelectStyles(error?: boolean): StylesConfig<SelectOption, tru
 
       '&:hover': {
 
-        borderColor: error ? '#f87171' : 'var(--color-primary, #f97316)',
+        borderColor: error ? '#f87171' : 'var(--color-primary, #1273eb)',
 
       },
 
@@ -86,11 +86,11 @@ function buildMultiSelectStyles(error?: boolean): StylesConfig<SelectOption, tru
 
       ...base,
 
-      backgroundColor: '#fff7ed',
+      backgroundColor: '#eef5ff',
 
       borderRadius: '9999px',
 
-      border: '1px solid #fed7aa',
+      border: '1px solid #cfe4ff',
 
     }),
 
@@ -98,7 +98,7 @@ function buildMultiSelectStyles(error?: boolean): StylesConfig<SelectOption, tru
 
       ...base,
 
-      color: '#f97316',
+      color: '#1273eb',
 
       fontSize: '0.75rem',
 
@@ -112,11 +112,11 @@ function buildMultiSelectStyles(error?: boolean): StylesConfig<SelectOption, tru
 
       ...base,
 
-      color: '#f97316',
+      color: '#1273eb',
 
       borderRadius: '9999px',
 
-      ':hover': { backgroundColor: '#f97316', color: 'white' },
+      ':hover': { backgroundColor: '#1273eb', color: 'white' },
 
     }),
 

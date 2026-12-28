@@ -3,13 +3,13 @@ import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
-import { MinTouchTarget, Radius, Spacing } from "@/constants/theme";
+import { Brand, MinTouchTarget, Radius, Spacing } from "@/constants/theme";
 import { STRINGS } from "@/constants/strings";
 import { ScreenLayout } from "@/components/ScreenLayout";
 import { FilterChips } from "@/components/ui/FilterChips";
@@ -146,7 +146,7 @@ export default function AttendanceScreen() {
         accessibilityLabel={STRINGS.punchClaim.banner}
         style={({ pressed }) => [
           styles.claimBanner,
-          { backgroundColor: theme.primary, opacity: pressed ? 0.85 : 1 },
+          { backgroundColor: Brand.primary, opacity: pressed ? 0.85 : 1 },
         ]}
       >
         <Ionicons name="alert-circle-outline" size={22} color="#fff" />

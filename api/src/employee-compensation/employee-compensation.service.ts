@@ -19,7 +19,7 @@ export class EmployeeCompensationService {
       where: { id: employeeId },
       select: { id: true, companyId: true },
     });
-    if (!employee) throw new NotFoundException('Employee not found');
+    if (!employee) throw new NotFoundException('Employé introuvable');
     this.assertCompanyAccess(user, employee.companyId);
 
     const item = await this.prisma.employeeCompensationItem.create({
@@ -44,7 +44,7 @@ export class EmployeeCompensationService {
       where: { id: employeeId },
       select: { id: true, companyId: true },
     });
-    if (!employee) throw new NotFoundException('Employee not found');
+    if (!employee) throw new NotFoundException('Employé introuvable');
     this.assertCompanyAccess(user, employee.companyId);
 
     const items = await this.prisma.employeeCompensationItem.findMany({
@@ -70,7 +70,7 @@ export class EmployeeCompensationService {
 
   async update(id: string, dto: UpdateEmployeeCompensationItemDto, user: JwtUser) {
     const item = await this.prisma.employeeCompensationItem.findUnique({ where: { id } });
-    if (!item) throw new NotFoundException('Compensation item not found');
+    if (!item) throw new NotFoundException('Élément de rémunération introuvable');
     this.assertCompanyAccess(user, item.companyId);
 
     const updated = await this.prisma.employeeCompensationItem.update({
@@ -93,7 +93,7 @@ export class EmployeeCompensationService {
 
   async remove(id: string, user: JwtUser) {
     const item = await this.prisma.employeeCompensationItem.findUnique({ where: { id } });
-    if (!item) throw new NotFoundException('Compensation item not found');
+    if (!item) throw new NotFoundException('Élément de rémunération introuvable');
     this.assertCompanyAccess(user, item.companyId);
     await this.prisma.employeeCompensationItem.delete({ where: { id } });
     return { deleted: true };
@@ -119,7 +119,7 @@ export class EmployeeCompensationService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied');
+      throw new ForbiddenException('Accès refusé');
     }
   }
 }

@@ -1,0 +1,122 @@
+/* TimeGate : dépliant A4 paysage, 3 volets, recto verso.
+   Le volet replié à l'intérieur fait 97 mm, les deux autres 100 mm. --fp : fond perdu. */
+
+@font-face {
+  font-family: "Red Hat Display";
+  src: url("../marque/polices/red-hat-display-latin-wght-normal.woff2") format("woff2");
+  font-weight: 300 900;
+}
+
+:root { --nuit: #0b1f4b; --azur: #1273eb; --ciel: #cfe4ff; --corail: #ff5a3c; --gris: #4a5a7d; --fp: 0mm; }
+.imprimeur { --fp: 3mm; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font: 500 10.5pt/1.42 "Red Hat Display", "Segoe UI", sans-serif; color: var(--nuit); background: #dfe3ea; padding-top: 16mm; }
+.sprite { position: absolute; width: 0; height: 0; }
+.export-hint { position: fixed; inset: 0 0 auto; z-index: 10; padding: 9px 16px; background: var(--nuit); color: #fff; font-size: 13px; text-align: center; }
+.export-hint strong { color: var(--ciel); }
+
+@page { size: 297mm 210mm; margin: 0; }
+
+.feuille { position: relative; width: calc(297mm + 2 * var(--fp)); height: calc(210mm + 2 * var(--fp)); margin: 0 auto 10mm; display: grid; overflow: hidden; background: #fff; }
+.feuille--ext { grid-template-columns: calc(97mm + var(--fp)) 100mm calc(100mm + var(--fp)); }
+.feuille--int { grid-template-columns: calc(100mm + var(--fp)) 100mm calc(97mm + var(--fp)); }
+.volet { position: relative; overflow: hidden; display: flex; flex-direction: column; padding: calc(12mm + var(--fp)) 10mm calc(10mm + var(--fp)); }
+.volet:first-of-type { padding-left: calc(10mm + var(--fp)); }
+.volet:last-of-type { padding-right: calc(10mm + var(--fp)); }
+.feuille--int .volet { padding-top: calc(60mm + var(--fp)); }
+
+h1, h2 { font-weight: 800; letter-spacing: -0.035em; text-wrap: balance; }
+h2 { font-size: 22pt; line-height: 1.06; }
+h3 { font-size: 13pt; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+strong { font-weight: 800; }
+ol { list-style: none; }
+.chapo { margin-top: 4mm; font-size: 11.5pt; line-height: 1.35; }
+.note { margin-top: auto; font-size: 7.6pt; line-height: 1.35; }
+
+/* Couverture */
+.volet--couverture { background: var(--nuit); color: #fff; }
+.volet--couverture > * { position: relative; }
+.volet--couverture .scene { position: absolute; left: 0; top: var(--fp); width: 100mm; height: 210mm; overflow: visible; }
+.volet--couverture .logo { height: 9.5mm; align-self: flex-start; }
+.volet--couverture h1 { margin-top: 11mm; font-size: 31pt; line-height: 1; }
+.volet--couverture .chapo { font-size: 13pt; color: var(--ciel); }
+
+/* Rabat */
+.volet--rabat { background: var(--azur); color: #fff; }
+.axe-x { margin: 6mm 0 1.2mm 5mm; font-size: 8.5pt; font-weight: 700; line-height: 1; }
+.champ { position: relative; }
+.grille { display: block; width: 77mm; }
+.axe-y { position: absolute; left: 0; top: 0; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 8.5pt; font-weight: 700; line-height: 1; }
+.total { margin-top: 3.5mm; font-size: 21pt; font-weight: 800; letter-spacing: -0.03em; line-height: 0.9; white-space: nowrap; }
+.total strong { font-size: 74pt; font-weight: 900; letter-spacing: -0.035em; margin-right: 1.5mm; }
+.suite { margin-top: 3mm; font-size: 13pt; font-weight: 700; line-height: 1.2; }
+.relance { margin-top: 5mm; font-size: 22pt; font-weight: 800; letter-spacing: -0.035em; line-height: 1; }
+
+/* Dos */
+.qr { width: 38mm; height: 38mm; margin-top: 12mm; }
+.qr-aide { margin-top: 3mm; font-weight: 700; }
+address { margin-top: 11mm; font-style: normal; display: grid; gap: 0.6mm; }
+address strong { font-size: 19pt; letter-spacing: -0.03em; line-height: 1.15; color: var(--azur); }
+.visite { position: absolute; right: 9mm; bottom: 24.4mm; width: 36mm; }
+.pied { margin-top: auto; padding-top: 5mm; border-top: 0.5mm solid var(--azur); display: flex; justify-content: space-between; align-items: center; color: var(--gris); }
+.pied img { height: 9.5mm; }
+
+/* Frise */
+.frise { position: absolute; z-index: 1; left: var(--fp); top: var(--fp); width: 297mm; height: 52mm; overflow: visible; }
+.frise text { font-family: inherit; fill: var(--nuit); }
+.frise .ax { font-size: 3.5px; font-weight: 700; fill: #fff; text-anchor: middle; }
+.frise .constat { font-size: 8.3px; font-weight: 800; letter-spacing: -0.045em; }
+.frise .nom { font-size: 3.7px; font-weight: 600; text-anchor: middle; }
+.frise .hr { font-size: 5.6px; font-weight: 800; letter-spacing: -0.03em; text-anchor: middle; }
+.frise .tard { fill: #c8321a; }
+
+/* Le geste */
+.volet--geste ol { margin-top: 7mm; display: grid; gap: 4.5mm; }
+.volet--geste li { display: grid; grid-template-columns: 27mm 1fr; gap: 5mm; align-items: center; }
+.portrait { display: block; width: 27mm; }
+.volet--geste li p { margin-top: 1mm; }
+.secours { margin-top: auto; display: grid; gap: 2mm; font-size: 9pt; line-height: 1.35; }
+
+/* Ce qu'on y gagne */
+.volet--gains { background: #eef5ff; }
+figure { position: relative; margin: 5mm -4mm 0; }
+figure img { display: block; width: 100%; border-radius: 2.5mm; }
+.bulle { position: absolute; padding: 1.7mm 3.4mm; font-size: 9.5pt; font-weight: 700; line-height: 1.2; }
+.bulle--q { right: 0; top: 30.8mm; background: var(--nuit); color: #fff; border-radius: 4mm 4mm 0 4mm; }
+.bulle--r { left: 4mm; top: 38.4mm; background: var(--corail); color: var(--nuit); border-radius: 0 4mm 4mm 4mm; }
+figcaption { margin: 17.5mm 4mm 0; font-size: 7.6pt; color: var(--gris); }
+.moments { margin-top: 3.5mm; list-style: none; display: grid; gap: 1.3mm; font-size: 10pt; line-height: 1.32; }
+.moments strong { color: var(--azur); }
+.poche { position: absolute; left: 0; right: 0; bottom: 0; height: calc(51mm + var(--fp)); padding: 8mm 10mm 0; background: var(--azur); color: #fff; }
+.poche h2 { width: 42mm; font-size: 18pt; }
+.poche p { width: 39mm; margin-top: 2.5mm; font-size: 9.6pt; line-height: 1.35; }
+.tel { position: absolute; right: 6mm; top: -8mm; width: 35mm; transform: rotate(5deg); }
+.tel text { font-family: inherit; fill: var(--nuit); }
+.tel .t0 { font-size: 8.2px; font-weight: 800; letter-spacing: -0.03em; }
+.tel .t1 { font-size: 6.4px; font-weight: 500; }
+.tel .t2 { font-size: 7px; font-weight: 800; text-anchor: end; }
+.tel .t3 { font-size: 6.4px; font-weight: 600; fill: #fff; }
+.tel .t4 { font-size: 19px; font-weight: 900; letter-spacing: -0.05em; fill: #fff; }
+.tel .t5 { font-size: 7px; font-weight: 800; text-anchor: middle; }
+
+/* L'offre */
+.volet--offre { background: var(--nuit); color: #fff; }
+.issue { margin: 0 -4mm; padding: 4mm 5mm 3.6mm; border-radius: 3mm; }
+.issue p { font-size: 12pt; font-weight: 700; line-height: 1.2; }
+.issue strong { display: block; margin-top: 1mm; font-size: 40pt; font-weight: 900; letter-spacing: -0.055em; line-height: 0.95; white-space: nowrap; }
+.issue small { font-size: 15pt; font-weight: 800; letter-spacing: -0.02em; }
+.issue--oui { margin-top: 5mm; background: var(--azur); }
+.issue--non { margin-top: 2.5mm; background: var(--ciel); color: var(--nuit); }
+.issue .fin { margin-top: 1.5mm; font-size: 9.5pt; font-weight: 500; }
+.ensuite { margin-top: 4mm; font-size: 10pt; }
+.appel { margin-top: 1.5mm; font-size: 10pt; color: var(--ciel); }
+
+@media screen { .feuille { box-shadow: 0 10px 34px rgb(11 31 75 / 0.22); } }
+@media print {
+  body { padding: 0; background: none; }
+  .export-hint { display: none; }
+  .feuille { margin: 0; break-after: page; break-inside: avoid; }
+  .feuille:last-child { break-after: auto; }
+}

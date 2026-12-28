@@ -32,12 +32,12 @@ const orgKeyColumns: Column<OrganizationActivationKey>[] = [
   { key: 'plan', label: 'Plan', sortable: true },
   {
     key: 'maxEmployees',
-    label: 'Max emp.',
+    label: 'Employés max.',
     render: (v) => (v == null ? '—' : String(v)),
   },
   {
     key: 'maxKiosks',
-    label: 'Max kiosks',
+    label: 'Bornes max.',
     render: (v, row) => String(v ?? row.maxDevices ?? '—'),
   },
   {
@@ -208,7 +208,7 @@ export default function OrganizationDetailPage() {
       content: () => (
         <form onSubmit={handleCreateAdmin}>
           <FormCard
-            title="Créer un administrateur tenant"
+            title="Créer un administrateur"
             footer={
               <button type="submit" disabled={submitting === 'admin'} className={primaryBtnClass}>
                 {submitting === 'admin' ? 'Création…' : 'Créer l’admin'}
@@ -280,7 +280,7 @@ export default function OrganizationDetailPage() {
                     ))}
                   </select>
                 </FormField>
-                <FormField label="Durée override">
+                <FormField label="Durée (exception)">
                   <select
                     className="input"
                     value={keyForm.durationMonths}
@@ -297,7 +297,7 @@ export default function OrganizationDetailPage() {
                     <option value="12">12 mois</option>
                   </select>
                 </FormField>
-                <FormField label="Max employés (override)">
+                <FormField label="Employés max. (exception)">
                   <Input
                     type="number"
                     min={1}
@@ -306,7 +306,7 @@ export default function OrganizationDetailPage() {
                     onChange={(e) => setKeyForm((f) => ({ ...f, maxEmployees: e.target.value }))}
                   />
                 </FormField>
-                <FormField label="Kiosks max (override)">
+                <FormField label="Bornes max. (exception)">
                   <Input
                     type="number"
                     min={1}

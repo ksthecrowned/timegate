@@ -3,15 +3,15 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { Text } from "@/components/ui/Text";
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 
-import { MinTouchTarget, Radius, Spacing } from "@/constants/theme";
+import { Brand, MinTouchTarget, Radius, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 
 function parseIsoDay(value: string | null | undefined): Date | null {
@@ -53,7 +53,7 @@ export function DateField({
   onChange,
   minimumDate,
   maximumDate,
-  placeholder = "Choisir une date",
+  placeholder = "Choisir",
 }: Props) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
@@ -117,7 +117,7 @@ export function DateField({
           onPress={() => setOpen(false)}
           accessibilityRole="button"
           accessibilityLabel="Fermer le sélecteur de date"
-          style={[styles.doneBtn, { backgroundColor: theme.primary }]}
+          style={[styles.doneBtn, { backgroundColor: Brand.primary }]}
         >
           <Text style={styles.doneText}>OK</Text>
         </Pressable>

@@ -1,0 +1,45 @@
+/* TimeGate : flyer A5 portrait, recto verso. --fp : fond perdu. */
+@font-face { font-family: "Red Hat Display"; src: url("../marque/polices/red-hat-display-latin-wght-normal.woff2") format("woff2"); font-weight: 300 900; }
+:root { --nuit: #0b1f4b; --azur: #1273eb; --ciel: #cfe4ff; --corail: #ff5a3c; --gris: #4a5a7d; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sprite { position: absolute; width: 0; height: 0; }
+.imprimeur { --fp: 3mm; }
+:root { --fp: 0mm; }
+body { font: 500 11pt/1.38 "Red Hat Display", "Segoe UI", sans-serif; color: var(--nuit); background: #dfe3ea; padding-top: 16mm; }
+.export-hint { position: fixed; inset: 0 0 auto; z-index: 10; padding: 9px 16px; background: var(--nuit); color: #fff; font-size: 13px; text-align: center; }
+@page { size: 148mm 210mm; margin: 0; }
+.face { position: relative; width: calc(148mm + 2 * var(--fp)); height: calc(210mm + 2 * var(--fp)); margin: 0 auto 10mm; padding: calc(12mm + var(--fp)) calc(11mm + var(--fp)); overflow: hidden; display: flex; flex-direction: column; }
+h1, h2, strong { font-weight: 800; }
+h1, h2 { letter-spacing: -0.04em; line-height: 1; text-wrap: balance; }
+
+/* Recto : le retard */
+.recto { background: var(--corail); }
+.recto > * { position: relative; }
+.recto .scene { position: absolute; left: var(--fp); top: var(--fp); width: 148mm; height: 210mm; overflow: visible; }
+.heure { font-size: 92pt; font-weight: 900; letter-spacing: -0.06em; line-height: 0.8; color: #fff; margin-left: -1.5mm; white-space: nowrap; }
+h1 { margin-top: 7mm; font-size: 33pt; }
+.recto .logo { position: absolute; right: calc(11mm + var(--fp)); bottom: calc(5mm + var(--fp)); height: 7.5mm; }
+
+/* Verso : la réponse */
+.verso { background: #fff; }
+.verso h2 { font-size: 38pt; }
+.preuve { margin-top: 9mm; display: grid; grid-template-columns: 48mm 1fr; gap: 8mm; align-items: center; }
+.tab { background: var(--nuit); border-radius: 5mm; padding: 2.4mm; }
+.ecran { background: #eef5ff; border-radius: 3mm; padding: 4mm 2mm 4.5mm; display: grid; justify-items: center; line-height: 1.1; }
+.ecran svg { width: 33mm; }
+.ecran b { margin-top: 2.5mm; font-size: 10.5pt; font-weight: 700; }
+.ecran strong { font-size: 25pt; font-weight: 900; letter-spacing: -0.05em; white-space: nowrap; }
+.ecran span { margin-top: 1mm; padding: 1mm 2.6mm; border-radius: 9mm; background: var(--corail); font-size: 8.5pt; font-weight: 800; white-space: nowrap; }
+.preuve ul { list-style: none; display: grid; gap: 4mm; }
+.preuve li strong { display: block; font-size: 14pt; letter-spacing: 0; line-height: 1.15; }
+.offre { margin: 8mm calc(-11mm - var(--fp)) 0; padding: 7mm calc(11mm + var(--fp)); background: var(--azur); color: #fff; font-size: 11.5pt; }
+.essai { font-size: 21pt; font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; margin-bottom: 2.5mm; }
+.contact { margin-top: auto; display: grid; grid-template-columns: 31mm 1fr auto; gap: 6mm; align-items: end; }
+.qr svg { display: block; width: 31mm; height: 31mm; }
+.contact strong { display: block; font-size: 17pt; letter-spacing: -0.035em; color: var(--azur); white-space: nowrap; line-height: 1.25; }
+.contact .logo { height: 7.5mm; margin-bottom: 1mm; }
+.contact p:last-child { color: var(--gris); }
+
+@media screen { .face { box-shadow: 0 10px 34px rgb(11 31 75 / 0.22); } }
+@media print { body { padding: 0; background: none; } .export-hint { display: none; } .face { margin: 0; break-after: page; break-inside: avoid; } .face:last-child { break-after: auto; } }

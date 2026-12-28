@@ -19,6 +19,7 @@ import {
   loadDashboardData,
   type DashboardChartData,
 } from '@/lib/timegate/dashboard-stats'
+import { isHiddenModulePath, isModuleEnabled } from '@/lib/modules'
 import { formatMoney, MONTH_LABELS } from '@/lib/timegate/payroll-runs'
 import { useSession } from 'next-auth/react'
 import Link from 'next/link'
@@ -71,7 +72,7 @@ export default function DashboardPage() {
 
   const payrollMassMax = Math.max(...(home?.payrollMassSeries?.map((point) => point.totalGross) ?? [0]))
 
-  const quickLinks = isAdmin
+  const quickLinks = (isAdmin
     ? [
         { href: '/employees', label: 'Employés', icon: 'fa-users' },
         { href: '/manager/inbox', label: 'À traiter', icon: 'fa-inbox' },
@@ -92,6 +93,7 @@ export default function DashboardPage() {
         { href: '/late-records', label: 'Retards', icon: 'fa-clock' },
         { href: '/trusted-devices', label: 'Téléphones', icon: 'fa-mobile-screen' },
       ]
+  ).filter((link) => !isHiddenModulePath(link.href))
 
   return (
     <div className="space-y-6">
@@ -152,7 +154,7 @@ export default function DashboardPage() {
                 tone="warn"
               />
               <DashboardTodayMetric
-                label="Inbox"
+                label="Boîte de réception"
                 value={home.today.inboxTotal}
                 href="/manager/inbox"
                 tone={home.today.inboxTotal > 0 ? 'warn' : 'default'}
@@ -160,7 +162,7 @@ export default function DashboardPage() {
             </div>
             <div className="flex flex-wrap gap-3 text-xs text-slate-500 dark:text-slate-400">
               <span>
-                Kiosks offline :{' '}
+                Bornes hors ligne :{' '}
                 <span
                   className={
                     home.today.kiosksOffline > 0
@@ -172,7 +174,7 @@ export default function DashboardPage() {
                 </span>
               </span>
               <Link href="/kiosks" className="font-medium text-primary hover:underline dark:text-accent">
-                Voir les kiosques
+                Voir les bornes
               </Link>
             </div>
           </section> */}
@@ -200,7 +202,7 @@ export default function DashboardPage() {
                   sparklineColor={DASH_SPARK_COLORS.slate}
                 />
                 <DashboardStatCard
-                  label="Kiosques"
+                  label="Bornes"
                   value={home.kpis.kiosks}
                   href="/kiosks"
                   icon="fa-solid fa-tablet-screen-button"
@@ -281,7 +283,7 @@ export default function DashboardPage() {
         </>
       ) : null}
 
-      {isAdmin && home?.payrollMassSeries ? (
+      {isModuleEnabled('payroll') && isAdmin && home?.payrollMassSeries ? (
         <section className={`tg-card p-4 md:p-5 ${loading ? 'opacity-60' : ''}`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>

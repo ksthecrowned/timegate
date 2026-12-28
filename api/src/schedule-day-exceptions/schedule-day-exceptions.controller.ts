@@ -32,7 +32,7 @@ export class ScheduleDayExceptionsController {
   @Post()
   create(@Body() dto: CreateScheduleDayExceptionDto, @CurrentUser() user: JwtUser) {
     if (!user.companyId) {
-      throw new BadRequestException('Authenticated user is not linked to a company')
+      throw new BadRequestException('Ce compte n’est lié à aucune organisation')
     }
     return this.service.create(dto, user.companyId)
   }

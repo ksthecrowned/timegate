@@ -3,6 +3,7 @@
 import InboxApprovalsPanel from '@/components/manager/InboxApprovalsPanel'
 import InboxMessagesPanel from '@/components/manager/InboxMessagesPanel'
 import { secondaryBtnClass } from '@/components/timegate/ui'
+import { isModuleEnabled } from '@/lib/modules'
 import PageHeader from '@/components/ui/PageHeader'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -12,11 +13,13 @@ type InboxView = 'approvals' | 'messages'
 
 const VIEWS: Array<{ key: InboxView; label: string; icon: string }> = [
   { key: 'approvals', label: 'À traiter', icon: 'fa-inbox' },
-  { key: 'messages', label: 'Messagerie', icon: 'fa-comments' },
+  ...(isModuleEnabled('messages')
+    ? [{ key: 'messages' as const, label: 'Messagerie', icon: 'fa-comments' }]
+    : []),
 ]
 
 function parseView(raw: string | null): InboxView {
-  return raw === 'messages' ? 'messages' : 'approvals'
+  return raw === 'messages' && isModuleEnabled('messages') ? 'messages' : 'approvals'
 }
 
 export default function ManagerInboxView() {
@@ -44,8 +47,8 @@ export default function ManagerInboxView() {
     <div data-tour="manager-inbox">
       <PageHeader
         breadcrumbs={[
-          { label: 'Manager', href: '/' },
-          { label: 'À traiter & messages' },
+          { label: 'Équipe', href: '/' },
+          { label: isModuleEnabled('messages') ? 'À traiter & messages' : 'À traiter' },
         ]}
         action={
           <Link href="/manager/team" className={secondaryBtnClass}>
@@ -57,7 +60,7 @@ export default function ManagerInboxView() {
 
       <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-surface-card shadow-sm dark:border-border-dark dark:bg-surface-card-dark">
         <div className="border-b border-slate-200/80 dark:border-border-dark">
-          <nav className="flex gap-0 px-1" role="tablist" aria-label="Sections inbox">
+          <nav className="flex gap-0 px-1" role="tablist" aria-label="Sections de la boîte de réception">
             {VIEWS.map((v) => {
               const active = view === v.key
               return (

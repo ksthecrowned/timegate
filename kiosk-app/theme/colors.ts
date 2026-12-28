@@ -1,41 +1,40 @@
 /**
  * Palette alignée sur le dashboard et l'employee-app.
- * Teal `#0d9488` en primary, secondary `#0284c7`.
+ * Charte TimeGate : Nuit `#0b1f4b`, Azur `#1273eb`, Ciel `#cfe4ff`, Corail `#ff5a3c`.
  * CTA : dégradé primary → secondary (même que login dashboard).
  * C'est la seule source de vérité pour les couleurs du kiosque.
  */
-
-import { Platform } from "react-native";
 
 export type ColorScheme = "light" | "dark";
 
 export const palette = {
   // Primary — dashboard `@theme`
-  teal: "#0d9488",
-  tealDark: "#0f766e",
-  tealLight: "#14b8a6",
-  blue: "#0284c7",
-  blueDark: "#0369a1",
+  nuit: "#0b1f4b",
+  azur: "#1273eb",
+  azurDark: "#0b4db3",
+  azurLight: "#6fb0ff",
+  ciel: "#cfe4ff",
+  corail: "#ff5a3c",
 
   // Surfaces (dark mode — kiosque est toujours sombre pour cohérence hardware)
-  bgDeep: "#020617", // fond derrière la caméra
-  bg: "#0f172a", // surface principale
-  surface: "#1e293b", // cards / inputs
-  surfaceMuted: "#334155", // hover / selected
-  surfaceElevated: "#1c2740", // card élevée
-  border: "#334155",
-  borderStrong: "#475569",
+  bgDeep: "#050f28", // fond derrière la caméra
+  bg: "#0b1f4b", // surface principale
+  surface: "#142d62", // cards / inputs
+  surfaceMuted: "#264277", // hover / selected
+  surfaceElevated: "#1a3672", // card élevée
+  border: "#264277",
+  borderStrong: "#3d5c96",
 
   // Surfaces (light mode — fallback si jamais)
   bgLight: "#ffffff",
-  surfaceLight: "#f1f5f9",
-  borderLight: "#e2e8f0",
+  surfaceLight: "#eef5ff",
+  borderLight: "#dceaff",
 
   // Text
   text: "#f8fafc",
-  textSecondary: "#cbd5e1",
-  textMuted: "#94a3b8",
-  textDark: "#0f172a",
+  textSecondary: "#cfe4ff",
+  textMuted: "#9db4dc",
+  textDark: "#0b1f4b",
 
   // Semantic
   success: "#10b981",
@@ -49,8 +48,8 @@ export const palette = {
   warn: "#f59e0b",
   warnSoft: "rgba(245, 158, 11, 0.15)",
   warnText: "#fde68a",
-  info: "#0ea5e9",
-  infoSoft: "rgba(14, 165, 233, 0.15)",
+  info: "#6fb0ff",
+  infoSoft: "rgba(18, 115, 235, 0.2)",
 } as const;
 
 export const colors = {
@@ -60,14 +59,14 @@ export const colors = {
   ...palette,
   bgTop: palette.bgDeep,
   bgBottom: palette.bg,
-  accent: palette.teal,
-  accentLight: palette.tealLight,
+  accent: palette.azur,
+  accentLight: palette.azurLight,
   /** Dashboard login CTA: from-primary to-secondary */
-  buttonStart: palette.teal,
-  buttonEnd: palette.blue,
+  buttonStart: palette.azur,
+  buttonEnd: palette.azurDark,
   frame: "rgba(248, 250, 252, 0.85)",
-  scrim: "rgba(2, 6, 23, 0.65)",
-  scrimSoft: "rgba(2, 6, 23, 0.35)",
+  scrim: "rgba(5, 15, 40, 0.65)",
+  scrimSoft: "rgba(5, 15, 40, 0.35)",
 } as const;
 
 export const lightTheme = {
@@ -75,13 +74,13 @@ export const lightTheme = {
   surface: palette.surfaceLight,
   border: palette.borderLight,
   text: palette.textDark,
-  textSecondary: "#475569",
-  primary: palette.teal,
-  primaryPressed: palette.tealDark,
-  secondary: palette.blue,
-  buttonStart: palette.teal,
-  buttonEnd: palette.blue,
-  accentLine: palette.teal,
+  textSecondary: "#4a5a7d",
+  primary: palette.azur,
+  primaryPressed: palette.azurDark,
+  secondary: palette.azurDark,
+  buttonStart: palette.azur,
+  buttonEnd: palette.azurDark,
+  accentLine: palette.azur,
   success: palette.success,
   error: palette.error,
 };
@@ -93,13 +92,13 @@ export const darkTheme = {
   text: palette.text,
   textSecondary: palette.textSecondary,
   textMuted: palette.textMuted,
-  primary: palette.teal,
-  primaryPressed: palette.tealDark,
-  accent: palette.tealLight,
+  primary: palette.azur,
+  primaryPressed: palette.azurDark,
+  accent: palette.azurLight,
   success: palette.success,
   error: palette.error,
-  buttonStart: palette.teal,
-  buttonEnd: palette.blue,
+  buttonStart: palette.azur,
+  buttonEnd: palette.azurDark,
   frame: colors.frame,
 };
 
@@ -129,9 +128,3 @@ export const Radius = {
   xl: 20,
   pill: 999,
 } as const;
-
-export const FontFamily = Platform.select({
-  ios: "System",
-  android: "sans-serif",
-  default: "System",
-});

@@ -93,7 +93,7 @@ export function timesheetStatusReason(row: {
   if (flags.length > 0) {
     return flags.map(formatTimesheetAnomalyLabel).join(' · ')
   }
-  if (row.status === 'REVIEW_REQUIRED') return 'Validation manager requise'
+  if (row.status === 'REVIEW_REQUIRED') return 'À valider par le responsable'
   if (row.status === 'OPEN') return 'Journée en cours ou non figée'
   return '—'
 }

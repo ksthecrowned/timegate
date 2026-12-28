@@ -1,6 +1,7 @@
 'use client'
 
 import { FormField, Input, SelectSearch, Textarea } from '@/components/ui/FormField'
+import { ListPagination } from '@/components/ui/ListPagination'
 import { HttpError } from '@/lib/http'
 import { findOption } from '@/lib/select-options'
 import { employeeDisplayName } from '@/lib/timegate/employee-display'
@@ -15,6 +16,8 @@ import {
 } from '@/lib/timegate/messages'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
+
+const PAGE_SIZE = 20
 
 function formatWhen(iso: string): string {
   const date = new Date(iso)
@@ -49,6 +52,8 @@ export default function InboxMessagesPanel() {
   const selectedId = searchParams.get('c')
 
   const [rows, setRows] = useState<ConversationSummary[]>([])
+  const [page, setPage] = useState(1)
+  const [meta, setMeta] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 0 })
   const [employees, setEmployees] = useState<Array<{ value: string; label: string }>>([])
   const [employeeId, setEmployeeId] = useState('')
   const [subject, setSubject] = useState('')
@@ -80,17 +85,21 @@ export default function InboxMessagesPanel() {
     setLoading(true)
     setError('')
     try {
-      const res = await listConversations({ page: 1, limit: 50 })
+      const res = await listConversations({ page, limit: PAGE_SIZE })
       setRows(res.data)
+      setMeta(res.meta)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [page])
 
   useEffect(() => {
     void loadList()
+  }, [loadList])
+
+  useEffect(() => {
     void listEmployees({ page: 1, limit: 100 }).then((res) =>
       setEmployees(
         res.data.map((e) => ({
@@ -99,7 +108,7 @@ export default function InboxMessagesPanel() {
         })),
       ),
     )
-  }, [loadList])
+  }, [])
 
   useEffect(() => {
     if (!selectedId) {
@@ -155,7 +164,8 @@ export default function InboxMessagesPanel() {
       setBody('')
       setEmployeeId('')
       setComposeOpen(false)
-      await loadList()
+      if (page === 1) await loadList()
+      else setPage(1)
       selectConversation(created.id)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Envoi impossible')
@@ -211,7 +221,8 @@ export default function InboxMessagesPanel() {
       >
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 px-3 py-2 dark:border-border-dark mb-3">
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {rows.length} conversation{rows.length === 1 ? '' : 's'}
+            {meta.total > 0 ? meta.total : rows.length} conversation
+            {(meta.total > 0 ? meta.total : rows.length) === 1 ? '' : 's'}
             {unreadCount > 0 ? (
               <span className="ms-1 font-medium text-primary">· {unreadCount} non lue(s)</span>
             ) : null}
@@ -377,6 +388,16 @@ export default function InboxMessagesPanel() {
             </ul>
           )}
         </div>
+
+        <ListPagination
+          page={meta.page}
+          limit={meta.limit}
+          total={meta.total}
+          totalPages={meta.totalPages}
+          onPageChange={setPage}
+          entityLabel="conversations"
+          compact
+        />
       </aside>
 
       {/* Détail */}

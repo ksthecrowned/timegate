@@ -148,6 +148,6 @@ export async function runUc17(ctx) {
       capturedAt: localIso(d.year, d.month, d.day, 8, 20),
     }),
   })
-  if (wrongPin.res.status === 401) pass(ctx, 'UC-17 PIN incorrect → 401')
+  if (wrongPin.res.status === 400) pass(ctx, 'UC-17 PIN incorrect → 400')
   else fail(ctx, 'UC-17 PIN incorrect', String(wrongPin.res.status))
 }

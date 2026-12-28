@@ -17,7 +17,7 @@ export class WorkSchedulesService {
   async create(dto: CreateWorkScheduleDto, user: JwtUser) {
     const branchId = dto.branchId;
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
-    if (!branch) throw new NotFoundException('Branch not found');
+    if (!branch) throw new NotFoundException('Branche introuvable');
     this.assertCompanyAccess(user, branch.companyId);
 
     const weekDays = this.normalizeWeekDays(dto.weekDays);
@@ -104,14 +104,14 @@ export class WorkSchedulesService {
         weekDays: { orderBy: { day: 'asc' } },
       },
     });
-    if (!row) throw new NotFoundException('Work schedule not found');
+    if (!row) throw new NotFoundException('Horaire introuvable');
     this.assertCompanyAccess(user, row.companyId);
     return this.toApiShape(row);
   }
 
   async update(id: string, dto: UpdateWorkScheduleDto, user: JwtUser) {
     const current = await this.prisma.shiftType.findUnique({ where: { id } });
-    if (!current) throw new NotFoundException('Work schedule not found');
+    if (!current) throw new NotFoundException('Horaire introuvable');
     this.assertCompanyAccess(user, current.companyId);
 
     let companyId = current.companyId;
@@ -119,7 +119,7 @@ export class WorkSchedulesService {
     const nextBranchId = dto.branchId;
     if (nextBranchId && nextBranchId !== current.branchId) {
       const branch = await this.prisma.branch.findUnique({ where: { id: nextBranchId } });
-      if (!branch) throw new NotFoundException('Branch not found');
+      if (!branch) throw new NotFoundException('Branche introuvable');
       this.assertCompanyAccess(user, branch.companyId);
       companyId = branch.companyId;
       branchId = branch.id;
@@ -227,7 +227,7 @@ export class WorkSchedulesService {
   private assertCompanyAccess(user: JwtUser, companyId: string | null) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!companyId || !user.companyId || user.companyId !== companyId) {
-      throw new NotFoundException('Work schedule not found');
+      throw new NotFoundException('Horaire introuvable');
     }
   }
 

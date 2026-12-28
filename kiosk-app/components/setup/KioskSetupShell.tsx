@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../ui/Text";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, Radius, Spacing } from "../../theme/colors";
 import { TimeGateLogo } from "../brand/TimeGateLogo";
@@ -37,7 +38,7 @@ export function KioskSetupShell({ subtitle, children }: KioskSetupShellProps) {
               style={styles.heroLogo}
             />
             <Text style={styles.heroTagline}>
-              HR Software · Time & Attendance
+              Le pointage de confiance
             </Text>
             <Text style={styles.cardSubtitle}>{subtitle}</Text>
           </View>
@@ -66,15 +67,14 @@ const styles = StyleSheet.create({
   },
   heroLogo: {
     width: 220,
-    height: 72,
+    height: 49,
   },
   heroTagline: {
     marginTop: Spacing[4],
-    color: "rgba(255,255,255,0.85)",
-    fontSize: 11,
-    fontWeight: "600",
-    letterSpacing: 2,
-    textTransform: "uppercase",
+    color: colors.ciel,
+    fontSize: 15,
+    fontWeight: "700",
+    letterSpacing: -0.2,
     textAlign: "center",
   },
   card: {
@@ -94,14 +94,14 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     marginTop: Spacing[3],
-    color: "#0f172a",
+    color: colors.text,
     fontSize: 24,
     fontWeight: "700",
     letterSpacing: -0.3,
   },
   cardSubtitle: {
     marginTop: Spacing[1],
-    color: "#64748b",
+    color: colors.textMuted,
     fontSize: 14,
     textAlign: "center",
   },

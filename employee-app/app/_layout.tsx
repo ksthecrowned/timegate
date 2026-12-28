@@ -9,9 +9,11 @@ import { AppState, useColorScheme } from 'react-native';
 import { useEffect, useState } from 'react';
 import { Drawer } from 'expo-router/drawer';
 import type { DrawerContentComponentProps } from 'expo-router/drawer';
+import { useFonts } from 'expo-font';
 import * as SecureStore from 'expo-secure-store';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { BRAND_FONTS } from '@/components/ui/Text';
 import { TOKEN_KEY } from '@/lib/api';
 import { onLogout } from '@/lib/authEvents';
 import { getMeCached, invalidateMeCache } from '@/lib/meCache';
@@ -23,6 +25,7 @@ import { Colors } from '@/constants/theme';
 
 export default function RootLayout() {
   const [loading, setLoading] = useState(true);
+  const [fontsLoaded, fontsError] = useFonts(BRAND_FONTS);
   const colorScheme = useColorScheme();
   const router = useRouter();
   const navState = useRootNavigationState();
@@ -78,7 +81,7 @@ export default function RootLayout() {
     return () => sub.remove();
   }, []);
 
-  if (loading) return <AnimatedSplashOverlay />;
+  if (loading || (!fontsLoaded && !fontsError)) return <AnimatedSplashOverlay />;
 
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
 
@@ -91,7 +94,7 @@ export default function RootLayout() {
       <Drawer
         screenOptions={{
           headerShown: false,
-          overlayColor: 'rgba(15, 23, 42, 0.4)',
+          overlayColor: 'rgba(11, 31, 75, 0.4)',
           drawerStyle: {
             backgroundColor: colors.background,
             width: 300,

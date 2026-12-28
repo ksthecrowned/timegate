@@ -76,13 +76,13 @@ export default function PunchClaimDetailPage() {
     <div>
       <PageHeader
         breadcrumbs={[
-          { label: 'Manager', href: '/manager/inbox' },
-          { label: 'Inbox', href: '/manager/inbox' },
+          { label: 'Équipe', href: '/manager/inbox' },
+          { label: 'Boîte de réception', href: '/manager/inbox' },
           { label: 'Réclamation' },
         ]}
         action={
           <Link href="/manager/inbox" className={primaryBtnClass}>
-            Retour inbox
+            Retour à la boîte de réception
           </Link>
         }
       />
@@ -105,7 +105,7 @@ export default function PunchClaimDetailPage() {
             />
             {claim.timesheetDayId ? (
               <DetailRow
-                label="Journée timesheet"
+                label="Feuille de temps"
                 value={
                   <Link href={`/timesheets/${claim.timesheetDayId}`} className="text-teal-700 underline">
                     Voir la fiche jour
@@ -119,7 +119,7 @@ export default function PunchClaimDetailPage() {
           </DetailCard>
 
           {canReview ? (
-            <FormCard title="Décision manager">
+            <FormCard title="Décision">
               <FormField label="Note (obligatoire si refus)">
                 <Textarea
                   value={reviewNote}

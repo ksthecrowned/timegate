@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../ui/Text";
 import {
   shouldShowStatusDock,
   type ScanUiVerifyState,
@@ -84,9 +85,9 @@ function OfflineBadge({ pendingSyncCount }: { pendingSyncCount: number }) {
 const styles = StyleSheet.create({
   card: {
     borderRadius: Radius.xl,
-    backgroundColor: "rgba(2, 6, 23, 0.78)",
+    backgroundColor: "rgba(5, 15, 40, 0.78)",
     borderWidth: 1,
-    borderColor: "rgba(13, 148, 136, 0.4)",
+    borderColor: "rgba(18, 115, 235, 0.4)",
     padding: Spacing[3],
     gap: Spacing[2],
   },
@@ -103,7 +104,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: Radius.md,
-    backgroundColor: colors.teal,
+    backgroundColor: colors.azur,
     alignItems: "center",
     justifyContent: "center",
   },

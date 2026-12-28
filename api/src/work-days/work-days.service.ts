@@ -14,7 +14,7 @@ export class WorkDaysService {
 
   async create(dto: CreateWorkDayDto, user: JwtUser) {
     const schedule = await this.prisma.shiftType.findUnique({ where: { id: dto.scheduleId } });
-    if (!schedule) throw new NotFoundException('Work schedule not found');
+    if (!schedule) throw new NotFoundException('Horaire introuvable');
     this.assertCompanyAccess(user, schedule.companyId ?? '');
 
     try {
@@ -33,7 +33,7 @@ export class WorkDaysService {
       return this.toApiShape(created);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw new ConflictException('Work day already exists for this schedule and weekday');
+        throw new ConflictException('Ce jour existe déjà pour cet horaire');
       }
       throw error;
     }
@@ -83,8 +83,8 @@ export class WorkDaysService {
         shiftType: { select: { id: true, shiftName: true, branchId: true, companyId: true } },
       },
     });
-    if (!row) throw new NotFoundException('Work day not found');
-    if (!row.shiftType?.companyId) throw new NotFoundException('Work day company not found');
+    if (!row) throw new NotFoundException('Jour ouvré introuvable');
+    if (!row.shiftType?.companyId) throw new NotFoundException('Organisation introuvable');
     this.assertCompanyAccess(user, row.shiftType.companyId);
     return this.toApiShape(row);
   }
@@ -94,12 +94,12 @@ export class WorkDaysService {
       where: { id },
       include: { shiftType: true },
     });
-    if (!existing) throw new NotFoundException('Work day not found');
+    if (!existing) throw new NotFoundException('Jour ouvré introuvable');
     this.assertCompanyAccess(user, existing.shiftType.companyId ?? '');
 
     if (dto.scheduleId && dto.scheduleId !== existing.shiftTypeId) {
       const schedule = await this.prisma.shiftType.findUnique({ where: { id: dto.scheduleId } });
-      if (!schedule) throw new NotFoundException('Work schedule not found');
+      if (!schedule) throw new NotFoundException('Horaire introuvable');
       this.assertCompanyAccess(user, schedule.companyId ?? '');
     }
 
@@ -119,7 +119,7 @@ export class WorkDaysService {
       return this.toApiShape(updated);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw new ConflictException('Work day already exists for this schedule and weekday');
+        throw new ConflictException('Ce jour existe déjà pour cet horaire');
       }
       throw error;
     }
@@ -130,7 +130,7 @@ export class WorkDaysService {
       where: { id },
       include: { shiftType: true },
     });
-    if (!existing) throw new NotFoundException('Work day not found');
+    if (!existing) throw new NotFoundException('Jour ouvré introuvable');
     this.assertCompanyAccess(user, existing.shiftType.companyId ?? '');
     await this.prisma.shiftTypeWeekDay.delete({ where: { id } });
     return { id, deleted: true };
@@ -145,7 +145,7 @@ export class WorkDaysService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!companyId || !user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 

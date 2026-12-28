@@ -11,6 +11,7 @@ audience: agents
 ## Fichiers
 
 - Gate : `lib/face-capture-gate.ts` (stabilité, pose, yeux)
+- Preuve de présence : `lib/blink-challenge.ts` (yeux fermés puis rouverts ; arrête une photo, pas une vidéo)
 - Scan : `app/scan.tsx` + `react-native-face-detector-camera`
 - Alternates : `pin.tsx`, `nfc.tsx`, `qr.tsx`
 - Upload : `POST /auth/kiosk/verify` multipart + `X-Idempotency-Key`
@@ -18,6 +19,7 @@ audience: agents
 ## Anti-patterns
 
 - ❌ Envoyer des frames sans gate de stabilité
+- ❌ Capturer sans `BlinkChallenge` réussi
 - ❌ Matching facial côté device (matching = API + Python)
 
 ---

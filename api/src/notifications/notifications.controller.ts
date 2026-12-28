@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
 import { TimeGateNotificationType, TimeGateUserRole } from '@prisma/client';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { EmployeeAccess } from '../common/decorators/employee-access.decorator';
 import { CurrentUser, JwtUser } from '../common/decorators/current-user.decorator';
 import { OperationalAccessGuard } from '../common/guards/operational-access.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -10,6 +11,7 @@ import { NotificationQueryDto } from './dto/notification-query.dto';
 import { NotificationsService } from './notifications.service';
 import { UpdateNotificationRuleDto } from './dto/update-notification-rule.dto';
 
+@EmployeeAccess()
 @Controller('notifications')
 @UseGuards(JwtAuthGuard, RolesGuard, OperationalAccessGuard)
 export class NotificationsController {

@@ -10,7 +10,7 @@ const sectionLabels: Record<keyof GlobalSearchResult['results'], string> = {
   branches: 'Branches',
   departments: 'Départements',
   designations: 'Postes',
-  kiosks: 'Kiosques',
+  kiosks: 'Bornes',
 }
 
 export default function GlobalSearchBox() {

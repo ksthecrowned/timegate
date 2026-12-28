@@ -1,6 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import { TimeGateUserRole } from '@prisma/client';
-import { describe, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 import type { JwtUser } from '../common/decorators/current-user.decorator';
 import { AiToolRegistry } from './ai-tool.registry';
 
@@ -15,6 +15,13 @@ const PAYROLL_TOOL_NAMES = [
   'get_employee_compensation',
   'get_upcoming_pay_dues',
 ];
+
+beforeEach(() => {
+  process.env.TIMEGATE_MODULES = 'payroll';
+});
+afterAll(() => {
+  delete process.env.TIMEGATE_MODULES;
+});
 
 const admin: JwtUser = {
   sub: 'admin-1',
@@ -56,6 +63,15 @@ function createRegistry(lines: unknown[] = []) {
 }
 
 describe('AiToolRegistry payroll access', () => {
+  test('module paie masqué : aucun outil paie, même pour ADMIN', async () => {
+    delete process.env.TIMEGATE_MODULES;
+    const { registry } = createRegistry();
+    const names = registry.getDefinitions(admin).map((definition) => definition.name);
+    expect(names.filter((name) => PAYROLL_TOOL_NAMES.includes(name))).toEqual([]);
+    expect(names).toContain('get_team_today');
+    await expect(registry.execute('get_payroll_mass', {}, admin)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
   test('exposes payroll tools only to ADMIN and rejects MANAGER execution', async () => {
     const { registry } = createRegistry();
 

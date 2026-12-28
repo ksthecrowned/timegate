@@ -89,8 +89,8 @@ export async function createQrChallenge(): Promise<QrChallenge> {
     if (secret && kioskId) return buildLocalChallenge(kioskId, secret);
     throw new Error(
       token
-        ? 'Impossible de créer un challenge QR. Vérifiez la connexion ou re-provisionnez.'
-        : 'Appareil non provisionné.',
+        ? 'Impossible de créer le QR code. Vérifiez la connexion ou reconfigurez la borne.'
+        : 'Borne non configurée.',
     );
   };
 
@@ -126,7 +126,7 @@ export async function createQrChallenge(): Promise<QrChallenge> {
   // Auth / policy denial: never fall back to a locally cached signing secret.
   if (res.status === 401) {
     await clearProvisioning();
-    throw new Error('Session kiosk invalide. Re-provisionnez l’appareil.');
+    throw new Error('Session de la borne expirée. Reconfigurez-la.');
   }
   if (res.status === 403) {
     throw new Error('Pointage QR refusé pour cet appareil.');

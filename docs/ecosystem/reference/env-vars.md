@@ -13,7 +13,7 @@ Ne pas committer de `.env` locaux. Templates : `*/.env.example`.
 | `JWT_SECRET`, `JWT_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` | Auth |
 | `PORT` | Défaut `4001` — bind `0.0.0.0` |
 | `CORS_ORIGIN` | Ex. `http://localhost:3000,http://localhost:3002` (+ origins mobiles) |
-| `FACE_ENGINE_PYTHON_BIN`, `FACE_ENGINE_SCRIPT_PATH`, `FACE_ENGINE_TIMEOUT_MS`, `FACE_VERIFY_THRESHOLD` | Face |
+| `FACE_ENGINE_PYTHON_BIN`, `FACE_ENGINE_SCRIPT_PATH`, `FACE_ENGINE_TIMEOUT_MS`, `FACE_VERIFY_THRESHOLD`, `FACE_MATCH_MARGIN` | Face |
 | `R2_*` | Photos Cloudflare R2 |
 | `MAIL_*` | OTP reset password |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | FCM |

@@ -54,7 +54,7 @@ export const STRINGS = {
     signIn: 'Se connecter',
     continue: 'Continuer',
     checkEmailHint:
-      'Aucun compte portail employé pour cet e-mail. Vérifiez l’adresse affichée (autofill / biométrie), utilisez l’e-mail personnel lié dans le dashboard, ou demandez à RH de « Vérifier / lier le compte ».',
+      'Aucun compte employé pour cet e-mail. Vérifiez l’adresse, ou demandez à vos RH de lier votre compte.',
     enterPasswordHint: 'Saisissez votre mot de passe pour continuer.',
     changeEmail: 'Changer d’e-mail',
     activateAccount: 'Activer mon compte',
@@ -65,10 +65,10 @@ export const STRINGS = {
       'Si un collègue s’est déjà connecté ici, le 1er compte reste de confiance — le vôtre reste en lecture seule jusqu’à validation.',
     devicePendingAllowedTitle: 'Disponible maintenant',
     devicePendingAllowedBody:
-      'Planning, congés, messages et profil restent consultables.',
+      'Le planning, les congés et le profil restent consultables.',
     devicePendingBlockedTitle: 'En attente de validation',
     devicePendingBlockedBody:
-      'Pointage QR, reprise de pause et réclamations de pointage.',
+      'Pointage QR, fin de pause et réclamations de pointage.',
     devicePendingAskAdmin:
       'Demandez à votre administrateur RH d’approuver cet appareil dans TimeGate.',
     deviceOnboardingTitle: 'Vérifiez cet appareil',
@@ -76,13 +76,13 @@ export const STRINGS = {
       'Le premier employé sur un téléphone devient appareil de confiance. Un second compte sur le même appareil reste en lecture seule jusqu’à validation RH.',
     deviceOnboardingStep1Title: 'Appareil enregistré',
     deviceOnboardingStep1Body:
-      'Cet install est lié à votre compte, en attente d’approbation (nouvel appareil ou téléphone déjà utilisé par un collègue).',
+      'Ce téléphone est lié à votre compte, en attente d’approbation (nouvel appareil ou téléphone déjà utilisé par un collègue).',
     deviceOnboardingStep2Title: 'Lecture seule active',
     deviceOnboardingStep2Body:
-      'Vous pouvez déjà consulter planning, congés, messages et profil.',
+      'Vous pouvez déjà consulter le planning, les congés et votre profil.',
     deviceOnboardingStep3Title: 'Pointage après validation',
     deviceOnboardingStep3Body:
-      'QR, reprise de pause et réclamations se débloquent dès que RH approuve cet appareil pour vous.',
+      'QR, fin de pause et réclamations se débloquent dès que les RH approuvent ce téléphone pour vous.',
     deviceOnboardingCta: 'J’ai compris',
     welcomeBack: 'Bon retour',
     welcomeMessage: 'Connectez-vous à votre espace TimeGate',
@@ -129,61 +129,36 @@ export const STRINGS = {
   // Home
   home: {
     greetingMorning: 'Bonjour',
-    greetingAfternoon: 'Bon après-midi',
     greetingEvening: 'Bonsoir',
-    welcomeBack: 'Heureux de vous revoir',
-    appBarSubtitle: 'Espace employé',
-    leaveDays: 'Jours de congé',
     pending: 'En attente',
+    rowWeek: 'Cette semaine',
+    rowLeave: 'Congés restants',
+    rowTomorrow: 'Demain',
     pendingLeaveOne: '1 demande de congé en attente',
     pendingLeaveMany: (n: number) => `${n} demandes de congé en attente`,
-    swaps: 'Échanges',
-    quickActions: 'Raccourcis',
-    todayTitle: 'Aujourd’hui',
-    noShiftToday: 'Aucun shift prévu aujourd’hui',
-    shiftToday: (name: string, window: string) =>
-      window ? `${name} · ${window}` : name,
-    statusNotStarted: 'Pas encore pointé',
-    statusOnSite: 'Présent sur site',
-    statusOnBreak: 'En pause',
-    statusDone: 'Journée terminée',
-    statusUnknown: 'Statut du jour',
-    statusOff: 'Jour de repos',
-    statusLeave: 'En congé',
-    statusHoliday: 'Jour férié',
-    primaryPunch: 'Pointer par QR',
-    primaryBreak: 'Reprendre la pause',
+    primaryPunch: 'Pointer par QR code',
+    primaryBreak: 'Terminer ma pause',
     primaryAttendance: 'Voir mon pointage',
-    primaryPlanning: 'Voir mon planning',
     offlinePending: (n: number) =>
       n === 1
-        ? '1 pointage en attente de sync'
-        : `${n} pointages en attente de sync`,
+        ? '1 pointage en attente d’envoi'
+        : `${n} pointages en attente d’envoi`,
     offlineSyncNow: 'Synchroniser',
     actionRequestLeave: 'Demander un congé',
-    actionSwapShift: 'Échanger un shift',
-    actionMyPlanning: 'Mon planning',
     actionAttendance: 'Pointage',
-    actionMyQr: 'Pointer par QR',
-    actionBreakResume: 'Reprendre la pause',
-    actionMyHours: 'Mes heures',
+    actionMyQr: 'Pointer par QR code',
+    actionBreakResume: 'Terminer ma pause',
     actionPayroll: 'Ma paie',
-    actionClaims: 'Réclamations',
-    weekHours: (h: string) => `Cette semaine · ${h}`,
-    leaveChip: (n: number) =>
-      n === 1 ? '1 j de congé restant' : `${n} j de congé restants`,
-    payrollTeaser: (label: string, net: string) => `${label} · ${net}`,
-    payrollPreparing: 'Paie en préparation chez RH',
+    payrollPreparing: 'Paie en préparation chez les RH',
     pendingHr: (n: number) =>
-      n === 1 ? '1 élément en attente RH' : `${n} éléments en attente RH`,
-    todayHours: (h: string) => `Aujourd’hui · ${h}`,
+      n === 1 ? '1 élément en attente chez les RH' : `${n} éléments en attente chez les RH`,
     reviewAlert: 'Des heures sont en revue',
   },
 
   timesheets: {
     title: 'Mes heures',
     empty: 'Aucune feuille de temps sur la période',
-    emptyHint: 'Les heures apparaissent après recalcul timesheet côté RH.',
+    emptyHint: 'Les heures apparaissent une fois calculées par les RH.',
     loading: 'Chargement des heures…',
     dateRange: 'Période',
     worked: 'Travaillé',
@@ -203,7 +178,7 @@ export const STRINGS = {
   payroll: {
     title: 'Ma paie',
     empty: 'Aucune paie disponible pour le moment',
-    emptyHint: 'Les bulletins apparaissent une fois le cycle verrouillé par RH.',
+    emptyHint: 'Les bulletins apparaissent une fois le cycle verrouillé par les RH.',
     loading: 'Chargement…',
     gross: 'Brut',
     net: 'Net',
@@ -237,7 +212,7 @@ export const STRINGS = {
   },
 
   pendingHr: {
-    title: 'En attente RH',
+    title: 'En attente chez les RH',
     empty: 'Rien en attente',
     emptyHint: 'Pas de réclamation ni de pointage en revue pour le moment.',
     loading: 'Chargement…',
@@ -245,14 +220,14 @@ export const STRINGS = {
   },
 
   breakResume: {
-    title: 'Reprise de pause',
+    title: 'Fin de pause',
     headline: 'Fin de pause',
     siteLabel: 'Site',
     eligibleHint:
-      'Vous pouvez enregistrer votre reprise de pause depuis votre téléphone, sur le site uniquement.',
+      'Vous pouvez enregistrer votre fin de pause depuis votre téléphone, sur le site uniquement.',
     notEligibleDefault: 'Reprise non disponible pour le moment.',
     geoRadius: (m: number) => `Périmètre autorisé : ${m} m autour du site.`,
-    action: 'Reprendre la pause',
+    action: 'Terminer ma pause',
     locationDenied: 'Autorisez la localisation pour reprendre la pause sur site.',
     successTitle: 'Pause reprise',
     errorTitle: 'Reprise impossible',
@@ -261,7 +236,7 @@ export const STRINGS = {
   },
 
   qrPunch: {
-    title: 'Pointer par QR',
+    title: 'Pointer par QR code',
     subtitle: 'Scannez le QR affiché sur la borne TimeGate pour pointer.',
     cameraPermission: 'Autorisez la caméra pour scanner le QR de la borne.',
     grantCamera: 'Autoriser la caméra',
@@ -274,12 +249,12 @@ export const STRINGS = {
     eventCheckIn: 'Arrivée',
     eventCheckOut: 'Départ',
     eventBreakStart: 'Début de pause',
-    eventBreakEnd: 'Reprise de pause',
+    eventBreakEnd: 'Fin de pause',
     atKiosk: (name: string) => `Borne ${name}`,
     atBranch: (name: string) => `Branche ${name}`,
     atLocation: (name: string) => `Lieu ${name}`,
     reviewPending: 'En validation',
-    reviewReasonFallback: 'Validation manager requise',
+    reviewReasonFallback: 'À valider par votre responsable',
     punctualityEarly: (mins: number) =>
       mins === 1
         ? 'Vous êtes arrivé·e 1 minute en avance.'
@@ -291,13 +266,13 @@ export const STRINGS = {
         : `Vous êtes arrivé·e ${mins} minutes en retard.`,
     punctualityEarlyOut: (mins: number) =>
       mins === 1
-        ? 'Départ 1 minute avant la fin du shift.'
-        : `Départ ${mins} minutes avant la fin du shift.`,
+        ? 'Départ 1 minute avant la fin de votre journée.'
+        : `Départ ${mins} minutes avant la fin de votre journée.`,
     punctualityOnTimeOut: 'Départ à l’heure.',
     punctualityLateOut: (mins: number) =>
       mins === 1
-        ? 'Vous êtes parti·e 1 minute après la fin du shift.'
-        : `Vous êtes parti·e ${mins} minutes après la fin du shift.`,
+        ? 'Vous êtes parti·e 1 minute après la fin de votre journée.'
+        : `Vous êtes parti·e ${mins} minutes après la fin de votre journée.`,
     queuedOffline:
       'Hors ligne — pointage enregistré localement. Il sera synchronisé dès que la connexion revient.',
     scanError: 'Impossible de valider ce QR. Réessayez.',
@@ -353,29 +328,29 @@ export const STRINGS = {
 
   // Shift swaps
   swaps: {
-    title: 'Échanges de shift',
+    title: 'Échanges de poste',
     all: 'Tous',
     pending: 'En attente',
     approved: 'Approuvé',
     rejected: 'Refusé',
-    noRequests: 'Aucun échange de shift',
+    noRequests: 'Aucun échange de poste',
     noRequestsHint: 'Touchez + pour en demander un.',
     differentFilter: 'Essayez un autre filtre.',
     newRequest: 'Nouvelle demande',
     requestSwap: 'Demande d\'échange',
-    shiftId: 'ID du shift',
+    shiftId: 'Identifiant du poste',
     swapWithUserId: 'ID du collègue',
     reason: 'Motif',
     submit: 'Envoyer',
     submitSuccess: 'Demande envoyée',
     submitError: 'Échec de l\'envoi',
     fillAllFields: 'Veuillez remplir tous les champs requis',
-    shift: 'Shift',
+    shift: 'Poste',
     colleague: 'Collègue',
     swapDate: 'Date de l\'échange',
-    chooseShift: 'Choisir un shift',
+    chooseShift: 'Choisir un poste',
     chooseColleague: 'Choisir un collègue',
-    noShifts: 'Aucun shift à échanger dans les 14 prochains jours',
+    noShifts: 'Aucun poste à échanger dans les 14 prochains jours',
     searchColleague: 'Rechercher un collègue',
   },
 
@@ -407,12 +382,12 @@ export const STRINGS = {
     attendance: 'Historique de pointage',
     attendanceDesc: 'Événements et méthodes',
     planning: 'Mon planning',
-    planningDesc: 'Shifts à venir',
+    planningDesc: 'Vos prochains jours de travail',
     leaveBalances: 'Soldes de congés',
     leaveBalancesDesc: 'Jours restants',
     leaveTypes: 'Types de congé',
     leaveTypesDesc: 'Catégories disponibles',
-    breakResume: 'Reprise de pause',
+    breakResume: 'Fin de pause',
     breakResumeDesc: 'Pointer la fin de pause',
     myHours: 'Mes heures',
     myHoursDesc: 'Feuilles de temps',
@@ -420,7 +395,7 @@ export const STRINGS = {
     myPayrollDesc: 'Préparation net / brut',
     myClaims: 'Réclamations',
     myClaimsDesc: 'Suivi des demandes',
-    pendingHr: 'En attente RH',
+    pendingHr: 'En attente chez les RH',
     pendingHrDesc: 'Revues et réclamations ouvertes',
     versionLabel: 'TimeGate Employé',
   },
@@ -470,7 +445,7 @@ export const STRINGS = {
   punchClaim: {
     title: 'Réclamation pointage',
     subtitle:
-      'Signalez un oubli de pointage, un départ anticipé ou une pause non prise. Votre manager sera notifié.',
+      'Signalez un oubli de pointage, un départ anticipé ou une pause non prise. Votre responsable sera prévenu.',
     banner: 'Signaler un problème de pointage',
     workDate: 'Date concernée',
     typeLabel: 'Type de réclamation',
@@ -483,7 +458,7 @@ export const STRINGS = {
     submitError: 'Envoi impossible.',
     types: {
       earlyDeparture: 'Départ anticipé',
-      missedCheckout: 'Oubli check-out',
+      missedCheckout: 'Oubli du départ',
       breakNotTaken: 'Pause non prise',
       other: 'Autre',
     },
@@ -509,9 +484,9 @@ export const STRINGS = {
 
   messages: {
     title: 'Messages',
-    menuDesc: 'Échanger avec votre manager',
+    menuDesc: 'Échanger avec votre responsable',
     empty: 'Aucun message',
-    emptyHint: 'Écrivez à votre manager pour une question RH ou opérationnelle.',
+    emptyHint: 'Écrivez à votre responsable pour une question RH ou opérationnelle.',
     new: 'Nouveau message',
     subject: 'Sujet',
     subjectPlaceholder: 'Ex. Question sur mon planning',
@@ -522,7 +497,7 @@ export const STRINGS = {
     replyPlaceholder: 'Votre réponse…',
     sending: 'Envoi…',
     you: 'Vous',
-    manager: 'Manager',
+    manager: 'Responsable',
     fillAll: 'Renseignez le sujet et le message',
     loadError: 'Impossible de charger les messages',
     sendError: 'Envoi impossible',

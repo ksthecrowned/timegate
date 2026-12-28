@@ -22,6 +22,7 @@ import { listBranches } from '@/lib/timegate/branches'
 import { listCities } from '@/lib/timegate/cities'
 import { listCountries } from '@/lib/timegate/countries'
 import type { EmployeePayload } from '@/lib/timegate/employees'
+import { isModuleEnabled } from '@/lib/modules'
 import { listPayGroups } from '@/lib/timegate/pay-groups'
 import {
     listDepartments,
@@ -441,29 +442,33 @@ export default function EmployeeForm({
               isClearable
             />
           </FormField>
-          <FormField label="Groupe de paie *" hint="Obligatoire — les nouveaux employés prennent le groupe par défaut.">
-            <SelectSearch
-              instanceId="employee-pay-group"
-              options={payGroupOptions}
-              value={findOption(payGroupOptions, form.payGroupId ?? '')}
-              onChange={(opt) => set('payGroupId', opt?.value ?? '')}
-              placeholder="Choisir un groupe"
-            />
-          </FormField>
-          <FormField
-            label="Jour de paie (override)"
-            hint="Remplace le jour du groupe pour cet employé (1–28)."
-          >
-            <NumberInput
-              min={1}
-              max={28}
-              step={1}
-              value={form.payDueDayOverride ?? ''}
-              onValueChange={(raw) =>
-                set('payDueDayOverride', raw === '' ? null : Number(raw))
-              }
-            />
-          </FormField>
+          {isModuleEnabled('payroll') ? (
+            <>
+              <FormField label="Groupe de paie *" hint="Obligatoire — les nouveaux employés prennent le groupe par défaut.">
+                <SelectSearch
+                  instanceId="employee-pay-group"
+                  options={payGroupOptions}
+                  value={findOption(payGroupOptions, form.payGroupId ?? '')}
+                  onChange={(opt) => set('payGroupId', opt?.value ?? '')}
+                  placeholder="Choisir un groupe"
+                />
+              </FormField>
+              <FormField
+                label="Jour de paie (exception)"
+                hint="Remplace le jour du groupe pour cet employé (1–28)."
+              >
+                <NumberInput
+                  min={1}
+                  max={28}
+                  step={1}
+                  value={form.payDueDayOverride ?? ''}
+                  onValueChange={(raw) =>
+                    set('payDueDayOverride', raw === '' ? null : Number(raw))
+                  }
+                />
+              </FormField>
+            </>
+          ) : null}
         </div>
       ),
     },

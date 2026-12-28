@@ -14,6 +14,7 @@ import {
   type ConversationDetail,
   type ConversationSummary,
 } from '@/lib/timegate/messages'
+import { isModuleEnabled } from '@/lib/modules'
 import { notificationTypeLabel } from '@/lib/timegate/notification-labels'
 import {
   loadNotificationsCache,
@@ -206,7 +207,9 @@ export default function NotificationBell() {
               {(
                 [
                   { key: 'notifications', label: 'Alertes', icon: Bell },
-                  { key: 'messages', label: 'Messagerie', icon: MessageCircle },
+                  ...(isModuleEnabled('messages')
+                    ? ([{ key: 'messages', label: 'Messagerie', icon: MessageCircle }] as const)
+                    : []),
                 ] as const
               ).map((t) => {
                 const active = tab === t.key
@@ -337,7 +340,7 @@ export default function NotificationBell() {
                           Traiter
                         </a>
                       ) : null}
-                      {metaConversationId(selectedNotif.meta) ? (
+                      {isModuleEnabled('messages') && metaConversationId(selectedNotif.meta) ? (
                         <button
                           type="button"
                           onClick={() => {

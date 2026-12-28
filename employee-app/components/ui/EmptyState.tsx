@@ -1,7 +1,8 @@
-import { StyleSheet, Text, View, Pressable } from "react-native";
+import { StyleSheet, View, Pressable } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { Ionicons } from "@expo/vector-icons";
 
-import { MinTouchTarget, Radius, Spacing } from "@/constants/theme";
+import { Brand, MinTouchTarget, Radius, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 
 type Props = {
@@ -46,7 +47,7 @@ export function EmptyState({
           style={({ pressed }) => [
             styles.action,
             {
-              backgroundColor: theme.primary,
+              backgroundColor: Brand.primary,
               opacity: pressed ? 0.85 : 1,
             },
           ]}

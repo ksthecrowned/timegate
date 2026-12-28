@@ -20,7 +20,7 @@ export class FaceRecognitionLogsService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     if (query.from && query.to && new Date(query.from) > new Date(query.to)) {
-      throw new BadRequestException('Invalid date range: from must be before to');
+      throw new BadRequestException('Période invalide : la date de début doit précéder la date de fin');
     }
 
     const branchId = query.resolvedBranchId();

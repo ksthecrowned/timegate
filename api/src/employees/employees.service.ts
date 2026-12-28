@@ -83,7 +83,7 @@ export class EmployeesService {
   private async createOne(dto: CreateEmployeeDto, user: JwtUser) {
     const branchId = dto.branchId;
     if (!branchId) {
-      throw new BadRequestException('branchId is required');
+      throw new BadRequestException('Branche requise');
     }
 
     const branch = await this.ensureBranch(branchId);
@@ -111,7 +111,7 @@ export class EmployeesService {
         where: { personalEmail: dto.email, companyId: branch.companyId },
       });
       if (exists) {
-        throw new ConflictException('Employee email already exists');
+        throw new ConflictException('Un employé utilise déjà cet e-mail');
       }
     }
 
@@ -240,7 +240,7 @@ export class EmployeesService {
       },
     });
     if (!employee) {
-      throw new NotFoundException('Employee not found');
+      throw new NotFoundException('Employé introuvable');
     }
     if (user) {
       this.assertCompanyAccess(user, employee.companyId);
@@ -272,7 +272,7 @@ export class EmployeesService {
         salaryCurrency: true,
       },
     });
-    if (!employee) throw new NotFoundException('Employee not found');
+    if (!employee) throw new NotFoundException('Employé introuvable');
     this.assertCompanyAccess(user, employee.companyId);
 
     const asOf = new Date();
@@ -375,7 +375,7 @@ export class EmployeesService {
     const raw = dto.badgeUid?.trim();
     const normalized = raw ? raw.replace(/[\s:-]/g, '').toUpperCase() : null;
     if (normalized && normalized.length < 4) {
-      throw new BadRequestException('Badge UID must be at least 4 characters');
+      throw new BadRequestException('Le badge doit contenir au moins 4 caractères');
     }
     if (normalized) {
       const conflict = await this.prisma.employee.findFirst({
@@ -386,7 +386,7 @@ export class EmployeesService {
         },
       });
       if (conflict) {
-        throw new ConflictException('This NFC badge is already assigned to another employee');
+        throw new ConflictException('Ce badge est déjà attribué à un autre employé');
       }
     }
     await this.prisma.employee.update({
@@ -400,13 +400,15 @@ export class EmployeesService {
     await this.findOne(id, user);
     const pin = dto.pin?.trim();
     if (pin && !/^\d{4,6}$/.test(pin)) {
-      throw new BadRequestException('PIN must be 4 to 6 digits');
+      throw new BadRequestException('Le PIN doit contenir de 4 à 6 chiffres');
     }
     const kioskPinHash = pin && pin.length >= 4 ? await bcrypt.hash(pin, 10) : null;
     await this.prisma.employee.update({
       where: { id },
       data: { kioskPinHash },
     });
+    // Un nouveau PIN lève un éventuel blocage pour essais répétés.
+    await this.prisma.timeGateKioskPinLock.deleteMany({ where: { employeeId: id } });
     return { id, hasKioskPin: Boolean(kioskPinHash) };
   }
 
@@ -417,7 +419,7 @@ export class EmployeesService {
         where: { personalEmail: dto.email, companyId: current.companyId, NOT: { id } },
       });
       if (conflict) {
-        throw new ConflictException('Employee email already exists');
+        throw new ConflictException('Un employé utilise déjà cet e-mail');
       }
     }
     const branchId = dto.branchId;
@@ -622,17 +624,17 @@ export class EmployeesService {
       select: { id: true, companyId: true },
     });
     if (!employee) {
-      throw new NotFoundException('Employee not found');
+      throw new NotFoundException('Employé introuvable');
     }
     this.assertCompanyAccess(user, employee.companyId);
 
     const signedAt = new Date(dto.signedAt);
     if (Number.isNaN(signedAt.getTime())) {
-      throw new BadRequestException('Invalid signedAt date');
+      throw new BadRequestException('Date de signature invalide');
     }
     const expiresAt = dto.expiresAt ? new Date(dto.expiresAt) : null;
     if (expiresAt && Number.isNaN(expiresAt.getTime())) {
-      throw new BadRequestException('Invalid expiresAt date');
+      throw new BadRequestException('Date d’expiration invalide');
     }
 
     let contractFileUrl: string | null = null;
@@ -691,7 +693,7 @@ export class EmployeesService {
       where: { id: contractId, employeeId },
       include: { employee: { select: { companyId: true } } },
     });
-    if (!contract) throw new NotFoundException('Contract not found');
+    if (!contract) throw new NotFoundException('Contrat introuvable');
     this.assertCompanyAccess(user, contract.companyId);
 
     let contractFileUrl = contract.contractFileUrl;
@@ -713,12 +715,12 @@ export class EmployeesService {
 
     const signedAt = dto.signedAt ? new Date(dto.signedAt) : undefined;
     if (signedAt && Number.isNaN(signedAt.getTime())) {
-      throw new BadRequestException('Invalid signedAt date');
+      throw new BadRequestException('Date de signature invalide');
     }
     const expiresAt =
       dto.expiresAt !== undefined ? (dto.expiresAt ? new Date(dto.expiresAt) : null) : undefined;
     if (expiresAt && Number.isNaN(expiresAt.getTime())) {
-      throw new BadRequestException('Invalid expiresAt date');
+      throw new BadRequestException('Date d’expiration invalide');
     }
 
     const updated = await this.prisma.timeGateEmployeeContract.update({
@@ -744,7 +746,7 @@ export class EmployeesService {
     const contract = await this.prisma.timeGateEmployeeContract.findFirst({
       where: { id: contractId, employeeId },
     });
-    if (!contract) throw new NotFoundException('Contract not found');
+    if (!contract) throw new NotFoundException('Contrat introuvable');
     this.assertCompanyAccess(user, contract.companyId);
     await this.prisma.timeGateEmployeeContract.delete({ where: { id: contractId } });
     return { id: contractId, deleted: true };
@@ -765,14 +767,14 @@ export class EmployeesService {
         },
       },
     });
-    if (!contract) throw new NotFoundException('Contract not found');
+    if (!contract) throw new NotFoundException('Contrat introuvable');
     this.assertCompanyAccess(user, contract.companyId);
 
     const expiresAt = dto.expiresAt
       ? new Date(dto.expiresAt)
       : new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
     if (Number.isNaN(expiresAt.getTime())) {
-      throw new BadRequestException('Invalid expiresAt date');
+      throw new BadRequestException('Date d’expiration invalide');
     }
 
     const updated = await this.prisma.timeGateEmployeeContract.update({
@@ -829,7 +831,7 @@ export class EmployeesService {
   private async ensureBranch(branchId: string) {
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
     if (!branch) {
-      throw new NotFoundException('Branch not found');
+      throw new NotFoundException('Branche introuvable');
     }
     return branch;
   }
@@ -850,7 +852,7 @@ export class EmployeesService {
   private async ensureDepartment(departmentId: string, companyId: string) {
     const row = await this.prisma.department.findUnique({ where: { id: departmentId } });
     if (!row || row.companyId !== companyId) {
-      throw new NotFoundException('Department not found');
+      throw new NotFoundException('Département introuvable');
     }
     return row;
   }
@@ -858,7 +860,7 @@ export class EmployeesService {
   private async ensureDesignation(designationId: string, companyId: string) {
     const row = await this.prisma.designation.findUnique({ where: { id: designationId } });
     if (!row || row.companyId !== companyId) {
-      throw new NotFoundException('Designation not found');
+      throw new NotFoundException('Poste introuvable');
     }
     return row;
   }
@@ -866,7 +868,7 @@ export class EmployeesService {
   private async ensureEmploymentType(employmentTypeId: string, companyId: string) {
     const row = await this.prisma.employmentType.findUnique({ where: { id: employmentTypeId } });
     if (!row || row.companyId !== companyId) {
-      throw new NotFoundException('Employment type not found');
+      throw new NotFoundException('Type de contrat introuvable');
     }
     return row;
   }
@@ -874,7 +876,7 @@ export class EmployeesService {
   private async ensureHolidayList(holidayListId: string, companyId: string) {
     const row = await this.prisma.holidayList.findUnique({ where: { id: holidayListId } });
     if (!row || row.companyId !== companyId) {
-      throw new NotFoundException('Holiday list not found for this organization');
+      throw new NotFoundException('Liste de jours fériés introuvable');
     }
     return row;
   }
@@ -882,7 +884,7 @@ export class EmployeesService {
   private async ensurePayGroup(payGroupId: string, companyId: string) {
     const row = await this.prisma.payGroup.findUnique({ where: { id: payGroupId } });
     if (!row || row.companyId !== companyId) {
-      throw new NotFoundException('Pay group not found');
+      throw new NotFoundException('Groupe de paie introuvable');
     }
     return row;
   }
@@ -894,13 +896,13 @@ export class EmployeesService {
   ) {
     const shift = await this.prisma.shiftType.findUnique({ where: { id: shiftTypeId } });
     if (!shift) {
-      throw new NotFoundException('Work schedule not found');
+      throw new NotFoundException('Horaire introuvable');
     }
     if (companyId && (!shift.companyId || shift.companyId !== companyId)) {
-      throw new BadRequestException('Work schedule does not belong to employee company');
+      throw new BadRequestException('Cet horaire appartient à une autre organisation');
     }
     if (branchId && shift.branchId && shift.branchId !== branchId) {
-      throw new BadRequestException('Work schedule does not belong to employee branch');
+      throw new BadRequestException('Cet horaire appartient à une autre branche');
     }
     return shift;
   }
@@ -908,7 +910,7 @@ export class EmployeesService {
   private assertCompanyAccess(user: JwtUser, companyId: string | null) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!companyId || !user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 

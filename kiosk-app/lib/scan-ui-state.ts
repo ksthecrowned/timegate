@@ -19,6 +19,8 @@ export type ScanCoachSignal =
   | "eyes_closed"
   | "head_pose"
   | "stabilizing"
+  | "close_eyes"
+  | "open_eyes"
   | "capture"
   | "offline_queued";
 
@@ -85,6 +87,10 @@ export function resolveCoachMessage(input: {
       return "Tenez-vous droit";
     case "stabilizing":
       return "Restez immobile…";
+    case "close_eyes":
+      return "Fermez les yeux…";
+    case "open_eyes":
+      return "Rouvrez les yeux";
     case "capture":
       return "Capture…";
     case "none":

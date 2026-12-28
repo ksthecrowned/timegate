@@ -105,7 +105,7 @@ export class AnomaliesService {
     const companyId = this.requireCompanyId(user);
     await this.capabilities.assertCapability(companyId, 'anomaly_workflow');
     const reason = dto.reason.trim();
-    if (!reason) throw new BadRequestException('reason is required');
+    if (!reason) throw new BadRequestException('Motif requis');
 
     const { kind, id } = this.parseRef(ref);
 
@@ -142,12 +142,12 @@ export class AnomaliesService {
     companyId: string,
   ) {
     const row = await this.prisma.timeGateTimesheetDay.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Timesheet day not found');
+    if (!row) throw new NotFoundException('Feuille de temps introuvable');
     this.assertCompanyAccess(user, row.companyId);
-    if (row.companyId !== companyId) throw new ForbiddenException('Access denied');
+    if (row.companyId !== companyId) throw new ForbiddenException('Accès refusé');
 
     if (row.status !== TimeGateTimesheetDayStatus.REVIEW_REQUIRED) {
-      throw new BadRequestException('Timesheet is not in REVIEW_REQUIRED');
+      throw new BadRequestException('Cette feuille de temps n’est pas à vérifier');
     }
 
     const before = { status: row.status };
@@ -171,7 +171,7 @@ export class AnomaliesService {
         timesheetDayId: id,
         decision,
         reason,
-        message: 'Motif enregistré. Corrigez le timesheet via override si nécessaire.',
+        message: 'Motif enregistré. Corrigez la feuille de temps si nécessaire.',
       };
     }
 
@@ -323,7 +323,7 @@ export class AnomaliesService {
         employee: toEmployeeSummary(row.timesheetDay.employee) ?? undefined,
         workDate: row.timesheetDay.workDate.toISOString().slice(0, 10),
         occurredAt: null,
-        title: 'Timesheet corrigé',
+        title: 'Feuille de temps corrigée',
         detail: row.reason,
         href: `/timesheets/${row.timesheetDayId}`,
         createdAt: row.createdAt.toISOString(),
@@ -349,7 +349,7 @@ export class AnomaliesService {
         employee: toEmployeeSummary(row.employee) ?? undefined,
         workDate: row.workDate.toISOString().slice(0, 10),
         occurredAt: null,
-        title: 'Timesheet à revoir',
+        title: 'Feuille de temps à vérifier',
         detail: flags.length ? flags.join(', ') : null,
         href: `/timesheets/${row.id}`,
         createdAt: row.updatedAt.toISOString(),
@@ -409,7 +409,13 @@ export class AnomaliesService {
       LOW_CONFIDENCE: 'Confiance insuffisante',
       REVIEW_REQUIRED: 'Pointage à valider',
     };
-    return `${labels[type] ?? type} · ${eventType}`;
+    const events: Record<string, string> = {
+      CHECK_IN: 'arrivée',
+      CHECK_OUT: 'départ',
+      BREAK_START: 'début de pause',
+      BREAK_END: 'fin de pause',
+    };
+    return `${labels[type] ?? 'Pointage à vérifier'} · ${events[eventType] ?? eventType}`;
   }
 
   private asRecord(value: unknown): Record<string, unknown> | null {
@@ -444,16 +450,16 @@ export class AnomaliesService {
 
   private requireCompanyId(user: JwtUser): string {
     if (user.role === PLATFORM_ADMIN) {
-      throw new BadRequestException('Filtre company requis pour PLATFORM_ADMIN');
+      throw new BadRequestException('Choisissez une organisation');
     }
-    if (!user.companyId) throw new ForbiddenException('Company required');
+    if (!user.companyId) throw new ForbiddenException('Organisation requise');
     return user.companyId;
   }
 
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (user.companyId !== companyId) {
-      throw new ForbiddenException('Cross-company access denied');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 }

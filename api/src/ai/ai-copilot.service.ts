@@ -230,8 +230,8 @@ export class AiCopilotService {
       case 'get_kiosk_status': {
         const total = payload.total as number;
         const kiosks = (payload.kiosks as Array<{ name: string; status: string }>) ?? [];
-        if (total === 0) return 'Tous les kiosks sont en ligne.';
-        return `${total} kiosk(s) concerné(s):\n${kiosks.map((k) => `• ${k.name} — ${k.status}`).join('\n')}`;
+        if (total === 0) return 'Toutes les bornes sont en ligne.';
+        return `${total} borne(s) concernée(s) :\n${kiosks.map((k) => `• ${k.name} — ${k.status}`).join('\n')}`;
       }
       case 'get_overtime_leaders': {
         const leaders = (payload.leaders as Array<{ employee: { name: string } | null; overtimeMinutes: number }>) ?? [];

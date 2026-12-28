@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { TimeGateUserRole } from '@prisma/client';
 import { Roles } from '../common/decorators/roles.decorator';
+import { EmployeeAccess } from '../common/decorators/employee-access.decorator';
 import { CurrentUser, JwtUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -22,6 +23,7 @@ export class ShiftSwapsController {
     return this.service.create(dto, user);
   }
 
+  @EmployeeAccess()
   @Get()
   findAll(@Query() query: ShiftSwapQueryDto, @CurrentUser() user: JwtUser) {
     return this.service.findAll(query, user);

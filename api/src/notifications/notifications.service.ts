@@ -85,7 +85,7 @@ export class NotificationsService {
       where: { id, userId: user.sub },
     });
     if (!notification) {
-      throw new NotFoundException('Notification not found');
+      throw new NotFoundException('Notification introuvable');
     }
     if (notification.readAt) {
       return this.toApiShape(notification);
@@ -214,7 +214,7 @@ export class NotificationsService {
 
   async listRules(user: JwtUser) {
     if (!user.companyId) {
-      throw new BadRequestException('Company context is required');
+      throw new BadRequestException('Organisation requise');
     }
     const rows = await this.prisma.timeGateNotificationRule.findMany({
       where: { companyId: user.companyId },
@@ -241,10 +241,10 @@ export class NotificationsService {
 
   async updateRule(user: JwtUser, type: TimeGateNotificationType, dto: UpdateNotificationRuleDto) {
     if (!Object.values(TimeGateNotificationType).includes(type)) {
-      throw new BadRequestException('Invalid notification type');
+      throw new BadRequestException('Type de notification invalide');
     }
     if (!user.companyId) {
-      throw new BadRequestException('Company context is required');
+      throw new BadRequestException('Organisation requise');
     }
     const defaults = defaultChannelsForType(type);
     const row = await this.prisma.timeGateNotificationRule.upsert({
@@ -464,7 +464,7 @@ export class NotificationsService {
           userIds: [employeeUserId],
           type: TimeGateNotificationType.PUNCH_REVIEW_REQUIRED,
           title: 'Pointage en attente',
-          body: 'Votre pointage est en attente de validation manager.',
+          body: 'Votre pointage est en attente de validation par votre responsable.',
           meta: { employeeId: params.employeeId },
           dedupeKey: `review-emp:${dedupeBase}`,
         });
@@ -580,8 +580,8 @@ export class NotificationsService {
       companyId: params.companyId,
       userIds,
       type: TimeGateNotificationType.ANOMALY_BEFORE_PAYROLL,
-      title: 'Anomalies avant clôture paie',
-      body: `${params.openCount} anomalie(s) ouverte(s) — à traiter avant la paie.`,
+      title: 'Anomalies à traiter avant la clôture du mois',
+      body: `${params.openCount} anomalie(s) de pointage ouverte(s).`,
       meta: {
         openCount: params.openCount,
         dayKey: params.dayKey,
@@ -801,7 +801,7 @@ export class NotificationsService {
       userIds: managerIds,
       type: TimeGateNotificationType.KIOSK_OFFLINE,
       title: 'Kiosk hors ligne',
-      body: `${params.kioskName} est hors ligne (heartbeat absent).`,
+      body: `${params.kioskName} est hors ligne.`,
       meta: { kioskId: params.kioskId, branchId: params.branchId ?? null },
       dedupeKey: `kiosk-offline:${params.kioskId}`,
     });
@@ -1048,7 +1048,7 @@ export class NotificationsService {
       companyId: params.companyId,
       userIds: managerIds,
       type: TimeGateNotificationType.HR_CONTRACT_EXPIRING,
-      title: 'Contrat employe a renouveler',
+      title: 'Contrat à renouveler',
       body: `${params.employeeName} — contrat ${urgency} (echeance ${params.expiresAtIso}).`,
       meta: {
         employeeId: params.employeeId,

@@ -21,7 +21,7 @@ const columns: Column<FaceRecognitionLog>[] = [
   employeeTableColumn<FaceRecognitionLog>(),
   {
     key: 'kiosk',
-    label: 'Kiosque',
+    label: 'Borne',
     render: (_, row) => row.kiosk?.name ?? '—',
   },
   {

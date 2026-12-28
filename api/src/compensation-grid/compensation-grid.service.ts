@@ -80,7 +80,7 @@ export class CompensationGridService {
 
   async findOne(id: string, user: JwtUser) {
     const entry = await this.prisma.compensationGrid.findUnique({ where: { id } });
-    if (!entry) throw new NotFoundException('Compensation grid entry not found');
+    if (!entry) throw new NotFoundException('Ligne de grille introuvable');
     this.assertCompanyAccess(user, entry.companyId);
     return this.toShape(entry);
   }
@@ -105,7 +105,7 @@ export class CompensationGridService {
 
   async update(id: string, dto: UpdateCompensationGridDto, user: JwtUser) {
     const existing = await this.prisma.compensationGrid.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException('Compensation grid entry not found');
+    if (!existing) throw new NotFoundException('Ligne de grille introuvable');
     this.assertCompanyAccess(user, existing.companyId);
 
     const designationId = dto.designationId ?? existing.designationId;
@@ -151,7 +151,7 @@ export class CompensationGridService {
 
   async remove(id: string, user: JwtUser) {
     const existing = await this.prisma.compensationGrid.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException('Compensation grid entry not found');
+    if (!existing) throw new NotFoundException('Ligne de grille introuvable');
     this.assertCompanyAccess(user, existing.companyId);
     await this.prisma.compensationGrid.delete({ where: { id } });
     return { deleted: true };
@@ -159,7 +159,7 @@ export class CompensationGridService {
 
   private assertDateRange(effectiveFrom: Date, effectiveTo: Date | null) {
     if (effectiveTo && effectiveTo < effectiveFrom) {
-      throw new BadRequestException('effectiveTo must be on or after effectiveFrom');
+      throw new BadRequestException('La date de fin doit suivre la date de début');
     }
   }
 
@@ -183,7 +183,7 @@ export class CompensationGridService {
     });
     if (overlap) {
       throw new BadRequestException(
-        'An overlapping compensation grid entry already exists for this designation/employment type combination',
+        'Une ligne de grille couvre déjà cette période pour ce poste et ce type de contrat',
       );
     }
   }
@@ -191,7 +191,7 @@ export class CompensationGridService {
   private async ensureDesignation(designationId: string, companyId: string) {
     const row = await this.prisma.designation.findUnique({ where: { id: designationId } });
     if (!row || row.companyId !== companyId) {
-      throw new NotFoundException('Designation not found');
+      throw new NotFoundException('Poste introuvable');
     }
     return row;
   }
@@ -199,7 +199,7 @@ export class CompensationGridService {
   private async ensureEmploymentType(employmentTypeId: string, companyId: string) {
     const row = await this.prisma.employmentType.findUnique({ where: { id: employmentTypeId } });
     if (!row || row.companyId !== companyId) {
-      throw new NotFoundException('Employment type not found');
+      throw new NotFoundException('Type de contrat introuvable');
     }
     return row;
   }
@@ -220,9 +220,9 @@ export class CompensationGridService {
 
   private requireCompanyId(user: JwtUser): string {
     if (user.role === PLATFORM_ADMIN) {
-      throw new BadRequestException('Super admin must specify company via a dedicated flow');
+      throw new BadRequestException('Choisissez une organisation');
     }
-    if (!user.companyId) throw new BadRequestException('User not linked to a company');
+    if (!user.companyId) throw new BadRequestException('Ce compte n’est lié à aucune organisation');
     return user.companyId;
   }
 
@@ -234,7 +234,7 @@ export class CompensationGridService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied');
+      throw new ForbiddenException('Accès refusé');
     }
   }
 }

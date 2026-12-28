@@ -26,18 +26,18 @@ export class LocationsService {
   async create(dto: CreateLocationDto, companyId: string) {
     await this.quotas.assertCanAddLocation(companyId);
     if (dto.type === TimeGateLocationType.BRANCH_SITE && !dto.branchId) {
-      throw new BadRequestException('branchId is required for BRANCH_SITE locations');
+      throw new BadRequestException('Une branche est requise pour ce type de lieu');
     }
     if (dto.branchId) {
       const branch = await this.prisma.branch.findUnique({ where: { id: dto.branchId } });
       if (!branch || branch.companyId !== companyId) {
-        throw new NotFoundException('Branch not found');
+        throw new NotFoundException('Branche introuvable');
       }
       const existing = await this.prisma.timeGateLocation.findUnique({
         where: { branchId: dto.branchId },
       });
       if (existing) {
-        throw new BadRequestException('Cette branche a deja un lieu de pointage');
+        throw new BadRequestException('Cette branche a déjà un lieu de pointage');
       }
     }
 
@@ -120,14 +120,14 @@ export class LocationsService {
 
   async findOne(id: string, user: JwtUser) {
     const row = await this.prisma.timeGateLocation.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Location not found');
+    if (!row) throw new NotFoundException('Lieu introuvable');
     this.assertCompanyAccess(user, row.companyId);
     return this.toApiShape(row);
   }
 
   async update(id: string, dto: UpdateLocationDto, user: JwtUser) {
     const row = await this.prisma.timeGateLocation.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Location not found');
+    if (!row) throw new NotFoundException('Lieu introuvable');
     this.assertCompanyAccess(user, row.companyId);
 
     if (dto.isActive === false && row.isActive) {
@@ -160,7 +160,7 @@ export class LocationsService {
     user: JwtUser,
   ) {
     const row = await this.prisma.timeGateLocation.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Location not found');
+    if (!row) throw new NotFoundException('Lieu introuvable');
     this.assertCompanyAccess(user, row.companyId);
     if (!row.isActive) {
       return this.toApiShape(row);
@@ -226,7 +226,7 @@ export class LocationsService {
   /** Restore archived location (kiosks stay off — reactivate explicitly). */
   async restore(id: string, user: JwtUser) {
     const row = await this.prisma.timeGateLocation.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Location not found');
+    if (!row) throw new NotFoundException('Lieu introuvable');
     this.assertCompanyAccess(user, row.companyId);
     if (row.isActive) {
       return this.toApiShape(row);
@@ -256,7 +256,7 @@ export class LocationsService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (user.companyId !== companyId) {
-      throw new ForbiddenException('Cross-company access denied');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 

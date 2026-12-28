@@ -1,9 +1,11 @@
+import { useFonts } from 'expo-font';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 import { DeviceEventEmitter } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppErrorBoundary } from '../components/shared/AppErrorBoundary';
+import { BRAND_FONTS } from '../components/ui/Text';
 import { installGlobalErrorLogging } from '../lib/bootstrap-errors';
 import {
   forceKioskLogout,
@@ -21,6 +23,7 @@ export default function RootLayout() {
   const router = useRouter();
   const stopSseRef = useRef<(() => void) | null>(null);
   const loggingOutRef = useRef(false);
+  const [fontsLoaded, fontsError] = useFonts(BRAND_FONTS);
 
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | null = null;
@@ -112,6 +115,9 @@ export default function RootLayout() {
       stopSse();
     };
   }, [router]);
+
+  // En cas d'échec de chargement, la borne s'ouvre avec la police du système.
+  if (!fontsLoaded && !fontsError) return null;
 
   return (
     <AppErrorBoundary>

@@ -27,7 +27,14 @@ import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { FaceEmbeddingService } from '../face/face-embedding.service';
+import {
+  resolveFaceMatchMargin,
+  resolveFaceVerifyThreshold,
+  selectFaceMatch,
+  UNSAFE_FACE_VERIFY_THRESHOLD,
+} from '../face/face-match.util';
 import { JwtUser } from '../common/decorators/current-user.decorator';
+import { requireCompanyId } from '../common/utils/company-scope.util';
 import { CloudflareR2Service } from '../storage/cloudflare-r2.service';
 import { generateDocId } from '../common/utils/doc-id.util';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -47,6 +54,7 @@ import { UpdateMeDto } from './dto/update-me.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { VerifyResetCodeDto } from './dto/verify-reset-code.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { KioskPinLockService } from './kiosk-pin-lock.service';
 import { MailService } from './mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SubscriptionQuotaService } from '../saas/subscription-quota.service';
@@ -146,6 +154,7 @@ export class AuthService {
     private readonly eventStatus: AttendanceEventStatusService,
     private readonly punchRecorder: AttendancePunchRecorderService,
     private readonly punchAttemptLog: PunchAttemptLogService,
+    private readonly pinLock: KioskPinLockService,
     private readonly punchWindows: PunchWindowService,
     private readonly mail: MailService,
     private readonly notifications: NotificationsService,
@@ -160,7 +169,7 @@ export class AuthService {
     const email = dto.adminEmail.trim().toLowerCase();
     const existingUser = await this.prisma.user.findFirst({ where: { email } });
     if (existingUser) {
-      throw new ConflictException('Un compte existe deja avec cet e-mail');
+      throw new ConflictException('Un compte existe déjà avec cet e-mail');
     }
 
     const sku = await this.resolveUniqueSignupSku(dto.organizationName, dto.sku);
@@ -482,7 +491,7 @@ export class AuthService {
   async employeeLogin(dto: EmployeeLoginDto) {
     const user = await this.validateEmployeeCredentials(dto);
     if (user.timeGateRole !== TimeGateUserRole.EMPLOYEE) {
-      throw new UnauthorizedException('This account is not an employee portal user');
+      throw new UnauthorizedException('Ce compte n’est pas un compte employé');
     }
     const employee = await this.prisma.employee.findUnique({
       where: { userId: user.id },
@@ -497,7 +506,7 @@ export class AuthService {
       },
     });
     if (!employee || employee.status !== EmployeeStatus.ACTIVE) {
-      throw new UnauthorizedException('No active employee profile linked to this account');
+      throw new UnauthorizedException('Aucun profil employé actif n’est lié à ce compte');
     }
 
     const { trust } = await this.trustedDevices.registerOnLogin({
@@ -542,13 +551,13 @@ export class AuthService {
   async mobileBootstrap(dto: LoginDto) {
     const account = await this.validateCredentials(dto);
     if (account.kind !== 'user') {
-      throw new UnauthorizedException('Only ADMIN/MANAGER can provision kiosk devices');
+      throw new UnauthorizedException('Seul un administrateur ou un responsable peut installer une borne');
     }
     if (account.role !== TimeGateUserRole.ADMIN && account.role !== TimeGateUserRole.MANAGER) {
-      throw new UnauthorizedException('Only ADMIN/MANAGER can provision kiosk devices');
+      throw new UnauthorizedException('Seul un administrateur ou un responsable peut installer une borne');
     }
     if (!account.companyId) {
-      throw new UnauthorizedException('Operator account must belong to a company');
+      throw new UnauthorizedException('Ce compte n’est lié à aucune organisation');
     }
 
     const branches = await this.prisma.branch.findMany({
@@ -577,17 +586,17 @@ export class AuthService {
 
   async createUser(actor: JwtUser, dto: CreateUserDto) {
     if (actor.kind !== 'user' || actor.role !== TimeGateUserRole.ADMIN) {
-      throw new ForbiddenException('Only organization ADMIN users can create tenant accounts');
+      throw new ForbiddenException('Seul un administrateur peut créer un compte');
     }
     if (!actor.companyId) {
-      throw new BadRequestException('Company context is required');
+      throw new BadRequestException('Organisation requise');
     }
     if (
       dto.role !== TimeGateUserRole.ADMIN &&
       dto.role !== TimeGateUserRole.MANAGER &&
       dto.role !== TimeGateUserRole.EMPLOYEE
     ) {
-      throw new BadRequestException('Invalid organization role');
+      throw new BadRequestException('Rôle invalide');
     }
 
     const companyId = actor.companyId;
@@ -596,7 +605,7 @@ export class AuthService {
       where: { email, companyId },
     });
     if (existing) {
-      throw new ConflictException('Email already registered');
+      throw new ConflictException('Un compte existe déjà avec cet e-mail');
     }
     const passwordHash = await bcrypt.hash(dto.password, 10);
     const user = await this.prisma.user.create({
@@ -631,19 +640,19 @@ export class AuthService {
       include: { company: { select: { id: true, sku: true, name: true } } },
     });
     if (!activation) {
-      throw new NotFoundException('Activation key not found');
+      throw new NotFoundException('Clé d’activation introuvable');
     }
     if (activation.revokedAt) {
-      throw new ForbiddenException('Activation key revoked');
+      throw new ForbiddenException('Clé d’activation révoquée');
     }
     if (activation.usedAt) {
-      throw new ConflictException('Activation key already used');
+      throw new ConflictException('Clé d’activation déjà utilisée');
     }
     if (activation.expiresAt <= now) {
-      throw new ForbiddenException('Activation key expired');
+      throw new ForbiddenException('Clé d’activation expirée');
     }
     if (user.role !== PLATFORM_ADMIN && activation.companyId !== user.companyId) {
-      throw new ForbiddenException('Activation key does not belong to your company');
+      throw new ForbiddenException('Cette clé appartient à une autre organisation');
     }
 
     const existingSubscription = await this.prisma.timeGateSubscription.findFirst({
@@ -781,7 +790,7 @@ export class AuthService {
       },
     });
     if (!company) {
-      throw new NotFoundException('Organization not found');
+      throw new NotFoundException('Organisation introuvable');
     }
     const now = new Date();
     return {
@@ -863,7 +872,7 @@ export class AuthService {
 
   async listUsers(user: JwtUser) {
     if (!user.companyId) {
-      throw new BadRequestException('Company context is required');
+      throw new BadRequestException('Organisation requise');
     }
     const users = await this.prisma.user.findMany({
       where: {
@@ -929,10 +938,10 @@ export class AuthService {
   async setManagedLocations(actor: JwtUser, userId: string, locationIds: string[]) {
     const target = await this.requireOrgUser(actor, userId);
     if (target.timeGateRole !== TimeGateUserRole.MANAGER) {
-      throw new BadRequestException('Seuls les managers peuvent avoir un périmètre de lieux');
+      throw new BadRequestException('Seuls les responsables peuvent avoir un périmètre de lieux');
     }
     if (!actor.companyId) {
-      throw new BadRequestException('Company context is required');
+      throw new BadRequestException('Organisation requise');
     }
     await this.capabilities.assertCapability(actor.companyId, 'scoped_managers');
     const locations = await this.replaceManagedLocations(
@@ -945,16 +954,16 @@ export class AuthService {
 
   private async requireOrgUser(actor: JwtUser, userId: string) {
     if (actor.kind !== 'user' || actor.role !== TimeGateUserRole.ADMIN) {
-      throw new ForbiddenException('Only organization ADMIN can manage user scopes');
+      throw new ForbiddenException('Seul un administrateur peut gérer les périmètres');
     }
     if (!actor.companyId) {
-      throw new BadRequestException('Company context is required');
+      throw new BadRequestException('Organisation requise');
     }
     const target = await this.prisma.user.findFirst({
       where: { id: userId, companyId: actor.companyId },
       select: { id: true, timeGateRole: true, companyId: true },
     });
-    if (!target) throw new NotFoundException('User not found');
+    if (!target) throw new NotFoundException('Utilisateur introuvable');
     return target;
   }
 
@@ -1033,13 +1042,13 @@ export class AuthService {
   async createOrganizationAdmin(organizationId: string, dto: CreateOrganizationAdminDto) {
     const company = await this.prisma.company.findUnique({ where: { id: organizationId } });
     if (!company) {
-      throw new NotFoundException('Organization not found');
+      throw new NotFoundException('Organisation introuvable');
     }
     const existing = await this.prisma.user.findFirst({
       where: { email: dto.email.trim().toLowerCase(), companyId: organizationId },
     });
     if (existing) {
-      throw new ConflictException('Admin email already exists for this organization');
+      throw new ConflictException('Un administrateur utilise déjà cet e-mail');
     }
     const passwordHash = await bcrypt.hash(dto.password, 10);
     const user = await this.prisma.user.create({
@@ -1058,10 +1067,10 @@ export class AuthService {
   async createActivationKey(organizationId: string, dto: CreateActivationKeyDto) {
     const company = await this.prisma.company.findUnique({ where: { id: organizationId } });
     if (!company) {
-      throw new NotFoundException('Organization not found');
+      throw new NotFoundException('Organisation introuvable');
     }
     if (!dto.planId && !dto.plan?.trim()) {
-      throw new BadRequestException('plan or planId is required');
+      throw new BadRequestException('Offre requise');
     }
 
     let planCode = dto.plan?.trim().toUpperCase() ?? 'CUSTOM';
@@ -1077,7 +1086,7 @@ export class AuthService {
         where: { id: dto.planId },
       });
       if (!catalogPlan) {
-        throw new BadRequestException('Subscription plan not found');
+        throw new BadRequestException('Offre introuvable');
       }
       planCode = catalogPlan.code;
       planId = catalogPlan.id;
@@ -1535,7 +1544,7 @@ export class AuthService {
       attempt += 1;
       candidate = `${base.slice(0, 14)}-${randomBytes(2).toString('hex').toUpperCase()}`;
     }
-    throw new ConflictException('Impossible de generer un SKU unique');
+    throw new ConflictException('Impossible de générer un code organisation unique');
   }
 
   private normalizeSignupSku(raw: string): string {
@@ -1664,7 +1673,7 @@ export class AuthService {
       where: { email: normalizedEmail, timeGateRole: TimeGateUserRole.EMPLOYEE },
     });
     if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw new UnauthorizedException('Identifiants incorrects');
     }
     if (!user.passwordHash) {
       throw new UnauthorizedException(
@@ -1673,7 +1682,7 @@ export class AuthService {
     }
     const ok = await bcrypt.compare(dto.password, user.passwordHash);
     if (!ok) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw new UnauthorizedException('Identifiants incorrects');
     }
     return user;
   }
@@ -1690,21 +1699,21 @@ export class AuthService {
         select: { id: true },
       });
       if (!company) {
-        throw new UnauthorizedException('Invalid organization SKU');
+        throw new UnauthorizedException('Code organisation invalide');
       }
 
       const user = await this.prisma.user.findFirst({
         where: { email: normalizedEmail, companyId: company.id },
       });
       if (!user || !user.timeGateRole) {
-        throw new UnauthorizedException('Invalid credentials');
+        throw new UnauthorizedException('Identifiants incorrects');
       }
       if (!user.passwordHash) {
-        throw new UnauthorizedException('Invalid credentials');
+        throw new UnauthorizedException('Identifiants incorrects');
       }
       const ok = await bcrypt.compare(dto.password, user.passwordHash);
       if (!ok) {
-        throw new UnauthorizedException('Invalid credentials');
+        throw new UnauthorizedException('Identifiants incorrects');
       }
       return {
         kind: 'user' as const,
@@ -1720,11 +1729,11 @@ export class AuthService {
       where: { email: normalizedEmail },
     });
     if (!admin || !admin.enabled || !admin.passwordHash) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw new UnauthorizedException('Identifiants incorrects');
     }
     const ok = await bcrypt.compare(dto.password, admin.passwordHash);
     if (!ok) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw new UnauthorizedException('Identifiants incorrects');
     }
     return {
       kind: 'admin' as const,
@@ -1735,14 +1744,18 @@ export class AuthService {
     };
   }
 
-  async provisionMobile(dto: MobileProvisionDto) {
+  async provisionMobile(user: JwtUser, dto: MobileProvisionDto) {
+    const companyId = requireCompanyId(user);
     const branchId = dto.branchId;
     const kiosk = dto.kioskId
       ? await this.prisma.timeGateKiosk.findUnique({ where: { id: dto.kioskId } })
-      : await this.createProvisionedKiosk(branchId ?? null, dto.deviceName);
+      : await this.createProvisionedKiosk(companyId, branchId ?? null, dto.deviceName);
 
     if (!kiosk) {
-      throw new NotFoundException('Kiosk not found');
+      throw new NotFoundException('Borne introuvable');
+    }
+    if (kiosk.companyId !== companyId) {
+      throw new ForbiddenException('Cette borne appartient à une autre organisation');
     }
 
     const lifetime_token = await this.jwt.signAsync(
@@ -1814,9 +1827,9 @@ export class AuthService {
         isActive: true,
       },
     });
-    if (!kiosk) throw new NotFoundException('Kiosk not found');
+    if (!kiosk) throw new NotFoundException('Borne introuvable');
     if (!kiosk.isActive || !kiosk.qrEnabled) {
-      throw new ForbiddenException('Pointage QR desactive sur cette borne');
+      throw new ForbiddenException('Pointage QR désactivé sur cette borne');
     }
     if (!kiosk.qrChallengeSecret) {
       throw new BadRequestException('Secret QR manquant — re-provisionnez la borne');
@@ -1858,7 +1871,7 @@ export class AuthService {
         resultJson: true,
       },
     });
-    if (!row) throw new NotFoundException('Challenge not found');
+    if (!row) throw new NotFoundException('Code introuvable');
     if (row.redeemedAt) {
       return {
         status: 'REDEEMED' as const,
@@ -1885,7 +1898,7 @@ export class AuthService {
         lastSeenAt: true,
       },
     });
-    if (!kiosk) throw new NotFoundException('Kiosk not found');
+    if (!kiosk) throw new NotFoundException('Borne introuvable');
 
     const pinSettings = await this.prisma.timeGateSystemSettings.findUnique({
       where: { companyId: kiosk.companyId },
@@ -1956,7 +1969,7 @@ export class AuthService {
       }
 
       if (!file?.buffer?.length) {
-        throw new BadRequestException('Empty file');
+        throw new BadRequestException('Fichier vide');
       }
 
       const kiosk = await this.prisma.timeGateKiosk.findUnique({
@@ -1970,10 +1983,10 @@ export class AuthService {
         },
       });
       if (!kiosk) {
-        throw new NotFoundException('Kiosk not found');
+        throw new NotFoundException('Borne introuvable');
       }
       if (!kiosk.isActive) {
-        throw new ForbiddenException('Kiosque désactivé');
+        throw new ForbiddenException('Borne désactivée');
       }
       await this.assertOfflineSyncPolicy(kiosk.companyId, options?.offlineSync, options?.capturedAt);
 
@@ -1982,8 +1995,13 @@ export class AuthService {
         data: { lastSeenAt: new Date(), status: KioskStatus.ONLINE },
       });
 
-      const threshold = Number(this.config.get('FACE_VERIFY_THRESHOLD') ?? 0.82);
-      const t = Number.isFinite(threshold) && threshold > 0 && threshold <= 1 ? threshold : 0.82;
+      const threshold = resolveFaceVerifyThreshold(this.config.get('FACE_VERIFY_THRESHOLD'));
+      const margin = resolveFaceMatchMargin(this.config.get('FACE_MATCH_MARGIN'));
+      if (threshold < UNSAFE_FACE_VERIFY_THRESHOLD) {
+        this.logger.warn(
+          `[verify:${verifyId}] FACE_VERIFY_THRESHOLD=${threshold} est trop bas : des personnes différentes peuvent être confondues`,
+        );
+      }
       const probe = await this.face.embedFromBuffer(file.buffer);
 
       // Pool tenant entier : reconnaissance cross-site → REVIEW_REQUIRED dans applyAttendanceFromVerification.
@@ -2003,26 +2021,24 @@ export class AuthService {
         take: 500,
       });
       if (!employees.length) {
-        throw new BadRequestException('No enrolled employees available for this organization');
+        throw new BadRequestException('Aucun visage n’est enregistré pour cette organisation');
       }
 
-      let matched: MatchCandidate | null = null;
+      const candidates: MatchCandidate[] = [];
       for (const employee of employees) {
         const enrolled = this.toVector(employee.faceEmbedding);
         if (!enrolled) continue;
         const similarity = this.face.cosineSimilarity(probe, enrolled);
-        if (similarity < t) continue;
         const firstName = employee.firstName ?? employee.employeeName;
         const lastName = employee.lastName ?? '';
-        const candidate: MatchCandidate = {
-          employeeId: employee.id,
-          firstName,
-          lastName,
-          similarity,
-        };
-        if (!matched || candidate.similarity > matched.similarity) {
-          matched = candidate;
-        }
+        candidates.push({ employeeId: employee.id, firstName, lastName, similarity });
+      }
+      const match = selectFaceMatch(candidates, { threshold, margin });
+      const matched = match.kind === 'MATCH' ? match.best : null;
+      if (!matched) {
+        this.logger.log(
+          `[verify:${verifyId}] ${match.kind} best=${match.best?.similarity.toFixed(3) ?? 'n/a'} threshold=${threshold} margin=${margin}`,
+        );
       }
 
       const success = Boolean(matched);
@@ -2097,7 +2113,9 @@ export class AuthService {
 
       const welcomeMessage = success
         ? `Bienvenue ${matched!.firstName} ${matched!.lastName}`
-        : 'Identité non reconnue';
+        : match.kind === 'AMBIGUOUS'
+          ? 'Visage trop proche de celui d’un collègue. Réessayez de face, ou utilisez le PIN ou le QR'
+          : 'Identité non reconnue';
       const message = [welcomeMessage, attendanceFeedback?.message, birthdayMessage]
         .filter(Boolean)
         .join(' | ');
@@ -2150,7 +2168,7 @@ export class AuthService {
     options?: { idempotencyKey?: string; requestId?: string; offlineSync?: boolean; capturedAt?: Date },
   ) {
     if (options?.offlineSync) {
-      throw new BadRequestException('Le pointage PIN necessite une connexion en ligne');
+      throw new BadRequestException('Le pointage par PIN nécessite une connexion');
     }
     const payload = await this.verifyMobileToken(token);
     this.compactVerifyIdempotencyCache();
@@ -2167,9 +2185,9 @@ export class AuthService {
       where: { id: payload.kioskId },
       select: { id: true, companyId: true, branchId: true, isActive: true },
     });
-    if (!kiosk) throw new NotFoundException('Kiosk not found');
+    if (!kiosk) throw new NotFoundException('Borne introuvable');
     if (!kiosk.isActive) {
-      throw new ForbiddenException('Kiosque désactivé');
+      throw new ForbiddenException('Borne désactivée');
     }
 
     await this.prisma.timeGateKiosk.update({
@@ -2192,13 +2210,16 @@ export class AuthService {
       },
     });
     if (!employee?.kioskPinHash) {
-      throw new BadRequestException('PIN kiosk non configure pour cet employe');
+      throw new BadRequestException('Aucun PIN n’est défini pour cet employé');
     }
 
+    await this.pinLock.reserveAttempt(employee.id, kiosk.companyId);
     const pinOk = await bcrypt.compare(dto.pin, employee.kioskPinHash);
     if (!pinOk) {
-      throw new UnauthorizedException('PIN incorrect');
+      // Pas de 401 : la borne le comprend comme « token révoqué » et efface sa configuration.
+      throw new BadRequestException('PIN incorrect');
     }
+    await this.pinLock.clear(employee.id);
 
     const firstName = employee.firstName ?? employee.employeeName;
     const lastName = employee.lastName ?? '';
@@ -2296,12 +2317,12 @@ export class AuthService {
       where: { id: payload.kioskId },
       select: { id: true, companyId: true, branchId: true, nfcEnabled: true, isActive: true },
     });
-    if (!kiosk) throw new NotFoundException('Kiosk not found');
+    if (!kiosk) throw new NotFoundException('Borne introuvable');
     if (!kiosk.isActive) {
-      throw new ForbiddenException('Kiosque désactivé');
+      throw new ForbiddenException('Borne désactivée');
     }
     if (!kiosk.nfcEnabled) {
-      throw new ForbiddenException('Pointage NFC desactive sur cette borne');
+      throw new ForbiddenException('Pointage NFC désactivé sur cette borne');
     }
 
     await this.prisma.timeGateKiosk.update({
@@ -2323,7 +2344,8 @@ export class AuthService {
       },
     });
     if (!employee) {
-      throw new UnauthorizedException('Badge NFC non reconnu');
+      // Pas de 401 : la borne le comprend comme « token révoqué » et efface sa configuration.
+      throw new BadRequestException('Badge NFC non reconnu');
     }
 
     return this.finalizeCredentialVerification({
@@ -2449,10 +2471,10 @@ export class AuthService {
       select: { allowOfflineSync: true, offlineSyncMaxAgeMinutes: true },
     });
     if (settings?.allowOfflineSync === false) {
-      throw new BadRequestException('Synchronisation offline desactivee pour cette organisation');
+      throw new BadRequestException('L’envoi des pointages hors ligne est désactivé pour cette organisation');
     }
     if (!capturedAt || Number.isNaN(capturedAt.getTime())) {
-      throw new BadRequestException('capturedAt est requis pour la synchronisation offline');
+      throw new BadRequestException('capturedAt est requis pour un pointage hors ligne');
     }
     const maxAgeMinutes = settings?.offlineSyncMaxAgeMinutes ?? 720;
     const ageMs = Date.now() - capturedAt.getTime();
@@ -2460,7 +2482,7 @@ export class AuthService {
       throw new BadRequestException('capturedAt invalide (futur)');
     }
     if (ageMs > maxAgeMinutes * 60_000) {
-      throw new BadRequestException('Evenement offline trop ancien pour etre synchronise');
+      throw new BadRequestException('Pointage hors ligne trop ancien pour être envoyé');
     }
   }
 
@@ -2543,7 +2565,7 @@ export class AuthService {
           geoTarget.checkinRadius,
         );
         if (!inRange) {
-          const msg = `Hors perimetre site (${geoTarget.name}). Pointage refuse.`;
+          const msg = `Vous êtes hors du périmètre du site (${geoTarget.name}). Pointage refusé.`;
           await this.punchAttemptLog.logAttempt({
             companyId: params.companyId,
             employeeId: params.employeeId,
@@ -2789,7 +2811,7 @@ export class AuthService {
 
   private decideAttendance(params: { hasCheckIn: boolean; hasCheckOut: boolean }): AttendanceDecision {
     if (params.hasCheckOut) {
-      return { kind: 'NONE', message: "Pointage de fin deja enregistre pour aujourd'hui." };
+      return { kind: 'NONE', message: "Départ déjà enregistré pour aujourd’hui." };
     }
     if (params.hasCheckIn) {
       return { kind: 'CHECK_OUT', message: 'Pointage de fin enregistre.' };
@@ -2856,11 +2878,11 @@ export class AuthService {
         select: { deviceToken: true, isActive: true },
       });
       if (!kiosk?.isActive) {
-        throw new UnauthorizedException('Kiosk inactive or not found');
+        throw new UnauthorizedException('Borne inactive ou introuvable');
       }
       if (!kiosk.deviceToken) {
         throw new UnauthorizedException(
-          'Acces kiosk reinitialise. Provisionnez a nouveau la borne.',
+          'Accès de la borne réinitialisé. Installez-la de nouveau.',
         );
       }
       const hash = createHash('sha256').update(token).digest('hex');
@@ -2878,16 +2900,20 @@ export class AuthService {
   }
 
   private async createProvisionedKiosk(
+    companyId: string,
     branchId: string | null,
     deviceName: string | undefined,
   ) {
     if (!branchId) {
-      throw new BadRequestException('Missing branchId for new kiosk creation.');
+      throw new BadRequestException('Choisissez une branche pour créer la borne.');
     }
     const name = deviceName?.trim() || `Kiosk-${Date.now().toString().slice(-6)}`;
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
     if (!branch) {
-      throw new NotFoundException('Branch not found');
+      throw new NotFoundException('Branche introuvable');
+    }
+    if (branch.companyId !== companyId) {
+      throw new ForbiddenException('Ce site appartient à une autre organisation');
     }
 
     const branchLocation = await this.prisma.timeGateLocation.findUnique({

@@ -27,7 +27,11 @@ import {
 } from '../common/utils/punch-time.util';
 import { HolidayCalendarService } from '../holidays/holiday-calendar.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { ManagerInboxQueryDto, ManagerTeamTodayQueryDto } from './dto/manager-query.dto';
+import {
+  ManagerInboxQueryDto,
+  ManagerInboxType,
+  ManagerTeamTodayQueryDto,
+} from './dto/manager-query.dto';
 import { ManagerScopeService } from './manager-scope.service';
 
 export type TeamMemberStatus =
@@ -527,7 +531,9 @@ export class ManagerService {
     const companyId = this.requireCompanyId(user);
     const scope = await this.managerScope.resolve(user);
     const branchId = query.resolvedBranchId();
-    const limit = Math.min(query.limit ?? 50, 100);
+    const page = Math.max(1, query.page ?? 1);
+    const limit = Math.min(Math.max(1, query.limit ?? 20), 100);
+    const typeFilter = query.type as ManagerInboxType | undefined;
 
     const scopeEmployee = this.managerScope.employeeWhere(scope);
     const employeeFilter: Prisma.EmployeeWhereInput | undefined =
@@ -538,165 +544,145 @@ export class ManagerService {
           }
         : undefined;
 
+    const employeeSelect = {
+      id: true,
+      firstName: true,
+      lastName: true,
+      employeeName: true,
+      faceEnrollmentPhoto: true,
+    } as const;
+
+    const eventWhere = {
+      companyId,
+      status: TimeGateAttendanceEventStatus.REVIEW_REQUIRED,
+      ...(employeeFilter ? { employee: employeeFilter } : {}),
+    };
+    const timesheetWhere = {
+      companyId,
+      status: TimeGateTimesheetDayStatus.REVIEW_REQUIRED,
+      ...(employeeFilter ? { employee: employeeFilter } : {}),
+    };
+    const leaveWhere = {
+      companyId,
+      status: LeaveApplicationStatus.OPEN,
+      ...(employeeFilter ? { employee: employeeFilter } : {}),
+    };
+    const swapWhere = {
+      companyId,
+      status: TimeGateShiftSwapStatus.PENDING,
+      ...(employeeFilter ? { requester: employeeFilter } : {}),
+    };
+    const claimWhere = {
+      companyId,
+      status: TimeGatePunchClaimStatus.OPEN,
+      ...(employeeFilter ? { employee: employeeFilter } : {}),
+    };
+
+    const [eventCount, timesheetCount, leaveCount, swapCount, claimCount] =
+      await Promise.all([
+        this.prisma.timeGateAttendanceEvent.count({ where: eventWhere }),
+        this.prisma.timeGateTimesheetDay.count({ where: timesheetWhere }),
+        this.prisma.leaveApplication.count({ where: leaveWhere }),
+        this.prisma.timeGateShiftSwapRequest.count({ where: swapWhere }),
+        this.prisma.timeGatePunchClaim.count({ where: claimWhere }),
+      ]);
+
+    const counts = {
+      attendanceEvents: eventCount,
+      timesheetDays: timesheetCount,
+      leaves: leaveCount,
+      shiftSwaps: swapCount,
+      punchClaims: claimCount,
+      total: eventCount + timesheetCount + leaveCount + swapCount + claimCount,
+    };
+
+    const totalForType: Record<ManagerInboxType, number> = {
+      ATTENDANCE_EVENT: eventCount,
+      TIMESHEET_DAY: timesheetCount,
+      LEAVE: leaveCount,
+      SHIFT_SWAP: swapCount,
+      PUNCH_CLAIM: claimCount,
+    };
+    const total = typeFilter ? totalForType[typeFilter] : counts.total;
+    const totalPages = Math.ceil(total / limit) || 0;
+    const safePage = totalPages === 0 ? 1 : Math.min(page, totalPages);
+    const skip = (safePage - 1) * limit;
+
+    /** Onglet typé = skip/take SQL. Onglet Tout = fenêtre fusionnée plafonnée. */
+    const allWindowTake = Math.min(safePage * limit, 500);
+    const typed = (t: ManagerInboxType) => typeFilter === t;
+    const want = (t: ManagerInboxType) => !typeFilter || typed(t);
+    const takeFor = (t: ManagerInboxType) => (typed(t) ? limit : allWindowTake);
+    const skipFor = (t: ManagerInboxType) => (typed(t) ? skip : 0);
+
     const [
       pendingEvents,
       pendingTimesheets,
       pendingLeaves,
       pendingSwaps,
       pendingClaims,
-      eventCount,
-      timesheetCount,
-      leaveCount,
-      swapCount,
-      claimCount,
     ] = await Promise.all([
-      this.prisma.timeGateAttendanceEvent.findMany({
-        where: {
-          companyId,
-          status: TimeGateAttendanceEventStatus.REVIEW_REQUIRED,
-          ...(employeeFilter ? { employee: employeeFilter } : {}),
-        },
-        orderBy: { occurredAt: 'desc' },
-        take: limit,
-        include: {
-          employee: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              employeeName: true,
-              faceEnrollmentPhoto: true,
+      want('ATTENDANCE_EVENT')
+        ? this.prisma.timeGateAttendanceEvent.findMany({
+            where: eventWhere,
+            orderBy: { occurredAt: 'desc' },
+            skip: skipFor('ATTENDANCE_EVENT'),
+            take: takeFor('ATTENDANCE_EVENT'),
+            include: { employee: { select: employeeSelect } },
+          })
+        : Promise.resolve([]),
+      want('TIMESHEET_DAY')
+        ? this.prisma.timeGateTimesheetDay.findMany({
+            where: timesheetWhere,
+            orderBy: { workDate: 'desc' },
+            skip: skipFor('TIMESHEET_DAY'),
+            take: takeFor('TIMESHEET_DAY'),
+            include: { employee: { select: employeeSelect } },
+          })
+        : Promise.resolve([]),
+      want('LEAVE')
+        ? this.prisma.leaveApplication.findMany({
+            where: leaveWhere,
+            orderBy: { createdAt: 'desc' },
+            skip: skipFor('LEAVE'),
+            take: takeFor('LEAVE'),
+            include: {
+              employee: { select: employeeSelect },
+              leaveType: { select: { id: true, leaveTypeName: true } },
             },
-          },
-        },
-      }),
-      this.prisma.timeGateTimesheetDay.findMany({
-        where: {
-          companyId,
-          status: TimeGateTimesheetDayStatus.REVIEW_REQUIRED,
-          ...(employeeFilter ? { employee: employeeFilter } : {}),
-        },
-        orderBy: { workDate: 'desc' },
-        take: limit,
-        include: {
-          employee: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              employeeName: true,
-              faceEnrollmentPhoto: true,
+          })
+        : Promise.resolve([]),
+      want('SHIFT_SWAP')
+        ? this.prisma.timeGateShiftSwapRequest.findMany({
+            where: swapWhere,
+            orderBy: { createdAt: 'desc' },
+            skip: skipFor('SHIFT_SWAP'),
+            take: takeFor('SHIFT_SWAP'),
+            include: {
+              requester: { select: employeeSelect },
+              target: {
+                select: {
+                  id: true,
+                  firstName: true,
+                  lastName: true,
+                  employeeName: true,
+                },
+              },
             },
-          },
-        },
-      }),
-      this.prisma.leaveApplication.findMany({
-        where: {
-          companyId,
-          status: LeaveApplicationStatus.OPEN,
-          ...(employeeFilter ? { employee: employeeFilter } : {}),
-        },
-        orderBy: { createdAt: 'desc' },
-        take: limit,
-        include: {
-          employee: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              employeeName: true,
-              faceEnrollmentPhoto: true,
-            },
-          },
-          leaveType: { select: { id: true, leaveTypeName: true } },
-        },
-      }),
-      this.prisma.timeGateShiftSwapRequest.findMany({
-        where: {
-          companyId,
-          status: TimeGateShiftSwapStatus.PENDING,
-          ...(employeeFilter ? { requester: employeeFilter } : {}),
-        },
-        orderBy: { createdAt: 'desc' },
-        take: limit,
-        include: {
-          requester: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              employeeName: true,
-              faceEnrollmentPhoto: true,
-            },
-          },
-          target: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              employeeName: true,
-            },
-          },
-        },
-      }),
-      this.prisma.timeGatePunchClaim.findMany({
-        where: {
-          companyId,
-          status: TimeGatePunchClaimStatus.OPEN,
-          ...(employeeFilter ? { employee: employeeFilter } : {}),
-        },
-        orderBy: { createdAt: 'desc' },
-        take: limit,
-        include: {
-          employee: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              employeeName: true,
-              faceEnrollmentPhoto: true,
-            },
-          },
-        },
-      }),
-      this.prisma.timeGateAttendanceEvent.count({
-        where: {
-          companyId,
-          status: TimeGateAttendanceEventStatus.REVIEW_REQUIRED,
-          ...(employeeFilter ? { employee: employeeFilter } : {}),
-        },
-      }),
-      this.prisma.timeGateTimesheetDay.count({
-        where: {
-          companyId,
-          status: TimeGateTimesheetDayStatus.REVIEW_REQUIRED,
-          ...(employeeFilter ? { employee: employeeFilter } : {}),
-        },
-      }),
-      this.prisma.leaveApplication.count({
-        where: {
-          companyId,
-          status: LeaveApplicationStatus.OPEN,
-          ...(employeeFilter ? { employee: employeeFilter } : {}),
-        },
-      }),
-      this.prisma.timeGateShiftSwapRequest.count({
-        where: {
-          companyId,
-          status: TimeGateShiftSwapStatus.PENDING,
-          ...(employeeFilter ? { requester: employeeFilter } : {}),
-        },
-      }),
-      this.prisma.timeGatePunchClaim.count({
-        where: {
-          companyId,
-          status: TimeGatePunchClaimStatus.OPEN,
-          ...(employeeFilter ? { employee: employeeFilter } : {}),
-        },
-      }),
+          })
+        : Promise.resolve([]),
+      want('PUNCH_CLAIM')
+        ? this.prisma.timeGatePunchClaim.findMany({
+            where: claimWhere,
+            orderBy: { createdAt: 'desc' },
+            skip: skipFor('PUNCH_CLAIM'),
+            take: takeFor('PUNCH_CLAIM'),
+            include: { employee: { select: employeeSelect } },
+          })
+        : Promise.resolve([]),
     ]);
 
-    const items = [
+    let items = [
       ...pendingEvents.map((event) => ({
         id: event.id,
         type: 'ATTENDANCE_EVENT' as const,
@@ -771,16 +757,14 @@ export class ManagerService {
       })),
     ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
+    if (!typeFilter) {
+      items = items.slice(skip, skip + limit);
+    }
+
     return {
-      counts: {
-        attendanceEvents: eventCount,
-        timesheetDays: timesheetCount,
-        leaves: leaveCount,
-        shiftSwaps: swapCount,
-        punchClaims: claimCount,
-        total: eventCount + timesheetCount + leaveCount + swapCount + claimCount,
-      },
-      items: items.slice(0, limit),
+      counts,
+      items,
+      meta: { page: safePage, limit, total, totalPages },
     };
   }
 
@@ -847,7 +831,7 @@ export class ManagerService {
 
   private requireCompanyId(user: JwtUser): string {
     if (user.role === PLATFORM_ADMIN || !user.companyId) {
-      throw new BadRequestException('companyId is required for this operation');
+      throw new BadRequestException('Organisation requise');
     }
     return user.companyId;
   }

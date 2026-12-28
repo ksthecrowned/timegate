@@ -21,7 +21,7 @@
 1. Lire `docs/ecosystem/INDEX.md`
 2. Charger 1–2 fichiers hub selon la tâche
 3. Ouvrir `AGENTS.md` du package concerné
-4. Ne pas explorer large `node_modules` / `docs/jibc-*` / PDF marketing
+4. Ne pas explorer large `node_modules` / `docs/archives/` / PDF marketing
 
 ## Stack (vue d’ensemble)
 
@@ -37,5 +37,6 @@ Flux cross-package (auth, face, envelope, env) modifié → proposer MAJ `docs/e
 ## Docs hors hub
 
 - Pilote : `docs/pilot/`
-- Specs features : `docs/superpowers/`
+- Fonctionnalités et leur état : `docs/fonctionnalites.md`
+- Specs en cours : `docs/superpowers/` ; livrées : `docs/archives/superpowers/`
 - Backlog : `TODOS.md`

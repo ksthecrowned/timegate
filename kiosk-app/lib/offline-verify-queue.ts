@@ -46,7 +46,7 @@ async function readQueue(): Promise<PendingVerifyItem[]> {
   try {
     const raw = await FileSystem.readAsStringAsync(QUEUE_FILE);
     const parsed = JSON.parse(raw) as Array<
-      PendingVerifyItem & { kind?: string; qrPayload?: string }
+      Omit<PendingVerifyItem, "kind"> & { kind?: string; qrPayload?: string }
     >;
     if (!Array.isArray(parsed)) return [];
     return parsed

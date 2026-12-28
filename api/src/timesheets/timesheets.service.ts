@@ -76,7 +76,7 @@ export class TimesheetsService {
     const branchId = query.resolvedBranchId();
 
     if (query.from && query.to && new Date(query.from) > new Date(query.to)) {
-      throw new BadRequestException('Invalid date range: from must be before to');
+      throw new BadRequestException('Période invalide : la date de début doit précéder la date de fin');
     }
 
     const where: Prisma.TimeGateTimesheetDayWhereInput = {
@@ -124,7 +124,7 @@ export class TimesheetsService {
         },
       },
     });
-    if (!row) throw new NotFoundException('Timesheet day not found');
+    if (!row) throw new NotFoundException('Feuille de temps introuvable');
     this.assertCompanyAccess(user, row.companyId);
     return this.toApiShape(row);
   }
@@ -133,13 +133,13 @@ export class TimesheetsService {
     const from = this.toDateOnly(dto.from);
     const to = this.toDateOnly(dto.to);
     if (from > to) {
-      throw new BadRequestException('Invalid date range: from must be before to');
+      throw new BadRequestException('Période invalide : la date de début doit précéder la date de fin');
     }
 
     const companyId =
       this.resolveCompanyFilter(user) ?? dto.companyId?.trim() ?? undefined;
     if (!companyId) {
-      throw new BadRequestException('companyId is required for this operation');
+      throw new BadRequestException('Organisation requise');
     }
 
     const company = await this.prisma.company.findUnique({
@@ -396,7 +396,7 @@ export class TimesheetsService {
         },
       },
     });
-    if (!row) throw new NotFoundException('Timesheet day not found');
+    if (!row) throw new NotFoundException('Feuille de temps introuvable');
 
     this.assertCompanyAccess(user, row.companyId);
 
@@ -469,7 +469,7 @@ export class TimesheetsService {
     const row = await this.prisma.timeGateTimesheetDay.findUnique({
       where: { id: timesheetDayId },
     });
-    if (!row) throw new NotFoundException('Timesheet day not found');
+    if (!row) throw new NotFoundException('Feuille de temps introuvable');
     this.assertCompanyAccess(user, row.companyId);
 
     const items = await this.prisma.timeGateTimesheetOverride.findMany({
@@ -710,7 +710,7 @@ export class TimesheetsService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 

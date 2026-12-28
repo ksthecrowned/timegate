@@ -52,10 +52,10 @@ function LoginForm() {
     <div className="w-full h-screen overflow-hidden bg-surface flex items-center justify-center dark:bg-surface-dark">
       <div className="container w-full mx-auto px-4">
         <div className="grid md:grid-cols-2 w-full md:w-3/4 lg:w-[60%] mx-auto my-16 shadow-2xl rounded-xl overflow-hidden">
-          <div className="hidden md:flex w-full min-h-130 flex-col items-center justify-center bg-linear-to-br from-primary to-secondary px-8">
+          <div className="hidden md:flex w-full min-h-130 flex-col items-center justify-center bg-nuit px-8">
             <BrandLogo variant="full" tone="on-dark" className="max-w-70" priority />
-            <p className="mt-8 text-center text-sm font-medium tracking-[0.2em] text-white/80 uppercase">
-              Console plateforme SaaS
+            <p className="mt-8 text-center text-lg font-bold tracking-tight text-ciel">
+              Console de la plateforme
             </p>
           </div>
 

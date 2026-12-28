@@ -18,7 +18,7 @@ export class LeaveTypesService {
       where: { companyId, leaveTypeName: name },
     });
     if (existing) {
-      throw new ConflictException('Leave type name already exists for this company');
+      throw new ConflictException('Un type de congé porte déjà ce nom');
     }
 
     const created = await this.prisma.leaveType.create({
@@ -59,22 +59,22 @@ export class LeaveTypesService {
 
   async findOne(id: string, user?: JwtUser) {
     const row = await this.prisma.leaveType.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Leave type not found');
+    if (!row) throw new NotFoundException('Type de congé introuvable');
     if (user && row.companyId) this.assertCompanyAccess(user, row.companyId);
     return this.toApiShape(row);
   }
 
   async update(id: string, dto: UpdateLeaveTypeDto, user: JwtUser) {
     const current = await this.prisma.leaveType.findUnique({ where: { id } });
-    if (!current) throw new NotFoundException('Leave type not found');
-    if (!current.companyId) throw new NotFoundException('Leave type company not found');
+    if (!current) throw new NotFoundException('Type de congé introuvable');
+    if (!current.companyId) throw new NotFoundException('Organisation introuvable');
     this.assertCompanyAccess(user, current.companyId);
 
     if (dto.name && dto.name.trim() !== current.leaveTypeName) {
       const clash = await this.prisma.leaveType.findFirst({
         where: { companyId: current.companyId, leaveTypeName: dto.name.trim() },
       });
-      if (clash) throw new ConflictException('Leave type name already exists for this company');
+      if (clash) throw new ConflictException('Un type de congé porte déjà ce nom');
     }
 
     const updated = await this.prisma.leaveType.update({
@@ -98,7 +98,7 @@ export class LeaveTypesService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 

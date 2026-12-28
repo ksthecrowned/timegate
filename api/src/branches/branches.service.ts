@@ -82,7 +82,7 @@ export class BranchesService {
       },
     });
     if (!branch) {
-      throw new NotFoundException('Branch not found');
+      throw new NotFoundException('Branche introuvable');
     }
     if (user) {
       this.assertCompanyAccess(user, branch.companyId);
@@ -179,7 +179,7 @@ export class BranchesService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 

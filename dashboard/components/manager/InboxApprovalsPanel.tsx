@@ -1,23 +1,26 @@
 'use client'
 
 import { ApiErrorBanner, primaryBtnClass } from '@/components/timegate/ui'
+import { ListPagination } from '@/components/ui/ListPagination'
 import { SelectSearch } from '@/components/ui/SelectSearch'
 import type { SelectOption } from '@/components/ui/select-search-types'
 import { HttpError } from '@/lib/http'
+import { isModuleEnabled } from '@/lib/modules'
 import { findOption, toSelectOptions } from '@/lib/select-options'
 import { listBranches } from '@/lib/timegate/branches'
 import { employeeDisplayName } from '@/lib/timegate/employee-display'
 import {
-    bulkReviewAttendanceEvents,
-    getManagerInbox,
-    INBOX_TYPE_LABELS,
-    type InboxItemType,
-    type ManagerInboxItem,
+  bulkReviewAttendanceEvents,
+  getManagerInbox,
+  INBOX_TYPE_LABELS,
+  type InboxItemType,
+  type ManagerInboxItem,
 } from '@/lib/timegate/manager'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 const ALL_BRANCHES_OPTION: SelectOption = { value: '', label: 'Toutes les branches' }
+const PAGE_SIZE = 20
 
 type TabKey = InboxItemType | 'ALL'
 
@@ -31,7 +34,16 @@ const TABS: Array<{
   { key: 'ATTENDANCE_EVENT', label: 'Pointages', countKey: 'attendanceEvents', icon: 'fa-fingerprint' },
   { key: 'TIMESHEET_DAY', label: 'Temps travaillé', countKey: 'timesheetDays', icon: 'fa-calendar-day' },
   { key: 'LEAVE', label: 'Congés', countKey: 'leaves', icon: 'fa-umbrella-beach' },
-  { key: 'SHIFT_SWAP', label: 'Échanges', countKey: 'shiftSwaps', icon: 'fa-right-left' },
+  ...(isModuleEnabled('shift_swaps')
+    ? [
+        {
+          key: 'SHIFT_SWAP' as const,
+          label: 'Échanges',
+          countKey: 'shiftSwaps' as const,
+          icon: 'fa-right-left',
+        },
+      ]
+    : []),
   { key: 'PUNCH_CLAIM', label: 'Réclamations', countKey: 'punchClaims', icon: 'fa-flag' },
 ]
 
@@ -42,6 +54,13 @@ type ManagerInboxCounts = {
   shiftSwaps: number
   punchClaims: number
   total: number
+}
+
+type InboxMeta = {
+  page: number
+  limit: number
+  total: number
+  totalPages: number
 }
 
 function formatInboxWhen(iso: string): string {
@@ -89,7 +108,9 @@ export default function InboxApprovalsPanel() {
   const [branchOptions, setBranchOptions] = useState<SelectOption[]>([ALL_BRANCHES_OPTION])
   const [items, setItems] = useState<ManagerInboxItem[]>([])
   const [counts, setCounts] = useState<Partial<ManagerInboxCounts>>({})
+  const [meta, setMeta] = useState<InboxMeta>({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 0 })
   const [tab, setTab] = useState<TabKey>('ALL')
+  const [page, setPage] = useState(1)
   const [selectedEvents, setSelectedEvents] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -108,29 +129,49 @@ export default function InboxApprovalsPanel() {
     setMessage('')
     try {
       const res = await getManagerInbox({
-        limit: 100,
+        page,
+        limit: PAGE_SIZE,
         ...(branchId ? { branchId } : {}),
+        ...(tab !== 'ALL' ? { type: tab } : {}),
       })
-      setItems(res.items)
-      setCounts(res.counts)
+      if (isModuleEnabled('shift_swaps')) {
+        setItems(res.items)
+        setCounts(res.counts)
+      } else {
+        setItems(res.items.filter((item) => item.type !== 'SHIFT_SWAP'))
+        setCounts({ ...res.counts, total: res.counts.total - res.counts.shiftSwaps })
+      }
+      setMeta(
+        res.meta ?? {
+          page,
+          limit: PAGE_SIZE,
+          total: res.items.length,
+          totalPages: 1,
+        },
+      )
       setSelectedEvents(new Set())
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Chargement impossible.')
     } finally {
       setLoading(false)
     }
-  }, [branchId])
+  }, [branchId, page, tab])
 
   useEffect(() => {
     void load()
   }, [load])
 
-  const filtered = useMemo(
-    () => (tab === 'ALL' ? items : items.filter((i) => i.type === tab)),
-    [items, tab],
-  )
+  function changeTab(next: TabKey) {
+    setTab(next)
+    setPage(1)
+  }
 
-  const eventItems = filtered.filter((i) => i.type === 'ATTENDANCE_EVENT')
+  function changeBranch(next: string) {
+    setBranchId(next)
+    setPage(1)
+  }
+
+  const eventItems = items.filter((i) => i.type === 'ATTENDANCE_EVENT')
   const showSelectColumn = tab === 'ATTENDANCE_EVENT' || eventItems.length > 0
   const allEventsSelected =
     eventItems.length > 0 && eventItems.every((i) => selectedEvents.has(i.id))
@@ -213,7 +254,7 @@ export default function InboxApprovalsPanel() {
             variant="toolbar"
             options={branchOptions}
             value={findOption(branchOptions, branchId) ?? ALL_BRANCHES_OPTION}
-            onChange={(opt) => setBranchId(opt?.value ?? '')}
+            onChange={(opt) => changeBranch(opt?.value ?? '')}
             placeholder="Toutes les branches"
             isClearable={Boolean(branchId)}
           />
@@ -240,7 +281,7 @@ export default function InboxApprovalsPanel() {
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setTab(t.key)}
+                onClick={() => changeTab(t.key)}
                 className={`relative inline-flex items-center gap-2 border-b-2 px-4 py-3 pt-0 text-sm font-medium transition-colors ${
                   active
                     ? 'border-primary text-primary'
@@ -280,7 +321,7 @@ export default function InboxApprovalsPanel() {
               </div>
             ))}
           </div>
-        ) : filtered.length === 0 ? (
+        ) : items.length === 0 ? (
           <div className="flex min-h-112 flex-col items-center justify-center gap-2 px-6 text-center">
             <div className="mb-2 flex size-14 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-white/10">
               <i className="fa-regular fa-envelope-open text-2xl" />
@@ -293,7 +334,7 @@ export default function InboxApprovalsPanel() {
           </div>
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-border-dark">
-            {filtered.map((item) => {
+            {items.map((item) => {
               const isEvent = item.type === 'ATTENDANCE_EVENT'
               const selected = selectedEvents.has(item.id)
               const initials = itemInitials(item)
@@ -372,6 +413,15 @@ export default function InboxApprovalsPanel() {
           </ul>
         )}
       </div>
+
+      <ListPagination
+        page={meta.page}
+        limit={meta.limit}
+        total={meta.total}
+        totalPages={meta.totalPages}
+        onPageChange={setPage}
+        entityLabel="éléments"
+      />
     </div>
   )
 }

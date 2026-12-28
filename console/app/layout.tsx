@@ -4,10 +4,10 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'Console Plateforme — TimeGate',
-  description: 'Console plateforme TimeGate — gestion SaaS multi-tenant',
+  description: 'Console plateforme TimeGate — entreprises, offres et abonnements',
   icons: {
-    icon: '/images/logos/timegate-icon-color.png',
-    apple: '/images/logos/timegate-icon-color.png',
+    icon: '/images/logos/timegate-icon-color.png?v=2',
+    apple: '/images/logos/timegate-icon-color.png?v=2',
   },
 }
 

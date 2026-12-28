@@ -18,7 +18,7 @@ export class DepartmentsService {
       where: { companyId, departmentName: name },
     });
     if (existing) {
-      throw new ConflictException('Department name already exists for this company');
+      throw new ConflictException('Un département porte déjà ce nom');
     }
 
     const created = await this.prisma.department.create({
@@ -59,21 +59,21 @@ export class DepartmentsService {
 
   async findOne(id: string, user?: JwtUser) {
     const row = await this.prisma.department.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Department not found');
+    if (!row) throw new NotFoundException('Département introuvable');
     if (user) this.assertCompanyAccess(user, row.companyId);
     return this.toApiShape(row);
   }
 
   async update(id: string, dto: UpdateDepartmentDto, user: JwtUser) {
     const current = await this.prisma.department.findUnique({ where: { id } });
-    if (!current) throw new NotFoundException('Department not found');
+    if (!current) throw new NotFoundException('Département introuvable');
     this.assertCompanyAccess(user, current.companyId);
 
     if (dto.name && dto.name.trim() !== current.departmentName) {
       const clash = await this.prisma.department.findFirst({
         where: { companyId: current.companyId, departmentName: dto.name.trim() },
       });
-      if (clash) throw new ConflictException('Department name already exists for this company');
+      if (clash) throw new ConflictException('Un département porte déjà ce nom');
     }
 
     const updated = await this.prisma.department.update({
@@ -99,7 +99,7 @@ export class DepartmentsService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 

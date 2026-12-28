@@ -13,7 +13,7 @@ export default function NewKioskPage() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={[{ label: 'Kiosques', href: '/kiosks' }, { label: 'Ajouter' }]}
+        breadcrumbs={[{ label: 'Bornes', href: '/kiosks' }, { label: 'Ajouter' }]}
         action={
           <Link href="/kiosks" className={primaryBtnClass}>
             Retour à la liste
@@ -21,7 +21,7 @@ export default function NewKioskPage() {
         }
       />
       <KioskForm
-        submitLabel="Créer le kiosque"
+        submitLabel="Créer la borne"
         onCancel={() => router.push('/kiosks')}
         onSubmit={async (values) => {
           if (!values.name?.trim() || !values.branchId) return

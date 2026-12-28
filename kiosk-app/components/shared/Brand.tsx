@@ -1,5 +1,6 @@
-import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../ui/Text";
+import { TimeGateLogo } from "../brand/TimeGateLogo";
 import { colors, Radius, Spacing } from "../../theme/colors";
 
 type BrandProps = {
@@ -14,7 +15,7 @@ export function Brand({ subtitle, size = "md" }: BrandProps) {
   return (
     <View style={styles.wrap}>
       <View style={[styles.iconBox, { width: iconBox, height: iconBox }]}>
-        <Ionicons name="time" size={iconSize} color={colors.text} />
+        <TimeGateLogo variant="icon" style={{ width: iconSize, height: iconSize }} />
       </View>
       <View>
         <Text style={[styles.title, { fontSize: titleSize }]}>TimeGate</Text>
@@ -28,7 +29,7 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: "row", alignItems: "center", gap: Spacing[3] },
   iconBox: {
     borderRadius: Radius.md,
-    backgroundColor: colors.teal,
+    backgroundColor: colors.azur,
     alignItems: "center",
     justifyContent: "center",
   },

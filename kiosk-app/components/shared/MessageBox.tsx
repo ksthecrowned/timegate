@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { StyleSheet, View, type ViewStyle } from "react-native";
+import { Text } from "../ui/Text";
 import { colors, Radius, Spacing } from "../../theme/colors";
 
 type Variant = "error" | "success" | "warn" | "info";
@@ -34,8 +35,8 @@ const VARIANT_STYLES: Record<
   },
   info: {
     bg: colors.infoSoft,
-    border: "rgba(14, 165, 233, 0.4)",
-    text: "#7dd3fc",
+    border: "rgba(18, 115, 235, 0.4)",
+    text: "#cfe4ff",
     icon: "information-circle",
   },
 };

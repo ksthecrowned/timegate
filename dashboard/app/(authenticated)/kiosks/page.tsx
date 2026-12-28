@@ -60,9 +60,9 @@ export default function KiosksPage() {
   return (
     <div data-tour="kiosks-list">
       <PageHeader
-        breadcrumbs={[{ label: 'Kiosques' }]}
+        breadcrumbs={[{ label: 'Bornes' }]}
         action={
-          <AddPageLink href="/kiosks/new" label="Ajouter un kiosque" tourAction="kiosks-new" />
+          <AddPageLink href="/kiosks/new" label="Ajouter une borne" tourAction="kiosks-new" />
         }
       />
 
@@ -76,9 +76,9 @@ export default function KiosksPage() {
           loading={loading}
           data={data}
           columns={columns}
-          entityLabel="kiosques"
+          entityLabel="bornes"
           tableId="hs-kiosks-table"
-          emptyMessage="Aucun kiosque trouvé."
+          emptyMessage="Aucune borne trouvée."
           actions={(row) => (
             <ActionButtons
               viewHref={`/kiosks/${row.id}`}
@@ -90,7 +90,7 @@ export default function KiosksPage() {
               onDelete={() => {
                 void deleteKiosk(row.id).then(load)
               }}
-              deleteMessage="Ce kiosque sera définitivement supprimé."
+              deleteMessage="Cette borne sera définitivement supprimée."
             />
           )}
         />

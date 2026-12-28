@@ -41,7 +41,7 @@ const historyColumns: Column<Subscription>[] = [
   },
   {
     key: 'maxKiosks',
-    label: 'Kiosks max.',
+    label: 'Bornes max.',
     sortable: true,
   },
   {
@@ -210,7 +210,7 @@ export default function SubscriptionsPage() {
                     max={sub.usage?.maxEmployees ?? sub.maxEmployees}
                   />
                   <SubscriptionUsageMeter
-                    label="Kiosks"
+                    label="Bornes"
                     used={sub.usage?.kiosks ?? 0}
                     max={sub.usage?.maxKiosks ?? sub.maxKiosks}
                   />

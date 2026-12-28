@@ -79,7 +79,7 @@ export class PayrollRunsService {
       return this.findOne(runId, user);
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
-        throw new ConflictException('Payroll run already exists for this period');
+        throw new ConflictException('Un cycle de paie existe déjà pour cette période');
       }
       throw e;
     }
@@ -119,14 +119,14 @@ export class PayrollRunsService {
       where: { id },
       include: { _count: { select: { lines: true } } },
     });
-    if (!run) throw new NotFoundException('Payroll run not found');
+    if (!run) throw new NotFoundException('Cycle de paie introuvable');
     this.assertCompanyAccess(user, run.companyId);
     return this.toRunShape(run);
   }
 
   async findLines(id: string, user: JwtUser, query?: FindPayrollLinesQueryDto) {
     const run = await this.prisma.timeGatePayrollRun.findUnique({ where: { id } });
-    if (!run) throw new NotFoundException('Payroll run not found');
+    if (!run) throw new NotFoundException('Cycle de paie introuvable');
     this.assertCompanyAccess(user, run.companyId);
 
     const dueDateFilter: Prisma.DateTimeFilter | undefined =
@@ -170,7 +170,7 @@ export class PayrollRunsService {
 
   async paymentSummaryByBranch(id: string, user: JwtUser) {
     const run = await this.prisma.timeGatePayrollRun.findUnique({ where: { id } });
-    if (!run) throw new NotFoundException('Payroll run not found');
+    if (!run) throw new NotFoundException('Cycle de paie introuvable');
     this.assertCompanyAccess(user, run.companyId);
 
     const lines = await this.prisma.timeGatePayrollLine.findMany({
@@ -245,7 +245,7 @@ export class PayrollRunsService {
   async lock(id: string, user: JwtUser) {
     const run = await this.getRunForMutation(id, user);
     if (run.status !== TimeGatePayrollRunStatus.DRAFT) {
-      throw new BadRequestException('Only DRAFT payroll runs can be locked');
+      throw new BadRequestException('Seul un cycle en brouillon peut être verrouillé');
     }
 
     const lockedAt = new Date();
@@ -257,7 +257,7 @@ export class PayrollRunsService {
           data: { status: TimeGatePayrollRunStatus.LOCKED, lockedAt },
         });
         if (claimed.count === 0) {
-          throw new ConflictException('Payroll run is already locked or no longer draft');
+          throw new ConflictException('Ce cycle de paie est déjà verrouillé');
         }
 
         // Regenerate lines to incorporate variable items added after initial creation
@@ -284,7 +284,7 @@ export class PayrollRunsService {
       run.paidCount === 0;
     if (run.status !== TimeGatePayrollRunStatus.DRAFT && !unpaidOnly) {
       throw new BadRequestException(
-        'Only DRAFT (or LOCKED with no paid lines) payroll runs can be regenerated',
+        'Seul un cycle sans ligne payée peut être recalculé',
       );
     }
 
@@ -342,7 +342,7 @@ export class PayrollRunsService {
 
     const foreign = lines.filter((l) => l.payrollRunId !== id);
     if (foreign.length) {
-      throw new BadRequestException('Payroll line(s) do not belong to this payroll run');
+      throw new BadRequestException('Ces lignes n’appartiennent pas à ce cycle de paie');
     }
 
     const paidAtDate = dto.paidAt ? new Date(dto.paidAt) : new Date();
@@ -393,10 +393,10 @@ export class PayrollRunsService {
 
   private assertPayable(status: TimeGatePayrollRunStatus) {
     if (status === TimeGatePayrollRunStatus.DRAFT) {
-      throw new BadRequestException('DRAFT payroll runs cannot be paid; lock the run first');
+      throw new BadRequestException('Verrouillez le cycle de paie avant de le marquer payé');
     }
     if (status === TimeGatePayrollRunStatus.PAID) {
-      throw new BadRequestException('Payroll run is already fully paid');
+      throw new BadRequestException('Ce cycle de paie est déjà entièrement payé');
     }
   }
 
@@ -921,17 +921,17 @@ export class PayrollRunsService {
 
   private async getRunForMutation(id: string, user: JwtUser) {
     const run = await this.prisma.timeGatePayrollRun.findUnique({ where: { id } });
-    if (!run) throw new NotFoundException('Payroll run not found');
+    if (!run) throw new NotFoundException('Cycle de paie introuvable');
     this.assertCompanyAccess(user, run.companyId);
     return run;
   }
 
   private requireCompanyId(user: JwtUser): string {
     if (user.role === PLATFORM_ADMIN) {
-      throw new BadRequestException('Super admin must specify company via a dedicated flow');
+      throw new BadRequestException('Choisissez une organisation');
     }
     if (!user.companyId) {
-      throw new BadRequestException('Authenticated user is not linked to a company');
+      throw new BadRequestException('Ce compte n’est lié à aucune organisation');
     }
     return user.companyId;
   }
@@ -944,7 +944,7 @@ export class PayrollRunsService {
   private assertCompanyAccess(user: JwtUser, companyId: string) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 

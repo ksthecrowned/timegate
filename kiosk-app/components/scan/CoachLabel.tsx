@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet } from "react-native";
+import { Text } from "../ui/Text";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -34,7 +35,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing[4],
     paddingVertical: Spacing[2],
     borderRadius: Radius.pill,
-    backgroundColor: "rgba(2, 6, 23, 0.55)",
+    backgroundColor: "rgba(5, 15, 40, 0.55)",
   },
   text: {
     color: "#FFFFFF",

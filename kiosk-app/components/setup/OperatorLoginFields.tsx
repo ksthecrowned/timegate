@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../ui/Text";
 import { colors, Radius, Spacing } from "../../theme/colors";
 
 type OperatorLoginFieldsProps = {
@@ -29,7 +30,7 @@ export function OperatorLoginFields({
       <TextInput
         style={styles.input}
         placeholder="admin@sotrafer.cg"
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor={colors.textMuted}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"
@@ -42,7 +43,7 @@ export function OperatorLoginFields({
         <TextInput
           style={[styles.input, styles.inputWithIcon]}
           placeholder="••••••••"
-          placeholderTextColor="#94a3b8"
+          placeholderTextColor={colors.textMuted}
           secureTextEntry={!showPassword}
           value={password}
           onChangeText={onPasswordChange}
@@ -55,7 +56,7 @@ export function OperatorLoginFields({
           <Ionicons
             name={showPassword ? "eye-off-outline" : "eye-outline"}
             size={20}
-            color="#64748b"
+            color={colors.textMuted}
           />
         </Pressable>
       </View>
@@ -64,7 +65,7 @@ export function OperatorLoginFields({
       <TextInput
         style={styles.input}
         placeholder="SOTR"
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor={colors.textMuted}
         autoCapitalize="none"
         autoCorrect={false}
         value={sku}

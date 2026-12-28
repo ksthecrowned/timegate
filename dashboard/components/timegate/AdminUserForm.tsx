@@ -133,7 +133,7 @@ export default function AdminUserForm({ onSuccess, onCancel }: AdminUserFormProp
           {form.role === 'MANAGER' && scopedManagers && (
             <FormField
               label="Lieux gérés"
-              hint="Périmètre du manager (département ≠ équipe). Capacité scoped_managers."
+              hint="Sites que ce responsable peut voir."
             >
               <MultiSelect
                 options={locationOptions}

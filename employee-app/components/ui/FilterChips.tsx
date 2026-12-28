@@ -1,6 +1,7 @@
-import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import { Pressable, ScrollView, StyleSheet } from "react-native";
+import { Text } from "@/components/ui/Text";
 
-import { MinTouchTarget, Radius, Spacing } from "@/constants/theme";
+import { Brand, MinTouchTarget, Radius, Spacing } from "@/constants/theme";
 import { STRINGS } from "@/constants/strings";
 import { useTheme } from "@/hooks/use-theme";
 
@@ -28,6 +29,7 @@ export function FilterChips<T extends string>({
   return (
     <ScrollView
       horizontal
+      style={styles.scroll}
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={[
         styles.row,
@@ -51,7 +53,7 @@ export function FilterChips<T extends string>({
             style={({ pressed }) => [
               styles.chip,
               {
-                backgroundColor: selected ? theme.primary : theme.surfaceCard,
+                backgroundColor: selected ? Brand.primary : theme.surfaceCard,
                 borderColor: selected ? theme.primary : theme.border,
                 opacity: pressed ? 0.85 : 1,
               },
@@ -73,6 +75,8 @@ export function FilterChips<T extends string>({
 }
 
 const styles = StyleSheet.create({
+  // Sans cela, la liste occupe toute la hauteur libre de l'écran.
+  scroll: { flexGrow: 0, flexShrink: 0 },
   row: {
     flexDirection: "row",
     gap: Spacing[2],

@@ -1,8 +1,9 @@
 import {
   Pressable,
   StyleSheet,
-  Text,
 } from "react-native";
+import { Image } from "expo-image";
+import { Text } from "@/components/ui/Text";
 import { Link, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
@@ -171,7 +172,13 @@ export default function LoginScreen() {
   return (
     <AuthScreen>
       <AuthHero
-        icon={<Text style={styles.logoText}>TG</Text>}
+        icon={
+          <Image
+            source={require("@/assets/images/splash-icon.png")}
+            style={styles.logo}
+            contentFit="contain"
+          />
+        }
         eyebrow={STRINGS.auth.login}
         title={STRINGS.app.name}
         subtitle={
@@ -336,12 +343,7 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  logoText: {
-    color: "#fff",
-    fontSize: 28,
-    fontWeight: "800",
-    letterSpacing: -1,
-  },
+  logo: { width: 40, height: 40 },
   biometricButton: {
     borderWidth: 1,
     borderRadius: 10,

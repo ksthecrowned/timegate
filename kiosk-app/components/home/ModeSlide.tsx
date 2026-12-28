@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
+import { Text } from "../ui/Text";
 import { PrimaryButton } from "../shared/PrimaryButton";
 import { colors, Radius, Spacing } from "../../theme/colors";
 import type { PunchMode } from "./punch-modes";
@@ -16,12 +17,12 @@ function ModeHero({ hero }: { hero: PunchMode["hero"] }) {
           <Image
             source={require("../../assets/images/scan_loader_transparent.gif")}
             style={styles.readyGif}
-            resizeMode="cover"
+            resizeMode="contain"
           />
         </View>
       ) : (
         <View style={styles.readyIconWrap}>
-          <Ionicons name={hero.icon} size={hero.size} color={colors.tealLight} />
+          <Ionicons name={hero.icon} size={hero.size} color={colors.azurLight} />
         </View>
       )}
     </View>
@@ -87,8 +88,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: Radius.xl,
     borderWidth: 2,
-    borderColor: "rgba(13, 148, 136, 0.45)",
-    backgroundColor: "rgba(15, 23, 42, 0.55)",
+    borderColor: "rgba(18, 115, 235, 0.45)",
+    backgroundColor: "rgba(11, 31, 75, 0.55)",
   },
   readyCorner: {
     position: "absolute",

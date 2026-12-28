@@ -1,3 +1,5 @@
+import type { DaySchedule } from "./home-summary";
+
 /**
  * Shared TypeScript types for the employee-app API layer.
  * Shapes mirror the backend responses (see api/src/employee-portal/employee-portal.service.ts
@@ -168,6 +170,8 @@ export type HomeInsights = {
     status: string;
   } | null;
   leaveRemaining: number | null;
+  /** Absent avec une API antérieure à la nouvelle page d'accueil. */
+  tomorrow?: DaySchedule | null;
   pendingHrCount: number;
   latestPayroll: PayrollLineSummary | null;
   currencyCode?: string;
@@ -187,10 +191,18 @@ export type EmployeeContractRow = {
 export type ShiftAssignment = {
   id: string;
   date: string;
+  /** Horaires `HH:mm`. */
   startTime?: string;
   endTime?: string;
   shiftName?: string;
   location?: string | null;
+};
+
+export type PlanningDay = {
+  date: string;
+  assignments: ShiftAssignment[];
+  leaves: Array<{ id: string; status: string }>;
+  holidays: Array<{ id: string; name: string }>;
 };
 
 export type BreakResumeStatus = {

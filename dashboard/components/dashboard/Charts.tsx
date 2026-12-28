@@ -91,7 +91,7 @@ export function LineChart({
       series={series}
       options={{
         ...theme,
-        colors: ['#f97316', '#ef4444'],
+        colors: ['#1273eb', '#ff5a3c'],
         stroke: { curve: 'smooth', width: 2 },
         fill: { type: 'gradient', gradient: { opacityFrom: 0.35, opacityTo: 0.05 } },
         xaxis: { ...theme.xaxis, categories },
@@ -120,7 +120,7 @@ export function DonutChart({
       options={{
         ...theme,
         labels,
-        colors: ['#22c55e', '#ef4444', '#f97316', '#3b82f6', '#a855f7', '#64748b'],
+        colors: ['#1273eb', '#ff5a3c', '#93c3ff', '#0b1f4b', '#8b7cf6', '#64748b'],
         legend: { ...theme.legend, position: 'bottom' },
         plotOptions: {
           pie: {
@@ -166,7 +166,7 @@ export function BarChart({
       series={series}
       options={{
         ...theme,
-        colors: ['#f97316', '#ef4444', '#3b82f6'],
+        colors: ['#1273eb', '#ff5a3c', '#93c3ff'],
         chart: {
           ...theme.chart,
           stacked: Boolean(stacked),

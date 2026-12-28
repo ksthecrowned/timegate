@@ -464,7 +464,7 @@ async function seedRichDemoData(params: {
             companyId: params.companyId,
             employeeId: employee.id,
             recordDate: new Date(cursor),
-            recordAt: new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth(), cursor.getUTCDate(), 8, 30 + lateMinutes)),
+            recordAt: new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth(), cursor.getUTCDate(), 7, lateMinutes)),
             latenessMinutes: lateMinutes,
             justified: seed % 23 === 0,
             reason: seed % 23 === 0 ? 'Transport en commun' : undefined,
@@ -473,6 +473,7 @@ async function seedRichDemoData(params: {
         }
 
         if (isRecent && params.kioskByBranch[employee.branchId]) {
+          // Heures de Brazzaville (UTC+1) : 7 h UTC = 8 h sur place.
           const base = new Date(cursor);
           eventRows.push(
             {
@@ -485,9 +486,9 @@ async function seedRichDemoData(params: {
               status: TimeGateAttendanceEventStatus.ACCEPTED,
               source: TimeGateAttendanceEventSource.KIOSK_ONLINE,
               occurredAt: new Date(
-                Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), 8, lateMinutes),
+                Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), 7, lateMinutes),
               ),
-              confidence: 0.88 + (seed % 10) / 100,
+              confidence: 0.92 + (seed % 8) / 100,
             },
             {
               id: generateDocId('AEV'),
@@ -499,9 +500,9 @@ async function seedRichDemoData(params: {
               status: TimeGateAttendanceEventStatus.ACCEPTED,
               source: TimeGateAttendanceEventSource.KIOSK_ONLINE,
               occurredAt: new Date(
-                Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), 17, 5),
+                Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), 16, 5),
               ),
-              confidence: 0.9 + (seed % 8) / 100,
+              confidence: 0.92 + (seed % 8) / 100,
             },
           );
         }
@@ -716,7 +717,7 @@ async function main() {
     data: {
       id: generateDocId('CFG'),
       companyId: company.id,
-      minConfidence: 0.75,
+      minConfidence: 0.92,
       lateThreshold: 10,
       veryLateThreshold: 30,
     },
@@ -729,22 +730,23 @@ async function main() {
       keyHash: activationHash,
       plan: 'PRO',
       planId: 'PLN-PRO',
-      maxEmployees: 200,
-      maxKiosks: 20,
+      maxEmployees: 100,
+      maxKiosks: 4,
       expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
     },
   });
 
-  const trialEndsAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+  const trialEndsAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
   await prisma.timeGateSubscription.create({
     data: {
       id: generateDocId('SUB'),
       companyId: company.id,
-      plan: 'PRO',
-      maxEmployees: 200,
-      maxKiosks: 20,
-      maxLocations: 20,
+      plan: 'ENTERPRISE',
+      planId: 'PLN-ENTERPRISE',
+      maxEmployees: 2000,
+      maxKiosks: 100,
+      maxLocations: 100,
       capabilities: ['multi_locations', 'multi_kiosks', 'anomaly_workflow', 'client_missions', 'scoped_managers'],
       status: TimeGateSubscriptionStatus.ACTIVE,
       source: TimeGateSubscriptionSource.MANUAL,

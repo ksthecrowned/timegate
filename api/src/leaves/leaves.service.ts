@@ -35,24 +35,24 @@ export class LeavesService {
       where: { id: dto.employeeId },
       select: { id: true, companyId: true, branchId: true, firstName: true, lastName: true, employeeName: true },
     });
-    if (!employee) throw new NotFoundException('Employee not found');
+    if (!employee) throw new NotFoundException('Employé introuvable');
     if (!employee.companyId) {
-      throw new BadRequestException('Employee is not linked to a company');
+      throw new BadRequestException('Cet employé n’est lié à aucune organisation');
     }
     this.assertCompanyAccess(user, employee.companyId);
 
     const fromDate = this.toDateOnly(dto.startDate);
     const toDate = this.toDateOnly(dto.endDate);
     if (fromDate > toDate) {
-      throw new BadRequestException('startDate must be on or before endDate');
+      throw new BadRequestException('La date de début doit précéder la date de fin');
     }
 
     const leaveType = dto.leaveTypeId
       ? await this.prisma.leaveType.findUnique({ where: { id: dto.leaveTypeId } })
       : await this.ensureDefaultLeaveType(employee.companyId);
-    if (!leaveType) throw new NotFoundException('Leave type not found');
+    if (!leaveType) throw new NotFoundException('Type de congé introuvable');
     if (leaveType.companyId && leaveType.companyId !== employee.companyId) {
-      throw new NotFoundException('Leave type not found');
+      throw new NotFoundException('Type de congé introuvable');
     }
 
     const status = this.toApplicationStatus(dto.status);
@@ -154,7 +154,7 @@ export class LeavesService {
         leaveType: { select: { id: true, leaveTypeName: true } },
       },
     });
-    if (!row) throw new NotFoundException('Leave not found');
+    if (!row) throw new NotFoundException('Congé introuvable');
     this.assertCompanyAccess(user, row.companyId);
     return this.toApiShape(row);
   }
@@ -167,22 +167,22 @@ export class LeavesService {
         leaveType: { select: { id: true, leaveTypeName: true } },
       },
     });
-    if (!current) throw new NotFoundException('Leave not found');
+    if (!current) throw new NotFoundException('Congé introuvable');
     this.assertCompanyAccess(user, current.companyId);
 
     const fromDate =
       dto.startDate !== undefined ? this.toDateOnly(dto.startDate) : current.fromDate;
     const toDate = dto.endDate !== undefined ? this.toDateOnly(dto.endDate) : current.toDate;
     if (fromDate && toDate && fromDate > toDate) {
-      throw new BadRequestException('startDate must be on or before endDate');
+      throw new BadRequestException('La date de début doit précéder la date de fin');
     }
 
     let leaveTypeId = current.leaveTypeId;
     if (dto.leaveTypeId) {
       const lt = await this.prisma.leaveType.findUnique({ where: { id: dto.leaveTypeId } });
-      if (!lt) throw new NotFoundException('Leave type not found');
+      if (!lt) throw new NotFoundException('Type de congé introuvable');
       if (lt.companyId && lt.companyId !== current.companyId) {
-        throw new NotFoundException('Leave type not found');
+        throw new NotFoundException('Type de congé introuvable');
       }
       leaveTypeId = lt.id;
     }
@@ -194,10 +194,10 @@ export class LeavesService {
         where: { id: dto.employeeId },
         select: { id: true, companyId: true },
       });
-      if (!employee) throw new NotFoundException('Employee not found');
+      if (!employee) throw new NotFoundException('Employé introuvable');
       this.assertCompanyAccess(user, employee.companyId);
       if (employee.companyId !== current.companyId) {
-        throw new ForbiddenException('Access denied for this company');
+        throw new ForbiddenException('Accès refusé pour cette organisation');
       }
       nextEmployeeId = employee.id;
       nextCompanyId = employee.companyId;
@@ -306,7 +306,7 @@ export class LeavesService {
 
   async remove(id: string, user: JwtUser) {
     const current = await this.prisma.leaveApplication.findUnique({ where: { id } });
-    if (!current) throw new NotFoundException('Leave not found');
+    if (!current) throw new NotFoundException('Congé introuvable');
     this.assertCompanyAccess(user, current.companyId);
 
     await this.prisma.leaveApplication.delete({ where: { id } });
@@ -385,7 +385,7 @@ export class LeavesService {
   private assertCompanyAccess(user: JwtUser, companyId: string | null) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!companyId || !user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 

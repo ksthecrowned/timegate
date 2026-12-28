@@ -137,7 +137,7 @@ export default function PlansPage() {
     { key: 'code', label: 'Code', sortable: true },
     { key: 'label', label: 'Libellé', sortable: true },
     { key: 'maxEmployees', label: 'Employés' },
-    { key: 'maxKiosks', label: 'Kiosks' },
+    { key: 'maxKiosks', label: 'Bornes' },
     {
       key: 'durationDays',
       label: 'Durée (j)',
@@ -145,7 +145,7 @@ export default function PlansPage() {
     },
     {
       key: 'features',
-      label: 'Copilote IA',
+      label: 'Assistant IA',
       render: (_v, row) => formatAiQuota(row),
     },
     {
@@ -206,7 +206,7 @@ export default function PlansPage() {
                 onChange={(e) => setForm((f) => ({ ...f, durationDays: e.target.value }))}
               />
             </FormField>
-            <FormField label="Max employés *">
+            <FormField label="Employés max. *">
               <Input
                 required
                 type="number"
@@ -215,7 +215,7 @@ export default function PlansPage() {
                 onChange={(e) => setForm((f) => ({ ...f, maxEmployees: e.target.value }))}
               />
             </FormField>
-            <FormField label="Max kiosks *">
+            <FormField label="Bornes max. *">
               <Input
                 required
                 type="number"
@@ -235,11 +235,11 @@ export default function PlansPage() {
 
           <div className="mt-6 border-t border-slate-200/80 pt-5 dark:border-border-dark">
             <h3 className="mb-3 text-sm font-semibold text-slate-800 dark:text-slate-100">
-              Copilote IA (manager)
+              Assistant IA
             </h3>
             <div className="grid gap-4 md:grid-cols-3">
               <SwitcherField
-                label="Copilote activé"
+                label="Assistant activé"
                 checked={form.aiCopilotEnabled}
                 onCheckedChange={(checked) => setForm((f) => ({ ...f, aiCopilotEnabled: checked }))}
               />

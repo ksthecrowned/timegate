@@ -4,7 +4,7 @@ Deux dossiers distincts — **ne pas tout envoyer au client**.
 
 | Dossier | Destinataire | Contenu |
 |---------|--------------|---------|
-| **[`remise-client/`](./remise-client/)** | **L’entreprise pilote** | Périmètre, accès, scénarios UAT, feuille de retour |
+| **[`remise-client/`](./remise-client/)** | **L’entreprise pilote** | Périmètre, accès, scénarios, feuille de retour, information des employés |
 | **[`interne/`](./interne/)** | **Équipe TimeGate seulement** | Avant remise, staging, sécurité |
 
 ## Workflow
@@ -16,7 +16,7 @@ Deux dossiers distincts — **ne pas tout envoyer au client**.
 
 ## Hors priorité (ne pas promettre)
 
-- Intégration **SIRH** — backlog P3 (`TODOS.md` · Lot H #6), après pilote terrain validé.
+- Intégration **SIRH** — backlog P3 (`TODOS.md`), après pilote terrain validé.
 - Accès client à l’API / Swagger / Console — réservé TimeGate.
 - **E2E UI** (Playwright dashboard / apps) — **non** ; automatisation réservée à l’API (`bun run test:use-cases`).
 

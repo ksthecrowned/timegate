@@ -11,41 +11,55 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  /* Slate & Teal — palette RH / SaaS */
-  --color-primary: #0d9488;
-  --color-secondary: #0284c7;
-  --color-accent: #14b8a6;
-  --color-surface: #eef2f7;
+  /* Charte TimeGate : Nuit, Azur, Ciel, Corail (docs/marque) */
+  --color-primary: #1273eb;
+  --color-secondary: #0b4db3;
+  --color-accent: #6fb0ff;
+  --color-surface: #eef5ff;
   --color-surface-card: #ffffff;
   --color-surface-muted: #e2e8f0;
-  --color-surface-dark: #0b1120;
-  --color-surface-card-dark: #141c2e;
-  --color-surface-elevated-dark: #1c2740;
-  --color-border-dark: #2d3a52;
-  --font-sans: Comfortaa, sans-serif;
+  --color-surface-dark: #081633;
+  --color-surface-card-dark: #0e2046;
+  --color-surface-elevated-dark: #152c5c;
+  --color-border-dark: #264277;
+  --color-nuit: #0b1f4b;
+  --color-ciel: #cfe4ff;
+  --color-corail: #ff5a3c;
+  /* Les classes teal-* de l'interface suivent l'Azur de la marque. */
+  --color-teal-50: #eef5ff;
+  --color-teal-100: #dceaff;
+  --color-teal-200: #cfe4ff;
+  --color-teal-300: #93c3ff;
+  --color-teal-400: #6fb0ff;
+  --color-teal-500: #3b8ff5;
+  --color-teal-600: #1273eb;
+  --color-teal-700: #0e5cc4;
+  --color-teal-800: #0d4596;
+  --color-teal-900: #0c2f6b;
+  --color-teal-950: #0b1f4b;
+  --font-sans: 'Red Hat Display', system-ui, sans-serif;
 }
 
 @layer base {
   @font-face {
-    font-family: 'Comfortaa';
-    src: url('/fonts/Comfortaa/Comfortaa-VariableFont_wght.ttf') format('truetype');
-    font-weight: 300 700;
-    font-optical-sizing: auto;
+    font-family: 'Red Hat Display';
+    src: url('/fonts/RedHatDisplay/red-hat-display-latin-wght-normal.woff2') format('woff2');
+    font-weight: 300 900;
     font-style: normal;
     font-display: swap;
   }
 
   :root {
-    --color-primary: #0d9488;
-    --color-secondary: #0284c7;
-    --color-accent: #14b8a6;
-    --color-surface: #eef2f7;
+    --color-primary: #1273eb;
+    --color-secondary: #0b4db3;
+    --color-accent: #6fb0ff;
+    --color-surface: #eef5ff;
     --color-surface-card: #ffffff;
     --color-surface-muted: #e2e8f0;
-    --color-surface-dark: #0b1120;
-    --color-surface-card-dark: #141c2e;
-    --color-surface-elevated-dark: #1c2740;
-    --color-border-dark: #2d3a52;
+    --color-surface-dark: #081633;
+    --color-surface-card-dark: #0e2046;
+    --color-surface-elevated-dark: #152c5c;
+    --color-border-dark: #264277;
   }
 
   .dark {
@@ -60,8 +74,9 @@
   }
 
   body {
-    font-family: 'Comfortaa', sans-serif;
+    font-family: var(--font-sans);
     font-size: 16px;
+    font-weight: 500;
     @apply focus:outline-2 focus:outline-offset-2 focus:outline-primary;
   }
 
@@ -120,11 +135,11 @@
 @layer components {
   .tg-phone-input {
     @apply flex w-full items-center gap-2 rounded-lg border border-slate-200/80 bg-surface px-3 py-2.5 text-sm text-slate-800 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary disabled:opacity-50 dark:border-border-dark dark:bg-surface-dark dark:text-slate-200 dark:focus-within:ring-neutral-600;
-    --PhoneInput-color--focus: var(--color-primary, #0d9488);
+    --PhoneInput-color--focus: var(--color-primary, #1273eb);
     --PhoneInputCountrySelectArrow-color: #64748b;
-    --PhoneInputCountrySelectArrow-color--focus: var(--color-primary, #0d9488);
+    --PhoneInputCountrySelectArrow-color--focus: var(--color-primary, #1273eb);
     --PhoneInputCountryFlag-borderColor: rgb(148 163 184 / 0.45);
-    --PhoneInputCountryFlag-borderColor--focus: var(--color-primary, #0d9488);
+    --PhoneInputCountryFlag-borderColor--focus: var(--color-primary, #1273eb);
     --PhoneInputCountryFlag-backgroundColor--loading: rgb(148 163 184 / 0.2);
     --PhoneInputInternationalIconPhone-opacity: 0.7;
     --PhoneInputInternationalIconGlobe-opacity: 0.55;
@@ -132,9 +147,9 @@
 
   .dark .tg-phone-input {
     --PhoneInputCountrySelectArrow-color: #94a3b8;
-    --PhoneInputCountrySelectArrow-color--focus: #5eead4;
+    --PhoneInputCountrySelectArrow-color--focus: #6fb0ff;
     --PhoneInputCountryFlag-borderColor: rgb(148 163 184 / 0.35);
-    --PhoneInputCountryFlag-borderColor--focus: #5eead4;
+    --PhoneInputCountryFlag-borderColor--focus: #6fb0ff;
     --PhoneInputCountryFlag-backgroundColor--loading: rgb(148 163 184 / 0.15);
     --PhoneInputInternationalIconPhone-opacity: 0.85;
     --PhoneInputInternationalIconGlobe-opacity: 0.7;
@@ -176,7 +191,7 @@
   .tg-phone-input .PhoneInputInput:-webkit-autofill:focus {
     -webkit-text-fill-color: #1e293b;
     caret-color: #1e293b;
-    box-shadow: 0 0 0 1000px #eef2f7 inset;
+    box-shadow: 0 0 0 1000px #eef5ff inset;
     transition: background-color 99999s ease-out;
   }
 
@@ -185,7 +200,7 @@
   .dark .tg-phone-input .PhoneInputInput:-webkit-autofill:focus {
     -webkit-text-fill-color: #e2e8f0;
     caret-color: #e2e8f0;
-    box-shadow: 0 0 0 1000px #0b1120 inset;
+    box-shadow: 0 0 0 1000px #081633 inset;
   }
 
   .tg-phone-input.PhoneInput--disabled,
@@ -408,7 +423,7 @@
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #0d9488;
+    background: #1273eb;
   }
   .dark ::-webkit-scrollbar-track {
     background: var(--color-surface-dark);
@@ -417,7 +432,7 @@
     background: #334155;
   }
   .dark ::-webkit-scrollbar-thumb:hover {
-    background: #0d9488;
+    background: #1273eb;
   }
 
   .hs-dropdown-open > .hs-dropdown-menu {
@@ -429,13 +444,13 @@
   }
 
   .rdp-root {
-    --rdp-accent-color: var(--color-primary, #0d9488);
-    --rdp-accent-background-color: #ccfbf1;
+    --rdp-accent-color: var(--color-primary, #1273eb);
+    --rdp-accent-background-color: #dceaff;
     color: #1e293b;
   }
 
   .dark .rdp-root {
-    --rdp-accent-background-color: rgb(13 148 136 / 0.15);
+    --rdp-accent-background-color: rgb(18 115 235 / 0.15);
     color: #e2e8f0;
     color-scheme: dark;
   }
@@ -479,7 +494,7 @@
   }
 
   .tg-sidebar-brand {
-    background: linear-gradient(135deg, #0d9488 0%, #0369a1 100%);
+    background: linear-gradient(135deg, #1273eb 0%, #0b1f4b 100%);
   }
 
   .toast-container {
@@ -495,7 +510,7 @@
 
 @import 'react-day-picker/style.css';
 
-/* Driver.js — TimeGate teal/slate tour */
+/* Driver.js — visite guidée TimeGate */
 .tg-driver-popover.driver-popover {
   background: #ffffff;
   color: #0f172a;
@@ -528,7 +543,7 @@
 
 .tg-driver-popover .driver-popover-next-btn,
 .tg-driver-popover .driver-popover-done-btn {
-  background: #0d9488 !important;
+  background: #1273eb !important;
   color: #ffffff !important;
   border: none !important;
   border-radius: 8px !important;
@@ -541,8 +556,8 @@
 
 .tg-driver-popover .driver-popover-prev-btn {
   background: transparent !important;
-  color: #0d9488 !important;
-  border: 1px solid #99f6e4 !important;
+  color: #1273eb !important;
+  border: 1px solid #cfe4ff !important;
   border-radius: 8px !important;
   text-shadow: none !important;
   min-height: 40px !important;
@@ -556,7 +571,7 @@
 }
 
 .dark .tg-driver-popover.driver-popover {
-  background: #141c2e;
+  background: #0e2046;
   color: #e2e8f0;
 }
 
@@ -569,8 +584,8 @@
 }
 
 .dark .tg-driver-popover .driver-popover-prev-btn {
-  color: #5eead4 !important;
-  border-color: #134e4a !important;
+  color: #6fb0ff !important;
+  border-color: #264277 !important;
 }
 
 /* Tour: lock user scroll; only driver auto-scroll moves the page */
@@ -582,7 +597,17 @@ body.driver-no-scroll .driver-active-element-parent-no-scroll {
 /* Clear cutout ring on the explained zone */
 .driver-active-element {
   box-shadow:
-    0 0 0 3px #0d9488,
-    0 0 0 6px rgb(13 148 136 / 0.25) !important;
+    0 0 0 3px #1273eb,
+    0 0 0 6px rgb(18 115 235 / 0.25) !important;
   border-radius: 8px;
+}
+
+/* Azur éclairci en mode sombre : l'Azur plein manque de contraste sur le fond Nuit. */
+.dark .text-primary,
+.dark .hover\:text-primary:hover {
+  color: var(--color-accent);
+}
+
+.rdp-root {
+  --rdp-accent-color: var(--color-primary);
 }

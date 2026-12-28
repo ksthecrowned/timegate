@@ -17,7 +17,7 @@ function CopilotMark({ className = 'size-8' }: { className?: string }) {
       className={`inline-flex items-center justify-center rounded-xl bg-linear-to-br from-primary to-secondary text-[10px] font-bold tracking-wide text-white shadow-sm ${className}`}
       aria-hidden
     >
-      TMG
+      IA
     </span>
   )
 }
@@ -112,7 +112,7 @@ function WelcomeBlock({ onSelect }: { onSelect: (text: string) => void }) {
     <div className="flex flex-col items-center gap-5 px-2 py-6 text-center">
       <CopilotMark className="size-12 text-xs" />
       <div className="space-y-1.5">
-        <h3 className="text-base font-semibold text-slate-900 dark:text-white">TMG Copilot</h3>
+        <h3 className="text-base font-semibold text-slate-900 dark:text-white">Assistant IA</h3>
         <p className="mx-auto max-w-68 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
           Demandez-moi comment se porte l’entreprise, votre équipe, ou ce qui mérite votre attention.
         </p>
@@ -187,19 +187,19 @@ export default function CopilotPanel() {
     <>
       <button
         type="button"
-        aria-label="Fermer le copilote"
+        aria-label="Fermer l’assistant"
         className="fixed inset-0 z-69 bg-slate-900/40 backdrop-blur-[1px] transition-opacity lg:bg-transparent lg:backdrop-blur-none lg:pointer-events-none"
         onClick={() => setOpen(false)}
       />
       <aside
         className="fixed inset-y-0 right-0 z-70 flex w-full max-w-md flex-col border-l border-slate-200/80 bg-surface-card shadow-2xl dark:border-border-dark dark:bg-surface-card-dark"
         role="dialog"
-        aria-label="TMG Copilot"
+        aria-label="Assistant IA"
       >
         <header className="flex items-center gap-3 border-b border-slate-200/80 px-4 py-3.5 dark:border-border-dark">
           <CopilotMark />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-slate-900 dark:text-white">TMG Copilot</p>
+            <p className="text-sm font-semibold text-slate-900 dark:text-white">Assistant IA</p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">Assistant RH · TimeGate</p>
           </div>
           <button

@@ -23,7 +23,7 @@ export class HolidaysService {
   async create(dto: CreateHolidayDto, user: JwtUser) {
     const companyId = dto.companyId.trim();
     const company = await this.prisma.company.findUnique({ where: { id: companyId } });
-    if (!company) throw new NotFoundException('Organization not found');
+    if (!company) throw new NotFoundException('Organisation introuvable');
     this.assertCompanyAccess(user, companyId);
 
     const list = await this.ensureHolidayList(companyId, company.name ?? 'Company');
@@ -123,9 +123,9 @@ export class HolidaysService {
         holidayList: { include: { company: { select: { id: true, name: true, sku: true } } } },
       },
     });
-    if (!row) throw new NotFoundException('Holiday not found');
+    if (!row) throw new NotFoundException('Jour férié introuvable');
     const companyId = row.holidayList.companyId ?? row.holidayList.company?.id;
-    if (!companyId) throw new NotFoundException('Holiday company not found');
+    if (!companyId) throw new NotFoundException('Organisation introuvable');
     this.assertCompanyAccess(user, companyId);
     return this.toApiShape(row);
   }
@@ -137,9 +137,9 @@ export class HolidaysService {
         holidayList: { include: { company: { select: { id: true, name: true, sku: true } } } },
       },
     });
-    if (!existing) throw new NotFoundException('Holiday not found');
+    if (!existing) throw new NotFoundException('Jour férié introuvable');
     const companyId = existing.holidayList.companyId ?? existing.holidayList.company?.id;
-    if (!companyId) throw new NotFoundException('Holiday company not found');
+    if (!companyId) throw new NotFoundException('Organisation introuvable');
     this.assertCompanyAccess(user, companyId);
 
     const updated = await this.prisma.holiday.update({
@@ -161,7 +161,7 @@ export class HolidaysService {
       where: { id },
       include: { holidayList: true },
     });
-    if (!existing) throw new NotFoundException('Holiday not found');
+    if (!existing) throw new NotFoundException('Jour férié introuvable');
     this.assertCompanyAccess(user, existing.holidayList.companyId);
     await this.prisma.holiday.delete({ where: { id } });
     return { id, deleted: true };
@@ -206,7 +206,7 @@ export class HolidaysService {
   private assertCompanyAccess(user: JwtUser, companyId: string | null) {
     if (user.role === PLATFORM_ADMIN) return;
     if (!companyId || !user.companyId || user.companyId !== companyId) {
-      throw new ForbiddenException('Access denied for this company');
+      throw new ForbiddenException('Accès refusé pour cette organisation');
     }
   }
 }

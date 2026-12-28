@@ -85,7 +85,7 @@ export function FastifyFileInterceptor(
           err?.code === 'FST_REQ_FILE_TOO_LARGE' ||
           /file size/i.test(err?.message ?? '')
         ) {
-          throw new PayloadTooLargeException('File too large');
+          throw new PayloadTooLargeException('Fichier trop volumineux');
         }
         throw error;
       }

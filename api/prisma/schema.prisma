@@ -596,6 +596,7 @@ model Employee {
   compensationItems          EmployeeCompensationItem[]
   payrollVariableItems       PayrollVariableItem[]
   salaryAdvances             SalaryAdvance[]
+  kioskPinLock               TimeGateKioskPinLock?
 
   @@unique([companyId, nfcBadgeUid])
   @@index([payGroupId])
@@ -1277,8 +1278,8 @@ model NotificationLog {
 
 model TimeGatePlatformSettings {
   id                String   @id @default("PLATFORM") @db.VarChar(140)
-  trialDays         Int      @default(14) @map("trial_days")
-  trialMaxEmployees Int      @default(10) @map("trial_max_employees")
+  trialDays         Int      @default(30) @map("trial_days")
+  trialMaxEmployees Int      @default(20) @map("trial_max_employees")
   trialMaxKiosks    Int      @default(1) @map("trial_max_kiosks")
   trialMaxLocations Int      @default(1) @map("trial_max_locations")
   gracePeriodDays   Int      @default(7) @map("grace_period_days")
@@ -1356,7 +1357,7 @@ model TimeGateSystemSettings {
   id              String  @id @db.VarChar(140)
   companyId       String  @unique @map("company") @db.VarChar(140)
   company         Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  minConfidence   Float   @default(0.75)
+  minConfidence   Float   @default(0.92)
   lateThreshold   Int     @default(10)
   veryLateThreshold Int   @default(30) @map("very_late_threshold")
   pinFailureThreshold Int @default(3) @map("pin_failure_threshold")
@@ -1458,6 +1459,17 @@ model TimeGateDevice {
 
   @@index([userId, isActive])
   @@map("timegate_device")
+}
+
+/// Essais de PIN échoués sur borne (blocage côté serveur).
+model TimeGateKioskPinLock {
+  employeeId     String    @id @map("employee") @db.VarChar(140)
+  failedAttempts Int       @default(0) @map("failed_attempts")
+  lockedUntil    DateTime? @map("locked_until") @db.Timestamptz(3)
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@map("timegate_kiosk_pin_lock")
 }
 
 model TimeGateTrustedDevice {

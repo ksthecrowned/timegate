@@ -108,5 +108,6 @@ export default function ChangePasswordScreen() {
 const styles = StyleSheet.create({
   wrap: {
     paddingHorizontal: S[4],
+    paddingTop: S[4],
   },
 });

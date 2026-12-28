@@ -43,7 +43,7 @@ export default function TenantAttendanceSettingsPage() {
   const [defaultBreakWindowStart, setDefaultBreakWindowStart] = useState('12:00')
   const [defaultBreakWindowEnd, setDefaultBreakWindowEnd] = useState('13:00')
   const [allowCheckInAfterBreakStart, setAllowCheckInAfterBreakStart] = useState(true)
-  const [minConfidence, setMinConfidence] = useState(0.75)
+  const [minConfidence, setMinConfidence] = useState(0.92)
   const [lateThreshold, setLateThreshold] = useState(10)
 
   const load = useCallback(async () => {
@@ -72,7 +72,7 @@ export default function TenantAttendanceSettingsPage() {
       setDefaultBreakWindowStart(settings.defaultBreakWindowStart ?? '12:00')
       setDefaultBreakWindowEnd(settings.defaultBreakWindowEnd ?? '13:00')
       setAllowCheckInAfterBreakStart(settings.allowCheckInAfterBreakStart ?? true)
-      setMinConfidence(settings.minConfidence ?? 0.75)
+      setMinConfidence(settings.minConfidence ?? 0.92)
       setLateThreshold(settings.lateThreshold ?? 10)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
@@ -114,7 +114,7 @@ export default function TenantAttendanceSettingsPage() {
       })
       const kioskMsg =
         saved.kiosksUpdated && saved.kiosksUpdated > 0
-          ? ` ${saved.kiosksUpdated} kiosque(s) mis à jour.`
+          ? ` ${saved.kiosksUpdated} borne(s) mise(s) à jour.`
           : ''
       setSuccess(`Paramètres enregistrés.${kioskMsg}`)
       await load()
@@ -147,7 +147,7 @@ export default function TenantAttendanceSettingsPage() {
         <form onSubmit={handleSave}>
           <FormCard
             title="Paramètres de pointage"
-            hint="Réglages globaux de l'organisation. Les méthodes de pointage ci-dessous sont propagées à tous les kiosques existants à l'enregistrement."
+            hint="Réglages globaux de l'organisation. Les méthodes de pointage ci-dessous sont propagées à toutes les bornes existantes à l'enregistrement."
             footer={
               <button type="submit" disabled={saving} className={primaryBtnClass}>
                 {saving ? 'Enregistrement…' : 'Enregistrer'}
@@ -162,12 +162,12 @@ export default function TenantAttendanceSettingsPage() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <FormField
                     label="Confiance faciale min."
-                    hint="0 à 1 — seuil pour accepter une reconnaissance."
+                    hint="Entre 0,92 et 1. En dessous, le pointage part en vérification."
                   >
                     <Input
                       type="number"
                       step="0.01"
-                      min={0}
+                      min={0.92}
                       max={1}
                       value={minConfidence}
                       onChange={(e) => setMinConfidence(Number(e.target.value))}
@@ -189,11 +189,11 @@ export default function TenantAttendanceSettingsPage() {
 
               <SettingsFormSection
                 title="Délais notifications"
-                hint="Contrôle les relances automatiques pour validations manager et check-out oublié."
+                hint="Relances automatiques : pointages à valider et départs oubliés."
               >
                 <div className="grid gap-4 sm:grid-cols-2">
                   <FormField
-                    label="Relance check-out oublié (min)"
+                    label="Relance pour départ oublié (min)"
                     hint="Délai après début fenêtre départ avant la première relance employé."
                   >
                     <Input
@@ -209,8 +209,8 @@ export default function TenantAttendanceSettingsPage() {
                     />
                   </FormField>
                   <FormField
-                    label="Relance review manager (min)"
-                    hint="Âge minimum d’un élément REVIEW_REQUIRED avant relance manager."
+                    label="Relance au responsable (min)"
+                    hint="Temps d’attente d’un pointage à valider avant de relancer le responsable."
                   >
                     <Input
                       type="number"
@@ -229,28 +229,28 @@ export default function TenantAttendanceSettingsPage() {
 
               <SettingsFormSection
                 className="lg:col-span-2"
-                title="Méthodes de pointage (kiosques)"
-                hint="À l'enregistrement, ces options sont appliquées à tous les kiosques de l'organisation (y compris ceux déjà créés). Vous pouvez encore ajuster un kiosque individuellement ensuite."
+                title="Méthodes de pointage (bornes)"
+                hint="À l'enregistrement, ces options sont appliquées à toutes les bornes de l'organisation (y compris celles déjà créées). Vous pouvez encore ajuster une borne individuellement ensuite."
               >
                 <div className="grid gap-1 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-slate-200/80 dark:sm:divide-border-dark">
                   <SwitcherField
                     className="rounded-lg px-3 py-2 sm:rounded-none"
                     label="Reconnaissance faciale"
-                    description="Visage activé sur les kiosques"
+                    description="Visage activé sur les bornes"
                     checked={defaultFaceEnabled}
                     onCheckedChange={setDefaultFaceEnabled}
                   />
                   <SwitcherField
                     className="rounded-lg px-3 py-2 sm:rounded-none sm:px-4"
                     label="Badge NFC"
-                    description="NFC activé sur les kiosques"
+                    description="NFC activé sur les bornes"
                     checked={defaultNfcEnabled}
                     onCheckedChange={setDefaultNfcEnabled}
                   />
                   <SwitcherField
                     className="rounded-lg px-3 py-2 sm:rounded-none sm:px-4"
                     label="QR-code"
-                    description="QR activé sur les kiosques"
+                    description="QR activé sur les bornes"
                     checked={defaultQrEnabled}
                     onCheckedChange={setDefaultQrEnabled}
                   />
@@ -258,7 +258,7 @@ export default function TenantAttendanceSettingsPage() {
               </SettingsFormSection>
 
               <SettingsFormSection
-                title="Politique timesheet"
+                title="Calcul des heures"
                 hint="Appliquée lors du recalcul des journées. Les seuils de retard sont ci-dessus ; la tolérance peut aussi venir de l'horaire type."
               >
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -331,25 +331,25 @@ export default function TenantAttendanceSettingsPage() {
                 </div>
                 <SwitcherField
                   label="Autoriser l'arrivée après début de pause"
-                  description="Si désactivé, un check-in sans arrivée préalable est refusé dès le début de la pause."
+                  description="Si désactivé, un pointage sans arrivée préalable est refusé dès le début de la pause."
                   checked={allowCheckInAfterBreakStart}
                   onCheckedChange={setAllowCheckInAfterBreakStart}
                 />
               </SettingsFormSection>
 
               <SettingsFormSection
-                title="Politique offline (kiosk)"
+                title="Pointages hors ligne"
                 hint="Détermine si la borne peut synchroniser des événements capturés hors ligne (visage/NFC)."
               >
                 <SwitcherField
-                  label="Autoriser la sync offline"
+                  label="Accepter les pointages faits hors ligne"
                   description="Accepte les pointages capturés hors connexion"
                   checked={allowOfflineSync}
                   onCheckedChange={setAllowOfflineSync}
                 />
                 <FormField
-                  label="Ancienneté max event offline (min)"
-                  hint="Au-delà de ce délai, la sync offline est rejetée."
+                  label="Ancienneté maximale (min)"
+                  hint="Au-delà de ce délai, le pointage hors ligne est refusé."
                 >
                   <Input
                     type="number"

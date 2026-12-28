@@ -155,7 +155,7 @@ export class KioskQrPunchService {
     // deviceTrust — it stays PENDING until re-login after RH approval.
     const employeeId = user.employeeId;
     if (!employeeId || !user.companyId) {
-      throw new ForbiddenException('Profil employe requis');
+      throw new ForbiddenException('Profil employé requis');
     }
 
     const parsed = parseKioskQrChallengePayload(params.payload);
@@ -180,7 +180,7 @@ export class KioskQrPunchService {
       },
     });
     if (!employee?.branchId || !employee.companyId) {
-      throw new NotFoundException('Employe introuvable ou sans site');
+      throw new NotFoundException('Employé introuvable ou sans site');
     }
     const employeeBranchId = employee.branchId;
     const employeeCompanyId = employee.companyId;
@@ -202,7 +202,7 @@ export class KioskQrPunchService {
       },
     });
     if (!kiosk?.qrEnabled) {
-      throw new ForbiddenException('Pointage QR desactive sur cette borne');
+      throw new ForbiddenException('Pointage QR désactivé sur cette borne');
     }
     if (!kiosk.qrChallengeSecret) {
       throw new BadRequestException('Secret QR borne manquant');
@@ -214,7 +214,7 @@ export class KioskQrPunchService {
       params.scannedAt,
     );
     if (!macOk) {
-      throw new UnauthorizedException('QR code expire ou invalide');
+      throw new UnauthorizedException('QR code expiré ou invalide');
     }
 
     if (params.offlineSync) {
@@ -229,7 +229,7 @@ export class KioskQrPunchService {
         const result = byClient.resultJson as { message?: string; eventType?: string } | null;
         return {
           ok: true as const,
-          message: result?.message ?? 'Pointage deja synchronise',
+          message: result?.message ?? 'Pointage déjà envoyé',
           eventType: result?.eventType ?? 'UNKNOWN',
           occurredAt:
             (result as { occurredAt?: string } | null)?.occurredAt ??
@@ -253,7 +253,7 @@ export class KioskQrPunchService {
     });
 
     if (challenge?.redeemedAt) {
-      throw new ConflictException('QR code deja utilise');
+      throw new ConflictException('QR code déjà utilisé');
     }
 
     const payloadHash = createHash('sha256').update(params.payload.trim()).digest('hex');
@@ -283,7 +283,7 @@ export class KioskQrPunchService {
         if (!existing) throw err;
         challenge = existing;
         if (challenge.redeemedAt) {
-          throw new ConflictException('QR code deja utilise');
+          throw new ConflictException('QR code déjà utilisé');
         }
       }
     } else if (params.clientId && !challenge.clientId) {
@@ -294,7 +294,7 @@ export class KioskQrPunchService {
     }
 
     if (params.scannedAt.getTime() > challenge.expiresAt.getTime()) {
-      throw new BadRequestException('QR code expire');
+      throw new BadRequestException('QR code expiré');
     }
 
     // Claim atomically before recording attendance to avoid double-punch races.
@@ -307,7 +307,7 @@ export class KioskQrPunchService {
       },
     });
     if (claimed.count === 0) {
-      throw new ConflictException('QR code deja utilise');
+      throw new ConflictException('QR code déjà utilisé');
     }
 
     const occurredAt = params.scannedAt;
@@ -395,7 +395,7 @@ export class KioskQrPunchService {
       select: { allowOfflineSync: true, offlineSyncMaxAgeMinutes: true },
     });
     if (settings?.allowOfflineSync === false) {
-      throw new BadRequestException('Synchronisation offline desactivee');
+      throw new BadRequestException('L’envoi des pointages hors ligne est désactivé');
     }
     const maxAgeMinutes = settings?.offlineSyncMaxAgeMinutes ?? 720;
     const ageMs = Date.now() - scannedAt.getTime();
@@ -403,7 +403,7 @@ export class KioskQrPunchService {
       throw new BadRequestException('scannedAt invalide (futur)');
     }
     if (ageMs > maxAgeMinutes * 60_000) {
-      throw new BadRequestException('QR offline trop ancien');
+      throw new BadRequestException('QR code hors ligne trop ancien');
     }
   }
 
@@ -448,7 +448,7 @@ export class KioskQrPunchService {
     );
     const windows = punchCtx.windows;
     if (!windows) {
-      throw new BadRequestException('Horaires de pointage non configures');
+      throw new BadRequestException('Horaires de pointage non configurés.');
     }
 
     const todaysEvents = await this.prisma.timeGateAttendanceEvent.findMany({

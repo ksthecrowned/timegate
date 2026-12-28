@@ -6,9 +6,9 @@ import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { Text } from "../components/ui/Text";
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MessageBox } from "../components/shared/MessageBox";
@@ -277,5 +277,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing[6],
     paddingVertical: Spacing[2],
   },
-  secondaryBtnText: { color: colors.accent, fontWeight: "600" },
+  secondaryBtnText: { color: colors.accentLight, fontWeight: "600" },
 });

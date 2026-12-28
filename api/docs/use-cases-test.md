@@ -39,7 +39,7 @@ Garde-fou : `scripts/test/uc-safety.mjs` lit `/health` et exige `e2eDb: true` (p
 
 Purge si pollution preprod : `bun run cleanup:uc-pollution --dry-run` puis `--confirm`.
 
-Le script [`../scripts/test-use-cases.mjs`](../scripts/test-use-cases.mjs) couvre les UC-01 à UC-20 **côté API uniquement**.
+Le script [`../scripts/test-use-cases.mjs`](../scripts/test-use-cases.mjs) couvre les UC-01 à UC-21 **côté API uniquement**.
 
 | UC | Thème |
 |----|--------|

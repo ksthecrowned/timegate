@@ -47,11 +47,11 @@ export type DashboardChartData = {
 }
 
 export const DASH_SPARK_COLORS = {
-  primary: '#0d9488',
+  primary: '#1273eb',
   red: '#ef4444',
   amber: '#f59e0b',
-  sky: '#0ea5e9',
-  teal: '#14b8a6',
+  sky: '#3b8ff5',
+  teal: '#6fb0ff',
   slate: '#64748b',
 } as const
 

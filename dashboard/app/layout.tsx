@@ -4,10 +4,10 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'TimeGate Admin',
-  description: 'Tableau de bord administrateur TimeGate — HR Software & Time & Attendance',
+  description: 'Tableau de bord administrateur TimeGate — pointage et présence',
   icons: {
-    icon: '/images/logos/timegate-icon-color.png',
-    apple: '/images/logos/timegate-icon-color.png',
+    icon: '/images/logos/timegate-icon-color.png?v=2',
+    apple: '/images/logos/timegate-icon-color.png?v=2',
   },
 }
 

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/ui/Text';
 import { useLocalSearchParams } from 'expo-router';
 
-import { Radius, Spacing } from '@/constants/theme';
+import { Brand, Radius, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { ScreenLayout } from '@/components/ScreenLayout';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
@@ -74,7 +75,7 @@ export default function PayrollDetailScreen() {
         <EmptyState icon="wallet-outline" title={STRINGS.payroll.empty} />
       ) : (
         <>
-          <View style={[styles.hero, { backgroundColor: theme.primary }]}>
+          <View style={[styles.hero, { backgroundColor: Brand.primary }]}>
             <Text style={styles.heroMonth}>
               {STRINGS.payroll.monthLabel(row.year, row.month)}
             </Text>

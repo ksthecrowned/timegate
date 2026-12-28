@@ -13,7 +13,7 @@ export class CountriesService {
   async create(dto: CreateCountryDto) {
     const isoCode = dto.isoCode.trim().toUpperCase();
     const existing = await this.prisma.country.findUnique({ where: { isoCode } });
-    if (existing) throw new ConflictException('Country ISO code already exists');
+    if (existing) throw new ConflictException('Ce code pays existe déjà');
 
     const created = await this.prisma.country.create({
       data: {
@@ -45,7 +45,7 @@ export class CountriesService {
 
   async findOne(id: string) {
     const row = await this.prisma.country.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Country not found');
+    if (!row) throw new NotFoundException('Pays introuvable');
     return this.toApiShape(row);
   }
 
@@ -56,7 +56,7 @@ export class CountriesService {
       const clash = await this.prisma.country.findFirst({
         where: { isoCode, NOT: { id } },
       });
-      if (clash) throw new ConflictException('Country ISO code already exists');
+      if (clash) throw new ConflictException('Ce code pays existe déjà');
     }
     const updated = await this.prisma.country.update({
       where: { id },

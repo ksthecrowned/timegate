@@ -76,7 +76,7 @@ export default function ProductAnalyticsPage() {
       <PageHeader
         breadcrumbs={[
           { label: 'Configuration organisation', href: '/organization' },
-          { label: 'Analytics produit' },
+          { label: 'Statistiques d’usage' },
         ]}
       />
 

@@ -2,15 +2,15 @@ import type { SubscriptionStatus } from '@/lib/timegate/types'
 
 const PLAN_LABELS: Record<string, string> = {
   TRIAL: 'Essai gratuit',
-  STARTER: 'Starter',
+  STARTER: 'Essentiel',
   PRO: 'Pro',
-  ENTERPRISE: 'Enterprise',
+  ENTERPRISE: 'Entreprise',
 }
 
 const UPGRADE_TARGET: Record<string, string> = {
   TRIAL: 'Pro',
   STARTER: 'Pro',
-  PRO: 'Enterprise',
+  PRO: 'Entreprise',
 }
 
 const SOURCE_LABELS: Record<string, string> = {

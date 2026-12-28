@@ -46,6 +46,13 @@ const PAYROLL_TOOL_NAMES = new Set([
   'get_upcoming_pay_dues',
 ]);
 
+/** Module paie masqué par défaut : TIMEGATE_MODULES=payroll pour le rendre au copilote. */
+function isPayrollModuleEnabled(): boolean {
+  return (process.env.TIMEGATE_MODULES ?? '')
+    .split(',')
+    .some((name) => name.trim() === 'payroll');
+}
+
 @Injectable()
 export class AiToolRegistry {
   constructor(
@@ -143,7 +150,7 @@ export class AiToolRegistry {
       },
       {
         name: 'get_kiosk_status',
-        description: 'Statut des kiosks (online/offline)',
+        description: 'État des bornes (en ligne, hors ligne)',
         parameters: {
           type: 'object',
           properties: {
@@ -163,7 +170,7 @@ export class AiToolRegistry {
       },
     ];
 
-    if (user?.role === TimeGateUserRole.ADMIN) {
+    if (user?.role === TimeGateUserRole.ADMIN && isPayrollModuleEnabled()) {
       definitions.push(...this.payrollToolDefinitions());
     }
 
@@ -292,6 +299,9 @@ export class AiToolRegistry {
     if (PAYROLL_TOOL_NAMES.has(name) && user.role !== TimeGateUserRole.ADMIN) {
       throw new ForbiddenException(`Outil réservé aux administrateurs: ${name}`);
     }
+    if (PAYROLL_TOOL_NAMES.has(name) && !isPayrollModuleEnabled()) {
+      throw new ForbiddenException(`Module paie non activé: ${name}`);
+    }
     switch (name) {
       case 'resolve_branch':
         return this.resolveBranch(args, user);
@@ -381,7 +391,7 @@ export class AiToolRegistry {
 
   private async resolveBranch(args: Record<string, unknown>, user: JwtUser) {
     const query = String(args.query ?? '').trim();
-    if (!query) throw new BadRequestException('query requis');
+    if (!query) throw new BadRequestException('Recherche requise');
     const dto = new SearchQueryDto();
     dto.q = query;
     dto.limit = 5;
@@ -597,7 +607,7 @@ export class AiToolRegistry {
 
   private async searchEntities(args: Record<string, unknown>, user: JwtUser) {
     const query = String(args.query ?? '').trim();
-    if (!query) throw new BadRequestException('query requis');
+    if (!query) throw new BadRequestException('Recherche requise');
     const dto = new SearchQueryDto();
     dto.q = query;
     dto.limit = 5;

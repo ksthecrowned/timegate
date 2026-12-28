@@ -36,14 +36,14 @@ export class SubscriptionQuotaService {
     const resolved = await this.subscriptionState.resolveForCompany(companyId);
     if (!resolved?.isOperational) {
       throw new ForbiddenException(
-        'Abonnement inactif. Activez votre abonnement pour ajouter des employes.',
+        'Abonnement inactif. Activez votre abonnement pour ajouter des employés.',
       );
     }
 
     const count = await this.prisma.employee.count({ where: { companyId } });
     if (count + additional > resolved.subscription.maxEmployees) {
       throw new ForbiddenException(
-        `Quota employes atteint (${resolved.subscription.maxEmployees}). Passez a un plan superieur ou activez une cle.`,
+        `Nombre d’employés maximum atteint (${resolved.subscription.maxEmployees}). Passez à une offre supérieure ou activez une clé.`,
       );
     }
   }
@@ -63,7 +63,7 @@ export class SubscriptionQuotaService {
     const count = await this.prisma.timeGateKiosk.count({ where: { companyId } });
     if (count + additional > resolved.subscription.maxKiosks) {
       throw new ForbiddenException(
-        `Quota kiosks atteint (${resolved.subscription.maxKiosks}). Passez a un plan superieur ou activez une cle.`,
+        `Nombre de bornes maximum atteint (${resolved.subscription.maxKiosks}). Passez à une offre supérieure ou activez une clé.`,
       );
     }
 
@@ -100,7 +100,7 @@ export class SubscriptionQuotaService {
     const maxLocations = resolved.subscription.maxLocations ?? 1;
     if (next > maxLocations) {
       throw new ForbiddenException(
-        `Quota lieux atteint (${maxLocations}). Passez a un plan superieur ou activez une cle.`,
+        `Nombre de lieux maximum atteint (${maxLocations}). Passez à une offre supérieure ou activez une clé.`,
       );
     }
   }

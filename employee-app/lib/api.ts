@@ -5,6 +5,7 @@ import { NativeModules } from "react-native";
 import { dispatchLogout } from "./authEvents";
 import { getDeviceInstallId, setDeviceTrust } from "./deviceInstallId";
 import { getPushPlatform } from "./push";
+import type { PlanningCalendarDay } from "./planning";
 import type {
   AttendanceEventRow,
   BreakResumeStatus,
@@ -23,7 +24,6 @@ import type {
   PendingHrItem,
   Profile,
   PunchClaimRow,
-  ShiftAssignment,
   ShiftSwapRequest,
   TimesheetDayRow,
 } from "./types";
@@ -408,33 +408,9 @@ export const employeeApi = {
 
   // ----- Planning -----
   getPlanningCalendar: (query: Record<string, unknown> = {}) =>
-    fetchApi<{
-      from: string;
-      to: string;
-      branchId: string | null;
-      days: Array<{
-        date: string;
-        assignments: ShiftAssignment[];
-        leaves: unknown[];
-        holidays: unknown[];
-      }>;
-    }>(`/planning/calendar${qs(query)}`),
-
-  /**
-   * Returns the current employee's upcoming shift assignments (next 14 days).
-   * Wraps the planning calendar endpoint and flattens `days[].assignments[]`.
-   */
-  getMyShifts: async (params: { from: string; to: string }) => {
-    const res = await fetchApi<{
-      from: string;
-      to: string;
-      branchId: string | null;
-      days: Array<{ date: string; assignments: ShiftAssignment[] }>;
-    }>(`/planning/calendar${qs({ from: params.from, to: params.to })}`);
-    return res.days.flatMap((d) =>
-      (d.assignments ?? []).map((a) => ({ ...a, date: d.date })),
-    );
-  },
+    fetchApi<{ from: string; to: string; branchId: string | null; days: PlanningCalendarDay[] }>(
+      `/planning/calendar${qs(query)}`,
+    ),
 
   // ----- Employees / colleagues -----
   getColleagues: (query: Record<string, unknown> = {}) => {

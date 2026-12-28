@@ -7,7 +7,7 @@ const ReactApexChart = dynamic(() => import('react-apexcharts'), { ssr: false })
 
 export function DashboardStatCardSparkline({
   data,
-  color = '#0d9488',
+  color = '#1273eb',
 }: {
   data: number[]
   color?: string

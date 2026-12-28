@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet } from 'react-native';
+import { Text } from '@/components/ui/Text';
+import { Image } from 'expo-image';
 import { useRouter, usePathname, useNavigation } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { Brand, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { useTheme } from '@/hooks/use-theme';
 import { employeeApi } from '@/lib/api';
@@ -141,8 +143,12 @@ export function AppBar({
             onPress={() => router.push('/')}
             label={STRINGS.a11y.home}
           >
-            <View style={[styles.brandMark, { backgroundColor: theme.primary }]}>
-              <Text style={styles.brandMarkText}>TG</Text>
+            <View style={[styles.brandMark, { backgroundColor: Brand.primary }]}>
+              <Image
+                source={require('@/assets/images/splash-icon.png')}
+                style={styles.brandMarkImage}
+                contentFit="contain"
+              />
             </View>
           </IconButton>
         )}
@@ -274,12 +280,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brandMarkText: {
-    color: '#fff',
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
+  brandMarkImage: { width: 20, height: 20 },
   actionWell: {
     width: 36,
     height: 36,

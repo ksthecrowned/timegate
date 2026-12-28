@@ -11,7 +11,7 @@ export default function CopilotNavButton() {
       type="button"
       data-tour="copilot"
       onClick={toggle}
-      title="TMG Copilot"
+      title="Assistant IA"
       aria-pressed={open}
       className={[
         'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors',
@@ -26,9 +26,9 @@ export default function CopilotNavButton() {
           open ? 'bg-white/20 text-white' : 'bg-primary/15 text-primary dark:text-teal-300',
         ].join(' ')}
       >
-        AI
+        IA
       </span>
-      <span className="hidden sm:inline">Copilot</span>
+      <span className="hidden sm:inline">Assistant IA</span>
     </button>
   )
 }

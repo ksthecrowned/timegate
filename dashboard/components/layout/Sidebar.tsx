@@ -138,7 +138,7 @@ export default function Sidebar() {
             className="flex items-center justify-start rounded-lg focus:outline-none focus:opacity-90"
             aria-label="TimeGate"
           >
-            <OrgLogo variant="full" tone="on-dark" className="max-h-12 w-auto" priority />
+            <OrgLogo variant="full" tone="auto" className="max-h-12 w-auto" priority />
           </Link>
         </div>
 

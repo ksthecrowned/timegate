@@ -16,7 +16,7 @@ audience: agents
 
 - Toujours scoper company + `assertCompanyAccess`
 - Controllers ops + `OperationalAccessGuard`
-- Specs produit : `docs/superpowers/specs/*payroll*` / `*compensation*`
+- Specs produit : `docs/archives/superpowers/specs/*payroll*` / `*compensation*`
 - Hub : `docs/ecosystem/integrations/payroll.md`
 
 ## Anti-patterns

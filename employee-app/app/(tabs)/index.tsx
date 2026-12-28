@@ -1,25 +1,28 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Alert,
   Pressable,
   ActivityIndicator,
 } from 'react-native';
+import { Text } from '@/components/ui/Text';
 import { useRouter } from 'expo-router';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Path } from 'react-native-svg';
 
-import { Spacing, Radius, MinTouchTarget } from '@/constants/theme';
+import { Brand, Spacing, Radius, MinTouchTarget } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { ScreenLayout } from '@/components/ScreenLayout';
 import { TrustedDeviceBanner } from '@/components/TrustedDeviceBanner';
 import { useDeviceTrustPending } from '@/components/PendingDeviceBlock';
-import { Card } from '@/components/ui/Card';
 import { PrimaryCtaButton } from '@/components/ui/PrimaryCtaButton';
 import { useTheme } from '@/hooks/use-theme';
 import { employeeApi } from '@/lib/api';
+import { deriveDayStatus, heroSummary, scheduleSummary } from '@/lib/home-summary';
 import { getMeCached } from '@/lib/meCache';
+import { isModuleEnabled } from '@/lib/modules';
 import {
   getQrOfflineQueueCount,
   syncQrOfflineQueue,
@@ -27,70 +30,10 @@ import {
 import { formatMoney } from '@/lib/money';
 import type { AttendanceEventRow, HomeInsights, Profile } from '@/lib/types';
 
-type DayStatus =
-  | 'not_started'
-  | 'on_site'
-  | 'on_break'
-  | 'done'
-  | 'off'
-  | 'leave'
-  | 'holiday'
-  | 'unknown';
-
 type TodaySchedule = Awaited<ReturnType<typeof employeeApi.getTodaySchedule>>;
-
-type PrimaryAction = {
-  label: string;
-  href: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  sensitive?: boolean;
-};
-
-type Shortcut = {
-  label: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  href: string;
-  sensitive?: boolean;
-};
-
-const shortcuts: Shortcut[] = [
-  {
-    label: STRINGS.home.actionMyHours,
-    icon: 'timer-outline',
-    href: '/timesheets',
-  },
-  {
-    label: STRINGS.home.actionRequestLeave,
-    icon: 'calendar-outline',
-    href: '/leave-request',
-  },
-  {
-    label: STRINGS.home.actionMyPlanning,
-    icon: 'calendar-number-outline',
-    href: '/planning',
-  },
-  {
-    label: STRINGS.home.actionPayroll,
-    icon: 'wallet-outline',
-    href: '/payroll',
-  },
-  {
-    label: STRINGS.home.actionClaims,
-    icon: 'flag-outline',
-    href: '/punch-claims',
-  },
-];
 
 function isoDay(d = new Date()): string {
   return d.toISOString().slice(0, 10);
-}
-
-function formatTime(iso?: string | null): string {
-  if (!iso) return '';
-  if (/^\d{2}:\d{2}/.test(iso)) return iso.slice(0, 5);
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
 function formatHours(minutes: number): string {
@@ -101,42 +44,8 @@ function formatHours(minutes: number): string {
   return `${h} h ${m.toString().padStart(2, '0')}`;
 }
 
-function derivePunchStatus(events: AttendanceEventRow[]): DayStatus {
-  if (events.length === 0) return 'not_started';
-  const sorted = [...events].sort(
-    (a, b) =>
-      new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime(),
-  );
-  const last = sorted[sorted.length - 1];
-  if (last.type === 'CHECK_OUT') return 'done';
-  if (last.type === 'BREAK_START') return 'on_break';
-  if (last.type === 'CHECK_IN' || last.type === 'BREAK_END') return 'on_site';
-  return 'unknown';
-}
-
-function statusLabel(status: DayStatus, schedule: TodaySchedule | null): string {
-  switch (status) {
-    case 'not_started':
-      return STRINGS.home.statusNotStarted;
-    case 'on_site':
-      return STRINGS.home.statusOnSite;
-    case 'on_break':
-      return STRINGS.home.statusOnBreak;
-    case 'done':
-      return STRINGS.home.statusDone;
-    case 'off':
-      return STRINGS.home.statusOff;
-    case 'leave':
-      return schedule?.leaveType
-        ? `${STRINGS.home.statusLeave} · ${schedule.leaveType}`
-        : STRINGS.home.statusLeave;
-    case 'holiday':
-      return schedule?.holidayName
-        ? `${STRINGS.home.statusHoliday} · ${schedule.holidayName}`
-        : STRINGS.home.statusHoliday;
-    default:
-      return STRINGS.home.statusUnknown;
-  }
+function formatDays(days: number): string {
+  return `${days.toLocaleString('fr-FR')} ${days < 2 ? 'jour' : 'jours'}`;
 }
 
 export default function HomeScreen() {
@@ -154,6 +63,7 @@ export default function HomeScreen() {
   const [breakEligible, setBreakEligible] = useState(false);
   const [offlinePending, setOfflinePending] = useState(0);
   const [syncing, setSyncing] = useState(false);
+  const [unread, setUnread] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -161,7 +71,7 @@ export default function HomeScreen() {
     try {
       if (isRefresh) setRefreshing(true);
       const today = isoDay();
-      const [me, leaves, schedule, events, breakStatus, offlineCount, home] =
+      const [me, leaves, schedule, events, breakStatus, offlineCount, home, notifications] =
         await Promise.all([
           getMeCached().catch(() => null),
           employeeApi
@@ -179,6 +89,7 @@ export default function HomeScreen() {
           employeeApi.getBreakResumeStatus().catch(() => null),
           getQrOfflineQueueCount().catch(() => 0),
           employeeApi.getHomeInsights().catch(() => null),
+          employeeApi.getUnreadNotificationCount().catch(() => null),
         ]);
 
       setProfile(me);
@@ -188,6 +99,7 @@ export default function HomeScreen() {
       setBreakEligible(Boolean(breakStatus?.eligible));
       setOfflinePending(offlineCount);
       setInsights(home);
+      setUnread(notifications?.count ?? 0);
     } catch {
       // Soft-fail home metrics
     } finally {
@@ -200,75 +112,15 @@ export default function HomeScreen() {
     void loadData();
   }, [loadData]);
 
-  const dayStatus = useMemo((): DayStatus => {
-    if (breakEligible) return 'on_break';
-    const punchStatus = derivePunchStatus(dayEvents);
-    if (punchStatus !== 'not_started') return punchStatus;
-
-    if (!todaySchedule) return 'unknown';
-    if (todaySchedule.kind === 'leave') return 'leave';
-    if (todaySchedule.kind === 'holiday') return 'holiday';
-    if (!todaySchedule.isWorkDay || todaySchedule.kind === 'off') return 'off';
-    return 'not_started';
-  }, [breakEligible, dayEvents, todaySchedule]);
-
-  const primaryAction: PrimaryAction = useMemo(() => {
-    // PENDING device: never surface punch/break as primary — point to read-only value.
-    if (devicePending) {
-      if (
-        dayStatus === 'leave' ||
-        dayStatus === 'holiday' ||
-        dayStatus === 'off'
-      ) {
-        return {
-          label: STRINGS.home.primaryPlanning,
-          href: '/planning',
-          icon: 'calendar-number-outline',
-        };
-      }
-      return {
-        label: STRINGS.home.primaryAttendance,
-        href: '/attendance',
-        icon: 'time-outline',
-      };
-    }
-    if (breakEligible) {
-      return {
-        label: STRINGS.home.primaryBreak,
-        href: '/break-resume',
-        icon: 'cafe-outline',
-        sensitive: true,
-      };
-    }
-    if (
-      dayStatus === 'leave' ||
-      dayStatus === 'holiday' ||
-      dayStatus === 'off'
-    ) {
-      return {
-        label: STRINGS.home.primaryPlanning,
-        href: '/planning',
-        icon: 'calendar-number-outline',
-      };
-    }
-    if (
-      dayStatus === 'not_started' ||
-      dayStatus === 'on_site' ||
-      dayStatus === 'done'
-    ) {
-      return {
-        label: STRINGS.home.primaryPunch,
-        href: '/qr-punch',
-        icon: 'qr-code-outline',
-        sensitive: true,
-      };
-    }
-    return {
-      label: STRINGS.home.primaryAttendance,
-      href: '/attendance',
-      icon: 'time-outline',
-    };
-  }, [breakEligible, dayStatus, devicePending]);
+  const dayStatus = useMemo(
+    () => (breakEligible ? 'on_break' : deriveDayStatus(dayEvents, todaySchedule)),
+    [breakEligible, dayEvents, todaySchedule],
+  );
+  const hero = useMemo(
+    () => heroSummary(dayStatus, dayEvents, todaySchedule),
+    [dayStatus, dayEvents, todaySchedule],
+  );
+  const canPunch = dayStatus !== 'off' && dayStatus !== 'leave' && dayStatus !== 'holiday';
 
   const handleNavigate = (href: string, sensitive?: boolean) => {
     if (devicePending && sensitive) {
@@ -310,71 +162,123 @@ export default function HomeScreen() {
     }
   };
 
-  const greeting = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return STRINGS.home.greetingMorning;
-    if (hour < 18) return STRINGS.home.greetingAfternoon;
-    return STRINGS.home.greetingEvening;
-  };
+  const greeting =
+    new Date().getHours() < 18 ? STRINGS.home.greetingMorning : STRINGS.home.greetingEvening;
+  const title = profile?.firstName ? `${greeting} ${profile.firstName}` : greeting;
+  const heroValue = loading ? '…' : hero.value;
 
-  const displayName = profile?.firstName
-    ? `${profile.firstName} ${profile.lastName ?? ''}`.trim()
-    : STRINGS.home.welcomeBack;
-
-  const shiftWindow =
-    todaySchedule?.shift?.startTime || todaySchedule?.shift?.endTime
-      ? `${formatTime(todaySchedule.shift?.startTime)} – ${formatTime(todaySchedule.shift?.endTime)}`
-      : '';
-
-  const shiftLine = (() => {
-    if (todaySchedule?.kind === 'leave') {
-      return todaySchedule.leaveType
-        ? `${STRINGS.home.statusLeave} · ${todaySchedule.leaveType}`
-        : STRINGS.home.statusLeave;
-    }
-    if (todaySchedule?.kind === 'holiday') {
-      return todaySchedule.holidayName
-        ? `${STRINGS.home.statusHoliday} · ${todaySchedule.holidayName}`
-        : STRINGS.home.statusHoliday;
-    }
-    if (todaySchedule?.isWorkDay && todaySchedule.shift) {
-      return STRINGS.home.shiftToday(todaySchedule.shift.name, shiftWindow);
-    }
-    return STRINGS.home.noShiftToday;
-  })();
-
-  const primaryBlocked = Boolean(devicePending && primaryAction.sensitive);
+  const tomorrow = scheduleSummary(insights?.tomorrow);
+  const rows = insights
+    ? [
+        {
+          label: STRINGS.home.rowWeek,
+          value: formatHours(insights.week.workedMinutes),
+          href: '/timesheets',
+          alert: insights.week.reviewCount > 0 ? STRINGS.home.reviewAlert : null,
+        },
+        insights.leaveRemaining != null && {
+          label: STRINGS.home.rowLeave,
+          value: formatDays(insights.leaveRemaining),
+          href: '/leave-balances',
+        },
+        tomorrow && { label: STRINGS.home.rowTomorrow, value: tomorrow, href: '/planning' },
+        isModuleEnabled('payroll') && {
+          label: STRINGS.home.actionPayroll,
+          value: insights.latestPayroll
+            ? formatMoney(
+                insights.latestPayroll.net,
+                insights.currencyCode ?? profile?.currencyCode ?? 'XAF',
+              )
+            : STRINGS.home.payrollPreparing,
+          href: '/payroll',
+        },
+      ].filter((row) => !!row)
+    : [];
 
   return (
     <ScreenLayout
-      title={STRINGS.app.name}
-      subtitle={STRINGS.home.appBarSubtitle}
-      showSearch={false}
-      showNotifications
+      showAppBar={false}
       refreshing={refreshing}
       onRefresh={() => void loadData(true)}
     >
       <View testID="home_screen" accessibilityLabel={STRINGS.a11y.home}>
+        <View style={styles.header}>
+          <Image
+            source={require('@/assets/images/logo-g.png')}
+            style={styles.logo}
+            contentFit="contain"
+          />
+          <Text
+            style={[styles.greeting, { color: theme.text }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            accessibilityRole="header"
+          >
+            {title}
+          </Text>
+          <Pressable
+            onPress={() => router.push('/notifications')}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={STRINGS.a11y.notificationsWithCount(unread)}
+            style={({ pressed }) => [styles.bell, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Ionicons name="notifications-outline" size={24} color={theme.text} />
+            {unread > 0 ? (
+              <View style={[styles.bellDot, { borderColor: theme.background }]} />
+            ) : null}
+          </Pressable>
+        </View>
+
         <TrustedDeviceBanner />
 
-        <View
-          style={[styles.hero, { backgroundColor: theme.primary }]}
-          accessibilityRole="summary"
-          accessibilityLabel={`${greeting()} ${displayName}`}
+        <Pressable
+          onPress={() => router.push('/attendance')}
+          accessibilityRole="button"
+          accessibilityLabel={`${hero.label} ${heroValue}`}
+          accessibilityHint={STRINGS.home.primaryAttendance}
+          style={({ pressed }) => [styles.hero, { opacity: pressed ? 0.9 : 1 }]}
         >
-          <Text style={styles.heroGreeting}>{greeting()},</Text>
-          <Text style={styles.heroName}>{displayName}</Text>
-          {profile?.position || profile?.branchName ? (
-            <View style={styles.heroChip}>
-              <Ionicons name="briefcase-outline" size={12} color="#fff" />
-              <Text style={styles.heroChipText}>
-                {[profile.position, profile.branchName]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Text>
-            </View>
-          ) : null}
-        </View>
+          <View style={styles.heroText}>
+            <Text style={styles.heroLabel}>{hero.label}</Text>
+            <Text
+              style={[
+                styles.heroValue,
+                // Une plage horaire ou une phrase est plus longue qu'une heure seule.
+                heroValue.length > 8 && styles.heroValueLong,
+              ]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {heroValue}
+            </Text>
+          </View>
+          {hero.icon === 'checkmark' ? (
+            <Svg width={46} height={36} viewBox="0 0 46 36">
+              <Path
+                d="M5 19l11 11L41 6"
+                fill="none"
+                stroke="#fff"
+                strokeWidth={8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
+          ) : (
+            <Ionicons name={hero.icon} size={40} color="#fff" />
+          )}
+        </Pressable>
+
+        {breakEligible ? (
+          <PrimaryCtaButton
+            testID="home_break_resume_cta"
+            label={STRINGS.home.primaryBreak}
+            onPress={() => handleNavigate('/break-resume', true)}
+            disabled={Boolean(devicePending)}
+            accessibilityHint={devicePending ? STRINGS.a11y.actionBlocked : undefined}
+            style={styles.block}
+          />
+        ) : null}
 
         {offlinePending > 0 ? (
           <Pressable
@@ -411,123 +315,64 @@ export default function HomeScreen() {
           </Pressable>
         ) : null}
 
-        <Card
-          style={styles.todayCard}
-          accessibilityLabel={`${STRINGS.home.todayTitle}. ${statusLabel(dayStatus, todaySchedule)}. ${shiftLine}`}
+        <View style={styles.rows}>
+          {rows.map((row, index) => (
+            <Pressable
+              key={row.href}
+              onPress={() => router.push(row.href as never)}
+              accessibilityRole="button"
+              accessibilityLabel={`${row.label} : ${row.value}`}
+              style={({ pressed }) => [
+                styles.row,
+                {
+                  borderTopColor: theme.border,
+                  borderTopWidth: index === 0 ? 0 : 1,
+                  opacity: pressed ? 0.6 : 1,
+                },
+              ]}
+            >
+              <View style={styles.rowLabelWrap}>
+                <Text style={[styles.rowLabel, { color: theme.textSecondary }]}>{row.label}</Text>
+                {'alert' in row && row.alert ? (
+                  <Text style={[styles.rowAlert, { color: theme.warning }]}>{row.alert}</Text>
+                ) : null}
+              </View>
+              <Text style={[styles.rowValue, { color: theme.text }]}>{row.value}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <Pressable
+          testID="home_leave_cta"
+          onPress={() => router.push('/leave-request')}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.pill,
+            { backgroundColor: Brand.ciel, opacity: pressed ? 0.8 : 1 },
+          ]}
         >
-          <Text style={[styles.todayEyebrow, { color: theme.textSecondary }]}>
-            {STRINGS.home.todayTitle}
+          <Text style={[styles.pillText, { color: Brand.nuit }]}>
+            {STRINGS.home.actionRequestLeave}
           </Text>
-          <Text style={[styles.todayStatus, { color: theme.text }]}>
-            {loading ? '…' : statusLabel(dayStatus, todaySchedule)}
-          </Text>
-          <Text style={[styles.todayShift, { color: theme.textSecondary }]}>
-            {loading ? '…' : shiftLine}
-          </Text>
-          {!loading && insights?.todayTimesheet ? (
-            <Text style={[styles.todayShift, { color: theme.textSecondary }]}>
-              {STRINGS.home.todayHours(
-                formatHours(insights.todayTimesheet.workedMinutes),
-              )}
-            </Text>
-          ) : null}
+        </Pressable>
 
-          <PrimaryCtaButton
-            testID={
-              primaryAction.href === '/qr-punch'
-                ? 'home_qr_punch_cta'
-                : primaryAction.href === '/break-resume'
-                  ? 'home_break_resume_cta'
-                  : 'home_primary_cta'
-            }
-            label={primaryAction.label}
-            onPress={() =>
-              handleNavigate(primaryAction.href, primaryAction.sensitive)
-            }
-            disabled={primaryBlocked}
-            accessibilityHint={
-              primaryBlocked ? STRINGS.a11y.actionBlocked : undefined
-            }
-            contentStyle={styles.primaryCta}
+        {canPunch && !breakEligible ? (
+          <Pressable
+            testID="home_qr_punch_cta"
+            onPress={() => handleNavigate('/qr-punch', true)}
+            accessibilityRole="button"
+            accessibilityHint={devicePending ? STRINGS.a11y.actionBlocked : undefined}
+            style={({ pressed }) => [
+              styles.pill,
+              styles.pillOutline,
+              { borderColor: theme.border, opacity: pressed || devicePending ? 0.6 : 1 },
+            ]}
           >
-            <Ionicons name={primaryAction.icon} size={22} color="#fff" />
-            <Text style={styles.primaryCtaText}>{primaryAction.label}</Text>
-            <Ionicons name="arrow-forward" size={18} color="#fff" />
-          </PrimaryCtaButton>
-        </Card>
-
-        {insights ? (
-          <View style={styles.insightGrid}>
-            <Pressable
-              onPress={() => router.push('/timesheets' as never)}
-              style={[
-                styles.insightCard,
-                styles.insightCardWide,
-                { backgroundColor: theme.surfaceCard, borderColor: theme.border },
-              ]}
-            >
-              <Text style={[styles.insightLabel, { color: theme.textSecondary }]}>
-                {STRINGS.home.actionMyHours}
-              </Text>
-              <Text style={[styles.insightValue, { color: theme.text }]}>
-                {STRINGS.home.weekHours(formatHours(insights.week.workedMinutes))}
-              </Text>
-              {insights.week.reviewCount > 0 ? (
-                <Text style={{ color: theme.warning, marginTop: 4, fontSize: 12 }}>
-                  {STRINGS.home.reviewAlert}
-                </Text>
-              ) : null}
-            </Pressable>
-
-            {insights.leaveRemaining != null ? (
-              <Pressable
-                onPress={() => router.push('/leave-balances' as never)}
-                style={[
-                  styles.insightCard,
-                  styles.insightCardHalf,
-                  { backgroundColor: theme.surfaceCard, borderColor: theme.border },
-                ]}
-              >
-                <Text
-                  style={[styles.insightLabel, { color: theme.textSecondary }]}
-                >
-                  {STRINGS.home.leaveDays}
-                </Text>
-                <Text style={[styles.insightValue, { color: theme.text }]}>
-                  {STRINGS.home.leaveChip(insights.leaveRemaining)}
-                </Text>
-              </Pressable>
-            ) : null}
-
-            <Pressable
-              onPress={() => router.push('/payroll' as never)}
-              style={[
-                styles.insightCard,
-                insights.leaveRemaining != null
-                  ? styles.insightCardHalf
-                  : styles.insightCardWide,
-                { backgroundColor: theme.surfaceCard, borderColor: theme.border },
-              ]}
-            >
-              <Text style={[styles.insightLabel, { color: theme.textSecondary }]}>
-                {STRINGS.home.actionPayroll}
-              </Text>
-              <Text style={[styles.insightValue, { color: theme.text }]}>
-                {insights.latestPayroll
-                  ? STRINGS.home.payrollTeaser(
-                      STRINGS.payroll.monthLabel(
-                        insights.latestPayroll.year,
-                        insights.latestPayroll.month,
-                      ),
-                      formatMoney(
-                        insights.latestPayroll.net,
-                        insights.currencyCode ?? profile?.currencyCode ?? 'XAF',
-                      ),
-                    )
-                  : STRINGS.home.payrollPreparing}
-              </Text>
-            </Pressable>
-          </View>
+            <Ionicons name="qr-code-outline" size={18} color={theme.primary} />
+            <Text style={[styles.pillText, { color: theme.primary }]}>
+              {STRINGS.home.primaryPunch}
+            </Text>
+          </Pressable>
         ) : null}
 
         {insights && insights.pendingHrCount > 0 ? (
@@ -580,83 +425,61 @@ export default function HomeScreen() {
             />
           </Pressable>
         ) : null}
-
-        <View style={styles.shortcuts}>
-          <Text
-            style={[styles.sectionTitle, { color: theme.textSecondary }]}
-            accessibilityRole="header"
-          >
-            {STRINGS.home.quickActions}
-          </Text>
-          {shortcuts.map((action, index) => (
-            <Pressable
-              key={action.href}
-              onPress={() => handleNavigate(action.href, action.sensitive)}
-              accessibilityRole="button"
-              accessibilityLabel={action.label}
-              style={({ pressed }) => [
-                styles.shortcutRow,
-                {
-                  borderBottomColor: theme.border,
-                  borderBottomWidth:
-                    index === shortcuts.length - 1 ? 0 : StyleSheet.hairlineWidth,
-                  opacity: pressed ? 0.7 : 1,
-                },
-              ]}
-            >
-              <Ionicons
-                name={action.icon}
-                size={20}
-                color={theme.primary}
-                style={styles.shortcutIcon}
-              />
-              <Text style={[styles.shortcutLabel, { color: theme.text }]}>
-                {action.label}
-              </Text>
-              <Ionicons
-                name="chevron-forward"
-                size={16}
-                color={theme.textMuted}
-              />
-            </Pressable>
-          ))}
-        </View>
       </View>
     </ScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: {
-    marginHorizontal: Spacing[4],
-    marginTop: Spacing[4],
-    marginBottom: Spacing[3],
-    padding: Spacing[5],
-    borderRadius: Radius.lg,
-  },
-  heroGreeting: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  heroName: {
-    color: '#fff',
-    fontSize: 22,
-    fontWeight: '700',
-    marginTop: 4,
-    marginBottom: 12,
-  },
-  heroChip: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radius.full,
-    alignSelf: 'flex-start',
+    gap: Spacing[3],
+    paddingHorizontal: Spacing[5],
+    paddingTop: Spacing[4],
+    paddingBottom: Spacing[5],
   },
-  heroChipText: { color: '#fff', fontSize: 12, fontWeight: '600' },
+  logo: { width: 34, height: 34 },
+  greeting: { flex: 1, fontSize: 26, fontWeight: '800', letterSpacing: -0.8 },
+  bell: {
+    width: MinTouchTarget,
+    height: MinTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -Spacing[2],
+  },
+  bellDot: {
+    position: 'absolute',
+    top: 9,
+    right: 10,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+    backgroundColor: Brand.corail,
+  },
+  hero: {
+    marginHorizontal: Spacing[4],
+    marginBottom: Spacing[3],
+    paddingVertical: Spacing[6],
+    paddingHorizontal: Spacing[6],
+    borderRadius: 24,
+    backgroundColor: Brand.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing[3],
+  },
+  heroText: { flex: 1 },
+  heroLabel: { color: '#fff', fontSize: 17, fontWeight: '600' },
+  heroValue: {
+    color: '#fff',
+    fontSize: 52,
+    lineHeight: 62,
+    fontWeight: '800',
+    letterSpacing: -2,
+  },
+  heroValueLong: { fontSize: 29, letterSpacing: -0.9 },
+  block: { marginHorizontal: Spacing[4], marginBottom: Spacing[3] },
   offlineBanner: {
     marginHorizontal: Spacing[4],
     marginBottom: Spacing[3],
@@ -670,38 +493,31 @@ const styles = StyleSheet.create({
   },
   offlineTitle: { fontSize: 14, fontWeight: '700' },
   offlineHint: { fontSize: 12, marginTop: 2 },
-  todayCard: {
-    marginHorizontal: Spacing[4],
-    marginBottom: Spacing[2],
-  },
-  todayEyebrow: {
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  todayStatus: {
-    fontSize: 20,
-    fontWeight: '700',
-    marginTop: Spacing[1],
-  },
-  todayShift: {
-    fontSize: 13,
-    marginTop: 4,
-    marginBottom: Spacing[4],
-  },
-  primaryCta: {
-    minHeight: MinTouchTarget + 8,
+  rows: { marginHorizontal: Spacing[6], marginBottom: Spacing[4] },
+  row: {
+    minHeight: 60,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: Spacing[3],
+    paddingVertical: Spacing[3],
   },
-  primaryCtaText: {
-    flex: 1,
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '700',
+  rowLabelWrap: { flexShrink: 1 },
+  rowLabel: { fontSize: 16, fontWeight: '500' },
+  rowAlert: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+  rowValue: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
+  pill: {
+    marginHorizontal: Spacing[4],
+    marginBottom: Spacing[3],
+    minHeight: 56,
+    borderRadius: Radius.full,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing[2],
   },
+  pillOutline: { borderWidth: 1.5 },
+  pillText: { fontSize: 17, fontWeight: '800', letterSpacing: -0.2 },
   noticeRow: {
     marginHorizontal: Spacing[4],
     paddingVertical: Spacing[3],
@@ -714,62 +530,6 @@ const styles = StyleSheet.create({
   noticeText: {
     flex: 1,
     fontSize: 14,
-    fontWeight: '600',
-  },
-  shortcuts: {
-    marginTop: Spacing[4],
-    paddingHorizontal: Spacing[4],
-    paddingBottom: Spacing[2],
-  },
-  insightGrid: {
-    marginHorizontal: Spacing[4],
-    marginTop: Spacing[2],
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing[2],
-  },
-  insightCard: {
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    padding: Spacing[4],
-  },
-  insightCardWide: {
-    width: '100%',
-  },
-  insightCardHalf: {
-    width: '48%',
-    flexGrow: 1,
-  },
-  insightLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  insightValue: {
-    fontSize: 15,
-    fontWeight: '700',
-    marginTop: 6,
-  },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginBottom: Spacing[1],
-  },
-  shortcutRow: {
-    minHeight: MinTouchTarget + 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: Spacing[3],
-  },
-  shortcutIcon: {
-    width: 28,
-  },
-  shortcutLabel: {
-    flex: 1,
-    fontSize: 15,
     fontWeight: '600',
   },
 });

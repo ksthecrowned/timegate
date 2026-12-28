@@ -21,6 +21,7 @@ import { runUc17 } from './test/sections/uc17-punch-windows.mjs'
 import { runUc18 } from './test/sections/uc18-multitenant.mjs'
 import { runUc19 } from './test/sections/uc19-perf.mjs'
 import { runUc20 } from './test/sections/uc20-stress-sectors.mjs'
+import { runUc21 } from './test/sections/uc21-kiosk-security.mjs'
 
 const sections = [
   { name: 'UC-01 Auth & rôles', run: runUc01 },
@@ -44,6 +45,7 @@ const sections = [
   { name: 'UC-18 Multi-tenant agressif', run: runUc18 },
   { name: 'UC-19 Perf smoke', run: runUc19 },
   { name: 'UC-20 Stress multi-secteurs (G)', run: runUc20 },
+  { name: 'UC-21 Sécurité borne', run: runUc21 },
 ]
 
 async function main() {
