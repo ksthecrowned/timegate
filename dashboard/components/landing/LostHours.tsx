@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import styles from './landing.module.css'
 
 const DAYS = 22
@@ -15,11 +15,35 @@ function wedge(x: number, y: number, minutes: number) {
   return `M${x} ${y}V${y - r}A${r} ${r} 0 0 1 ${px.toFixed(2)} ${py.toFixed(2)}Z`
 }
 
+/** Le total glisse vers sa nouvelle valeur au lieu de sauter. */
+function useSmooth(target: number) {
+  const [value, setValue] = useState(target)
+  const current = useRef(target)
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      current.current = target
+      setValue(target)
+      return
+    }
+    const from = current.current
+    const begin = performance.now()
+    let frame = requestAnimationFrame(function step(now) {
+      const t = Math.min(1, (now - begin) / 450)
+      current.current = from + (target - from) * (1 - (1 - t) ** 3)
+      setValue(Math.round(current.current))
+      if (t < 1) frame = requestAnimationFrame(step)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [target])
+  return value
+}
+
 export default function LostHours() {
   const [people, setPeople] = useState(20)
   const [minutes, setMinutes] = useState(15)
 
   const hours = Math.round((people * minutes * DAYS) / 60)
+  const shown = useSmooth(hours)
   const cells = people * DAYS
   const columns = Math.ceil(Math.sqrt(cells * 1.25))
   const rows = Math.ceil(cells / columns)
@@ -30,9 +54,9 @@ export default function LostHours() {
   return (
     <section className={styles.hours} id="retards">
       <div>
-        <h2>Un quart d’heure de retard, ce n’est rien ?</h2>
+        <h2 data-reveal>Un quart d’heure de retard, ce n’est rien ?</h2>
         <p className={styles.total}>
-          <strong>{hours.toLocaleString('fr-FR')}</strong> heures
+          <strong>{shown.toLocaleString('fr-FR')}</strong> heures
         </p>
         <p className={styles.after}>
           payées chaque mois.

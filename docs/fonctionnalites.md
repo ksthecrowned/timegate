@@ -70,7 +70,7 @@ Administrateur (A) et responsable (R). Un compte employé n'y entre pas : il uti
 
 ## Le site public (`dashboard`, page d'accueil)
 
-L'adresse du site ouvre la page de présentation pour un visiteur, et le tableau de bord pour une personne connectée. Contenu : `dashboard/app/bienvenue/page.tsx`. Elle reprend le dépliant : si l'offre change, modifier les deux.
+L'adresse du site ouvre la page de présentation pour un visiteur, et le tableau de bord pour une personne connectée. Contenu : `dashboard/app/bienvenue/page.tsx`. Elle présente le produit et les tarifs de `metier/grille-tarifaire.md` : si un prix change, modifier les deux. L'offre de lancement est un bandeau à part, à retirer avec `LAUNCH_OFFER = false`.
 
 ## La console (`console`), réservée à TimeGate
 

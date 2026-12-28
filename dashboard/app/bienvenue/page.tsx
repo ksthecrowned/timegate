@@ -6,14 +6,20 @@ import Drawing from '@/components/landing/Drawing'
 import LostHours from '@/components/landing/LostHours'
 import Morning from '@/components/landing/Morning'
 import styles from '@/components/landing/landing.module.css'
+import Features from '@/components/landing/Features'
+import Icon from '@/components/landing/icons'
+import PageMotion from '@/components/landing/PageMotion'
+import SiteHeader from '@/components/landing/SiteHeader'
 import { MOTIFS, PORTE, PORTRAITS, VISITE } from '@/components/landing/scenes'
 
-const WHATSAPP = `https://wa.me/242065152374?text=${encodeURIComponent(
-  'Bonjour, je souhaite essayer TimeGate dans mon entreprise.',
-)}`
+/** Bandeau de l’offre de lancement, sous les tarifs. À passer à `false` une fois les deux places prises. */
+const LAUNCH_OFFER = true
+
+const whatsapp = (message: string) => `https://wa.me/242065152374?text=${encodeURIComponent(message)}`
+const DEMO = whatsapp('Bonjour, je souhaite une démonstration de TimeGate.')
 
 const description =
-  'Le pointage par le visage, sur une simple tablette. Vous savez chaque matin qui est là. 30 jours d’essai à Brazzaville.'
+  'Le pointage par le visage, sur une simple tablette. Retards, heures, congés et planning au même endroit, pour un site ou pour vingt.'
 
 export const metadata: Metadata = {
   title: 'TimeGate : qui est vraiment là ce matin ?',
@@ -21,7 +27,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
-    locale: 'fr_CG',
+    locale: 'fr_FR',
     url: '/',
     siteName: 'TimeGate',
     title: 'Qui est vraiment là ce matin ?',
@@ -37,7 +43,38 @@ const GESTURE = [
   { title: 'C’est noté', text: 'TimeGate l’a reconnue. Arrivée : 7 h 52.' },
 ]
 
+/** Prix et limites : `docs/metier/grille-tarifaire.md`. */
+const PLANS = [
+  {
+    name: 'Essentiel',
+    size: 'Jusqu’à 20 employés, un site',
+    price: '15 000',
+    items: ['Une borne, sur votre tablette Android', 'Heures, planning et congés', 'Application pour les employés'],
+    setup: 'Vous installez vous-même, sans frais.',
+  },
+  {
+    name: 'Pro',
+    main: true,
+    size: 'Jusqu’à 100 employés, un site',
+    price: '50 000',
+    items: ['Tout Essentiel', 'Assistant IA', 'Jusqu’à 4 sites, 15 000 FCFA par mois et par site en plus'],
+    setup: 'Installation et formation : 50 000 FCFA avec votre tablette, 110 000 FCFA avec la nôtre.',
+  },
+  {
+    name: 'Entreprise',
+    from: true,
+    size: 'Plus de 100 employés, trois sites compris',
+    price: '220 000',
+    items: ['Tout Pro', 'Autant de sites que nécessaire', 'Aide par téléphone'],
+    setup: 'Installation sur devis, selon vos sites.',
+  },
+]
+
 const QUESTIONS = [
+  {
+    q: 'TimeGate fonctionne-t-il dans mon pays ?',
+    a: 'Oui. Il suffit d’une tablette et d’une connexion. Vous réglez le fuseau horaire de chaque site, vos jours fériés et vos règles de congé.',
+  },
   {
     q: 'Et s’il n’y a plus d’internet ?',
     a: 'La tablette garde les passages par visage et par badge, puis les envoie au retour du réseau. Le code PIN et le QR code, eux, ont besoin de la connexion.',
@@ -55,46 +92,35 @@ const QUESTIONS = [
     a: 'Non. Tout se passe sur la tablette, à l’entrée. L’application est un plus pour ceux qui veulent suivre leurs heures ou demander un congé.',
   },
   {
-    q: 'Combien ça coûte après l’essai ?',
-    a: '50 000 FCFA par mois, jusqu’à 100 employés, application comprise. Les frais d’installation dépendent du matériel et vous sont annoncés avant de commencer.',
+    q: 'Quel matériel faut-il ?',
+    a: 'Une tablette Android et une prise, à l’entrée. Vous utilisez la vôtre ou nous vous en fournissons une.',
   },
 ]
 
 export default function WelcomePage() {
   return (
-    <div className={styles.page}>
+    <div className={styles.page} id="accueil">
       <svg width="0" height="0" className={styles.motifs} aria-hidden>
         <defs dangerouslySetInnerHTML={{ __html: MOTIFS }} />
       </svg>
 
-      <header className={styles.header}>
-        <Link href="/" aria-label="TimeGate, accueil">
-          <BrandLogo variant="full" tone="on-dark" className={styles.logo} priority />
-        </Link>
-        <nav aria-label="Navigation">
-          <a href="#geste">Comment ça marche</a>
-          <a href="#essai">L’essai</a>
-          <a href="#questions">Questions</a>
-          <Link href="/login" className={styles.login}>
-            Se connecter
-          </Link>
-        </nav>
-      </header>
+      <PageMotion pageId="accueil" />
+      <SiteHeader demo={DEMO} />
 
       <main>
         <section className={styles.hero}>
           <div className={styles.heroText}>
             <h1>Qui est vraiment là ce matin ?</h1>
             <p>
-              Vos employés pointent d’un regard, sur une tablette posée à l’entrée. Ni cahier, ni badge. Vous
-              savez qui est là, d’où que vous soyez.
+              Vos employés pointent d’un regard, sur une tablette posée à l’entrée. Retards, heures, congés,
+              planning : tout se met à jour, et vous le voyez d’où que vous soyez.
             </p>
             <div className={styles.actions}>
-              <a href={WHATSAPP} className={styles.primary}>
-                Essayer 30 jours
+              <a href={DEMO} className={styles.primary}>
+                Demander une démonstration
               </a>
-              <a href="#geste" className={styles.secondary}>
-                Voir comment ça marche
+              <a href="#tarifs" className={styles.secondary}>
+                Voir les tarifs
               </a>
             </div>
           </div>
@@ -109,10 +135,10 @@ export default function WelcomePage() {
         <Morning />
 
         <section className={styles.gesture} id="geste">
-          <h2>Regardez. Clignez. Bonne journée.</h2>
+          <h2 data-reveal>Regardez. Clignez. Bonne journée.</h2>
           <ol>
             {GESTURE.map((step, i) => (
-              <li key={step.title}>
+              <li key={step.title} data-reveal style={{ '--d': i * 2 } as React.CSSProperties}>
                 <Drawing content={PORTRAITS[i]} viewBox="0 0 100 100" className={styles.portrait} />
                 <h3>{step.title}</h3>
                 <p>{step.text}</p>
@@ -120,11 +146,17 @@ export default function WelcomePage() {
             ))}
           </ol>
           <div className={styles.rescue}>
-            <p>
-              <strong>Mauvaise lumière ?</strong> Un code PIN ou un QR code font aussi l’affaire.
+            <p data-reveal>
+              <Icon name="pin" className={styles.icon} />
+              <span>
+                <strong>Mauvaise lumière ?</strong> Un code PIN ou un QR code font aussi l’affaire.
+              </span>
             </p>
-            <p>
-              <strong>Plus d’internet ?</strong> La tablette garde le passage et l’envoie au retour du réseau.
+            <p data-reveal>
+              <Icon name="horsLigne" className={styles.icon} />
+              <span>
+                <strong>Plus d’internet ?</strong> La tablette garde le passage et l’envoie au retour du réseau.
+              </span>
             </p>
           </div>
         </section>
@@ -133,20 +165,23 @@ export default function WelcomePage() {
 
         <section className={styles.know}>
           <div className={styles.knowText}>
-            <h2>À 8 h 01, vous savez.</h2>
+            <h2 data-reveal>À 8 h 01, vous savez.</h2>
             <ul>
               <li>
-                <strong>Le matin,</strong> qui est là, qui arrive, qui manque.
+                <Icon name="matin" className={styles.icon} />
+                <span><strong>Le matin,</strong> qui est là, qui arrive, qui manque.</span>
               </li>
               <li>
-                <strong>Le soir,</strong> les heures de chacun, déjà calculées.
+                <Icon name="soir" className={styles.icon} />
+                <span><strong>Le soir,</strong> les heures de chacun, déjà calculées.</span>
               </li>
               <li>
-                <strong>En fin de mois,</strong> le registre en PDF ou en CSV.
+                <Icon name="export" className={styles.icon} />
+                <span><strong>En fin de mois,</strong> le registre en PDF ou en CSV.</span>
               </li>
             </ul>
           </div>
-          <figure>
+          <figure data-reveal>
             <Image
               src="/images/accueil/equipe.webp"
               alt="Écran Équipe du jour : Grâce présente à 7 h 58, Junior en congé, Kevin arrivé avec 25 minutes de retard"
@@ -160,8 +195,10 @@ export default function WelcomePage() {
           </figure>
         </section>
 
+        <Features />
+
         <section className={styles.pocket}>
-          <div className={styles.phones}>
+          <div className={styles.phones} data-reveal>
             {[
               ['app-planning', 'Le planning de la semaine', 375, 760],
               ['app-accueil', 'L’accueil : heure d’arrivée et heures de la semaine', 560, 1149],
@@ -178,7 +215,7 @@ export default function WelcomePage() {
             ))}
           </div>
           <div>
-            <h2>Et eux, dans leur poche.</h2>
+            <h2 data-reveal>Et eux, dans leur poche.</h2>
             <p>
               L’application de vos employés : leurs heures, leur planning, leurs congés à demander sans papier.
               Chacun suit son propre compte, et la fin du mois se passe sans discussion.
@@ -186,32 +223,38 @@ export default function WelcomePage() {
           </div>
         </section>
 
-        <section className={styles.offer} id="essai">
-          <div>
-            <h2>Trente jours pour vous faire un avis.</h2>
-            <p>
-              Nous apportons la tablette, nous installons tout, nous vous appelons chaque semaine. Vous ne payez
-              qu’à la fin.
-            </p>
-            <p className={styles.then}>
-              Pour continuer : <strong>50 000 FCFA par mois</strong>, jusqu’à 100 employés.
-            </p>
+        <section className={styles.pricing} id="tarifs">
+          <h2 data-reveal>Un prix par mois, application comprise.</h2>
+          <div className={styles.plans} data-reveal>
+            {PLANS.map((plan) => (
+              <article key={plan.name} data-main={plan.main || undefined}>
+                <h3>{plan.name}</h3>
+                <p className={styles.size}>{plan.size}</p>
+                <p className={styles.price}>
+                  {plan.from ? <span>À partir de</span> : null}
+                  <strong>{plan.price}</strong> FCFA par mois
+                </p>
+                <ul>
+                  {plan.items.map((item) => (
+                    <li key={item}>
+                      <Icon name="coche" className={styles.check} />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                <p className={styles.setup}>{plan.setup}</p>
+              </article>
+            ))}
           </div>
-          <div className={styles.outcomes}>
-            <div className={styles.yes}>
-              <p>Convaincu ?</p>
-              <strong>
-                25 000 <small>FCFA</small>
-              </strong>
-            </div>
-            <div className={styles.no}>
-              <p>Pas convaincu ?</p>
-              <strong>
-                0 <small>FCFA</small>
-              </strong>
-              <p>Nous reprenons la tablette, sans rancune.</p>
-            </div>
-          </div>
+          {LAUNCH_OFFER ? (
+            <aside className={styles.launch} data-reveal>
+              <p>
+                <strong>Offre de lancement.</strong> Pour nos deux premières entreprises à Brazzaville : 30 jours
+                avec une tablette prêtée et installée. 25 000 FCFA si vous êtes convaincu, rien sinon.
+              </p>
+              <a href={whatsapp('Bonjour, l’offre de lancement de TimeGate m’intéresse.')}>En profiter</a>
+            </aside>
+          ) : null}
         </section>
 
         <section className={styles.questions} id="questions">
@@ -228,27 +271,31 @@ export default function WelcomePage() {
 
         <section className={styles.visit} id="contact">
           <div>
-            <h2>On passe vous voir ?</h2>
+            <h2>On vous montre ?</h2>
             <p>
-              Nous venons avec la tablette, vous essayez vous-même, dans vos bureaux. Nous cherchons nos deux
-              premières entreprises à Brazzaville.
+              En vidéo, où que vous soyez, ou dans vos bureaux quand nous pouvons nous déplacer. Vous essayez
+              vous-même, vous posez vos questions, puis vous décidez.
             </p>
-            <a href={WHATSAPP} className={styles.primary}>
-              Écrire sur WhatsApp
+            <a href={DEMO} className={styles.primary}>
+              <Icon name="message" className={styles.check} /> Écrire sur WhatsApp
             </a>
             <address>
               <span>Styve Maba</span>
-              <a href="tel:+242065152374">+242 06 515 23 74</a>
-              <a href="mailto:kaiserstyve2@gmail.com">kaiserstyve2@gmail.com</a>
+              <a href="tel:+242065152374">
+                <Icon name="telephone" className={styles.check} /> +242 06 515 23 74
+              </a>
+              <a href="mailto:kaiserstyve2@gmail.com">
+                <Icon name="courriel" className={styles.check} /> kaiserstyve2@gmail.com
+              </a>
             </address>
           </div>
-          <Drawing content={VISITE} viewBox="-16 -56 38 58" className={styles.visitor} />
+          <Drawing content={VISITE} viewBox="-16 -56 38 58" className={styles.visitor} reveal />
         </section>
       </main>
 
       <footer className={styles.footer}>
         <BrandLogo variant="full" tone="on-dark" className={styles.logo} />
-        <span>Brazzaville</span>
+        <span>Le pointage de confiance</span>
         <Link href="/privacy">Confidentialité</Link>
         <Link href="/login">Se connecter</Link>
       </footer>
