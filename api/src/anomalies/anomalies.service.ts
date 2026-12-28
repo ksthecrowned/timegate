@@ -11,6 +11,8 @@ import {
 } from '@prisma/client';
 import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
 import { JwtUser } from '../common/decorators/current-user.decorator';
+import { employeeTimeZone, employeeTimeZoneSelect } from '../common/utils/employee-time-zone.util';
+import { dateKeyInTimeZone } from '../common/utils/punch-time.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { employeeSummarySelect, toEmployeeSummary } from '../common/utils/employee-summary.util';
 import { CompanyCapabilitiesService } from '../saas/company-capabilities.service';
@@ -35,6 +37,7 @@ type AnomalyItem = {
   employee?: ReturnType<typeof toEmployeeSummary>;
   workDate: string | null;
   occurredAt: string | null;
+  timeZone?: string;
   title: string;
   detail: string | null;
   href: string;
@@ -126,6 +129,8 @@ export class AnomaliesService {
         {
           status: dto.decision === 'APPROVED' ? 'APPROVED' : 'REJECTED',
           reviewNote: reason,
+          punchTime: dto.punchTime,
+          punchType: dto.punchType,
         },
         user,
       );
@@ -208,7 +213,7 @@ export class AnomaliesService {
         where: { companyId, status: TimeGateAttendanceEventStatus.REVIEW_REQUIRED },
         orderBy: { occurredAt: 'desc' },
         take: 200,
-        include: { employee: { select: employeeSummarySelect } },
+        include: { employee: { select: { ...employeeSummarySelect, ...employeeTimeZoneSelect } } },
       });
       return rows.map((row) => this.toEventItem(row, 'OPEN'));
     }
@@ -222,7 +227,7 @@ export class AnomaliesService {
       },
       orderBy: { updatedAt: 'desc' },
       take: 100,
-      include: { employee: { select: employeeSummarySelect } },
+      include: { employee: { select: { ...employeeSummarySelect, ...employeeTimeZoneSelect } } },
     });
 
     return rows
@@ -245,10 +250,11 @@ export class AnomaliesService {
       createdAt: Date;
       rejectReason: string | null;
       meta: unknown;
-      employee?: Parameters<typeof toEmployeeSummary>[0];
+      employee?: Parameters<typeof toEmployeeSummary>[0] & Parameters<typeof employeeTimeZone>[0];
     },
     status: 'OPEN' | 'RESOLVED',
   ): AnomalyItem {
+    const timeZone = employeeTimeZone(row.employee);
     const meta = this.asRecord(row.meta);
     const type = this.mapEventType(meta?.autoReviewReason);
     return {
@@ -259,8 +265,9 @@ export class AnomaliesService {
       companyId: row.companyId,
       employeeId: row.employeeId,
       employee: toEmployeeSummary(row.employee) ?? undefined,
-      workDate: row.occurredAt.toISOString().slice(0, 10),
+      workDate: dateKeyInTimeZone(row.occurredAt, timeZone),
       occurredAt: row.occurredAt.toISOString(),
+      timeZone,
       title: this.eventTitle(type, row.type),
       detail: typeof meta?.reason === 'string' ? meta.reason : row.rejectReason,
       href: `/attendance/events/${row.id}`,

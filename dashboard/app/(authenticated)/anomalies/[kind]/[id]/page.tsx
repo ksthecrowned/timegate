@@ -104,7 +104,7 @@ export default function AnomalyDetailPage() {
             <DetailRow
               label="Survenue"
               value={
-                item.occurredAt ? formatApiDateTime(item.occurredAt) : '—'
+                item.occurredAt ? formatApiDateTime(item.occurredAt, item.timeZone) : '—'
               }
             />
             <DetailRow label="Détail" value={item.detail ?? '—'} />
@@ -118,7 +118,19 @@ export default function AnomalyDetailPage() {
             />
           </DetailCard>
 
-          {item.status === 'OPEN' && (
+          {item.status === 'OPEN' && item.kind === 'PUNCH_CLAIM' && (
+            <FormCard title="Résolution">
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                La décision se prend sur la réclamation : vous y saisissez l’heure réelle et les heures
+                sont recalculées.
+              </p>
+              <Link href={item.href} className={`${primaryBtnClass} mt-4 inline-flex`}>
+                Traiter la réclamation
+              </Link>
+            </FormCard>
+          )}
+
+          {item.status === 'OPEN' && item.kind !== 'PUNCH_CLAIM' && (
             <FormCard title="Résolution">
               <FormField label="Motif (obligatoire)" required>
                 <Textarea

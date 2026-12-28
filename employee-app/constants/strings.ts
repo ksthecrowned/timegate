@@ -176,12 +176,12 @@ export const STRINGS = {
   },
 
   payroll: {
-    title: 'Ma paie',
-    empty: 'Aucune paie disponible pour le moment',
-    emptyHint: 'Les bulletins apparaissent une fois le cycle verrouillé par les RH.',
+    title: 'Préparation de ma paie',
+    empty: 'Aucun mois disponible pour le moment',
+    emptyHint: 'Un mois apparaît une fois verrouillé par les RH.',
     loading: 'Chargement…',
     gross: 'Brut',
-    net: 'Net',
+    net: 'Avant cotisations et impôt',
     allowances: 'Allocations / HS',
     deductions: 'Retenues',
     base: 'Base',
@@ -189,7 +189,7 @@ export const STRINGS = {
     statusPaid: 'Payée',
     statusPartial: 'Partiellement payée',
     disclaimer:
-      'Montants de préparation TimeGate. La paie réglementaire reste du ressort de votre RH.',
+      'Montants avant cotisations sociales et impôt. Seul le bulletin de paie remis par votre entreprise fait foi.',
     monthLabel: (year: number, month: number) => {
       const d = new Date(Date.UTC(year, month - 1, 1));
       return d.toLocaleDateString('fr-FR', {
@@ -392,7 +392,7 @@ export const STRINGS = {
     myHours: 'Mes heures',
     myHoursDesc: 'Feuilles de temps',
     myPayroll: 'Ma paie',
-    myPayrollDesc: 'Préparation net / brut',
+    myPayrollDesc: 'Montants avant cotisations',
     myClaims: 'Réclamations',
     myClaimsDesc: 'Suivi des demandes',
     pendingHr: 'En attente chez les RH',

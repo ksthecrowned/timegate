@@ -1,6 +1,7 @@
 'use client'
 
 import { formatApiDateTime } from '@/lib/date-utils'
+import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
@@ -29,6 +30,14 @@ import { toSelectOptions } from '@/lib/select-options'
 import type { EmployeeSummary, PayrollLine, PayrollRun } from '@/lib/timegate/types'
 import { employeeDisplayName } from '@/lib/timegate/employee-display'
 import { HttpError } from '@/lib/http'
+
+const RATE_LABELS: Record<string, string> = {
+  overtimeFirst: 'premières heures sup',
+  overtimeNext: 'heures sup',
+  night: 'heures de nuit',
+  restDay: 'jours de repos travaillés',
+  holiday: 'jours fériés travaillés',
+}
 
 function payrollStatusBadge(status: string) {
   const map: Record<string, string> = {
@@ -74,7 +83,7 @@ export default function PayrollRunDetailPage() {
     try {
       setRun(await getPayrollRun(id))
     } catch (err) {
-      setError(err instanceof HttpError ? err.message : 'Paie introuvable.')
+      setError(err instanceof HttpError ? err.message : 'Mois introuvable.')
     } finally {
       setLoading(false)
     }
@@ -105,7 +114,7 @@ export default function PayrollRunDetailPage() {
   async function handleRegenerate() {
     if (
       !window.confirm(
-        'Recalculer ce cycle avec les absences, retards et congés à jour ? Les lignes actuelles seront remplacées.',
+        'Recalculer ce mois avec les absences, retards et congés à jour ? Les lignes actuelles seront remplacées.',
       )
     ) {
       return
@@ -149,11 +158,14 @@ export default function PayrollRunDetailPage() {
     setError('')
     try {
       const res = await exportPayrollRun(id)
-      const blob = new Blob([res.csv], { type: 'text/csv;charset=utf-8' })
+      const bytes = Uint8Array.from(atob(res.xlsx), (c) => c.charCodeAt(0))
+      const blob = new Blob([bytes], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = res.filename || `payroll-${id}.csv`
+      a.download = res.filename
       a.click()
       URL.revokeObjectURL(url)
     } catch (err) {
@@ -168,6 +180,21 @@ export default function PayrollRunDetailPage() {
     setBranchSummaryRefreshKey((k) => k + 1)
   }
 
+  // Majorations non réglées qui touchent vraiment ce mois.
+  const missingRates = useMemo(() => {
+    const names = new Set<string>()
+    for (const line of lines) {
+      const explain = line.explainJson as {
+        missingRates?: string[]
+        extraHours?: { minutes: Record<string, number> }
+      } | null
+      for (const rate of explain?.missingRates ?? []) {
+        if ((explain?.extraHours?.minutes[rate] ?? 0) > 0) names.add(RATE_LABELS[rate] ?? rate)
+      }
+    }
+    return [...names]
+  }, [lines])
+
   const periodLabel = run
     ? `${MONTH_LABELS[run.month - 1] ?? run.month} ${run.year}`
     : '…'
@@ -176,7 +203,7 @@ export default function PayrollRunDetailPage() {
     <div>
       <PageHeader
         breadcrumbs={[
-          { label: 'Cycles de paie', href: '/payroll-runs' },
+          { label: 'Préparation de la paie', href: '/payroll-runs' },
           { label: periodLabel },
         ]}
         action={
@@ -219,7 +246,7 @@ export default function PayrollRunDetailPage() {
                 onClick={() => void handleExport()}
                 className={secondaryBtnClass}
               >
-                Exporter CSV
+                Exporter pour le comptable
               </button>
             </div>
           ) : null
@@ -232,7 +259,7 @@ export default function PayrollRunDetailPage() {
         </div>
       ) : run ? (
         <div className="space-y-6">
-          <DetailCard title={`Paie — ${periodLabel}`}>
+          <DetailCard title={`Préparation de la paie, ${periodLabel}`}>
             <DetailRow label="Période" value={periodLabel} />
             <DetailRow label="Statut" value={payrollStatusBadge(run.status)} />
             <DetailRow label="Créée le" value={formatApiDateTime(run.createdAt)} />
@@ -244,7 +271,24 @@ export default function PayrollRunDetailPage() {
             )}
           </DetailCard>
 
+          {missingRates.length > 0 && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              <p className="font-semibold">Majorations non réglées : {missingRates.join(', ')}</p>
+              <p className="mt-1">
+                Ces heures sont payées au taux normal.{' '}
+                <Link href="/organization/attendance-settings#paie" className="font-medium underline">
+                  Régler les majorations
+                </Link>
+                {run.status === 'DRAFT' ? ', puis cliquez sur « Recalculer ».' : '.'}
+              </p>
+            </div>
+          )}
+
           <PayrollRunMassBanner run={run} />
+
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Montants avant cotisations sociales et impôt. Votre comptable établit la paie et les bulletins à partir de l’export.
+          </p>
 
           {run.status === 'DRAFT' && (
             <PayrollVariableItemsCard

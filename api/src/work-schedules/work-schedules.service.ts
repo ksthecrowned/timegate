@@ -5,6 +5,7 @@ import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
 import { PrismaService } from '../prisma/prisma.service';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { generateDocId } from '../common/utils/doc-id.util';
+import { DEFAULT_TIMESHEET_POLICY } from '../common/utils/timesheet-policy.util';
 import { formatTimeAsIso, toTimeOnlyDate } from '../common/utils/time.util';
 import { CreateWorkScheduleDto, ShiftWeekDayInputDto } from './dto/create-work-schedule.dto';
 import { UpdateWorkScheduleDto } from './dto/update-work-schedule.dto';
@@ -21,6 +22,10 @@ export class WorkSchedulesService {
     this.assertCompanyAccess(user, branch.companyId);
 
     const weekDays = this.normalizeWeekDays(dto.weekDays);
+    const settings = await this.prisma.timeGateSystemSettings.findUnique({
+      where: { companyId: branch.companyId },
+      select: { lateThreshold: true },
+    });
 
     const created = await this.prisma.$transaction(async (tx) => {
       const shift = await tx.shiftType.create({
@@ -31,7 +36,7 @@ export class WorkSchedulesService {
           branchId: branch.id,
           startTime: toTimeOnlyDate(dto.startTime),
           endTime: toTimeOnlyDate(dto.endTime),
-          lateGraceMinutes: dto.lateGraceMinutes ?? 5,
+          lateGraceMinutes: dto.lateGraceMinutes ?? settings?.lateThreshold ?? DEFAULT_TIMESHEET_POLICY.lateGraceMinutes,
           ...mapPunchWindowFields(dto),
         },
       });

@@ -48,8 +48,8 @@ export async function runUc07(ctx) {
   else fail(ctx, 'UC-07 Lignes de paie', String(lines.res.status))
 
   const exportRes = await request(`/payroll-runs/${runId}/export`, { headers: auth })
-  if (exportRes.json?.csv || exportRes.json?.filename) pass(ctx, 'UC-07 Export CSV paie')
-  else fail(ctx, 'UC-07 Export CSV paie', detail(exportRes.json))
+  if (exportRes.json?.xlsx && exportRes.json?.filename?.endsWith('.xlsx')) pass(ctx, 'UC-07 Export Excel')
+  else fail(ctx, 'UC-07 Export Excel', detail(exportRes.json))
 
   const grid = await request('/compensation-grid?page=1&limit=20', { headers: auth })
   if (grid.res.status === 200) pass(ctx, 'UC-07 Grille salariale liste')

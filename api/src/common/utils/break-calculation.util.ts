@@ -2,7 +2,7 @@ import {
   TimeGateAttendanceEventStatus,
   TimeGateAttendanceEventType,
 } from '@prisma/client';
-import { dateToMinutes } from './punch-time.util';
+import { dateToMinutesInTimeZone, minutesSinceOrigin } from './punch-time.util';
 import { ResolvedPunchWindows } from '../../attendance/punch-window.types';
 
 type BreakEvent = {
@@ -16,24 +16,13 @@ export type BreakDeductionResult = {
   breakSurplusMinutes: number;
 };
 
-function diffMinutes(start: Date, end: Date): number {
-  const ms = end.getTime() - start.getTime();
-  if (ms <= 0) return 0;
-  return Math.round(ms / 60_000);
-}
-
-function combineDayAndMinutes(day: Date, minutesFromMidnight: number): Date {
-  const result = new Date(day);
-  result.setHours(Math.floor(minutesFromMidnight / 60), minutesFromMidnight % 60, 0, 0);
-  return result;
-}
-
 /**
  * Lot E — pause auto-déduite + ajustement si reprise (BREAK_END) après fin de plage.
  */
 export function computeBreakDeduction(
   events: BreakEvent[],
   windows: ResolvedPunchWindows | null,
+  timeZone: string,
 ): BreakDeductionResult {
   const accepted = events.filter(
     (e) => e.status === TimeGateAttendanceEventStatus.ACCEPTED,
@@ -53,11 +42,13 @@ export function computeBreakDeduction(
   const breakEndMin = windows?.breakEndMin ?? null;
 
   if (breakEndEvent && breakStartMin != null) {
-    const breakStartAt = combineDayAndMinutes(breakEndEvent.occurredAt, breakStartMin);
-    const actualBreak = diffMinutes(breakStartAt, breakEndEvent.occurredAt);
-    const resumeMin = dateToMinutes(breakEndEvent.occurredAt);
+    // Heures locales de l'entreprise : le serveur, lui, tourne en UTC.
+    const resumeMin = dateToMinutesInTimeZone(breakEndEvent.occurredAt, timeZone);
+    const actualBreak = minutesSinceOrigin(resumeMin, breakStartMin);
+    const plannedBreak = breakEndMin != null ? minutesSinceOrigin(breakEndMin, breakStartMin) : null;
+    const resumedBeforeWindow = actualBreak > 12 * 60;
 
-    if (breakEndMin != null && resumeMin > breakEndMin) {
+    if (plannedBreak != null && !resumedBeforeWindow && actualBreak > plannedBreak) {
       const surplus = Math.max(0, actualBreak - authorizedBreak);
       return { breakMinutes: actualBreak, breakSurplusMinutes: surplus };
     }

@@ -6,6 +6,7 @@ import {
   TimeGateUserRole,
 } from '@prisma/client';
 import { JwtUser } from '../common/decorators/current-user.decorator';
+import { employeeTimeZone, employeeTimeZoneSelect } from '../common/utils/employee-time-zone.util';
 import { generateDocId } from '../common/utils/doc-id.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationRecipientResolver } from './notification-recipient.resolver';
@@ -390,7 +391,14 @@ export class NotificationsService {
   }) {
     const employeeUserId = await this.recipients.resolveEmployeeUserId(params.employeeId);
     const managerIds = await this.recipients.resolveManagers(params.companyId, params.branchId);
+    const timeZone = employeeTimeZone(
+      await this.prisma.employee.findUnique({
+        where: { id: params.employeeId },
+        select: employeeTimeZoneSelect,
+      }),
+    );
     const timeLabel = params.occurredAt.toLocaleTimeString('fr-FR', {
+      timeZone,
       hour: '2-digit',
       minute: '2-digit',
     });

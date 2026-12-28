@@ -94,7 +94,7 @@ export default function EmploymentTypeForm({
               />
             </FormField>
             <SwitcherField
-              label="Inclure dans les cycles de paie"
+              label="Inclure dans la préparation de la paie"
               checked={includeInPayroll}
               onCheckedChange={setIncludeInPayroll}
             />

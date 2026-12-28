@@ -62,6 +62,59 @@ export class UpdateSystemConfigDto {
   @Max(24 * 60)
   minMinutesBetweenShifts?: number;
 
+  /** Préparation de la paie : heures par mois servant au taux horaire. */
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(400)
+  payrollMonthlyHours?: number;
+
+  /** Heures sup du premier palier, par semaine. `null` = un seul taux. */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(80)
+  overtimeFirstHours?: number | null;
+
+  /** Majorations en % (10 = +10 %). `null` = pas réglé. */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(500)
+  overtimeFirstPercent?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(500)
+  overtimeNextPercent?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(500)
+  nightPercent?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(500)
+  restDayPercent?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(500)
+  holidayPercent?: number | null;
+
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  nightStart?: string;
+
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  nightEnd?: string;
+
   @IsOptional()
   @IsBoolean()
   defaultFaceEnabled?: boolean;

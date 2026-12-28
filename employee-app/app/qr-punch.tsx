@@ -103,7 +103,11 @@ async function resolvePunctuality(
     const schedule = await employeeApi.getTodaySchedule();
     if (!schedule.isWorkDay || !schedule.shift) return null;
     if (eventType === 'CHECK_IN') {
-      return computeCheckInPunctuality(occurredAt, schedule.shift.startTime);
+      return computeCheckInPunctuality(
+        occurredAt,
+        schedule.shift.startTime,
+        schedule.shift.lateGraceMinutes ?? undefined,
+      );
     }
     return computeCheckOutPunctuality(occurredAt, schedule.shift.endTime);
   } catch {

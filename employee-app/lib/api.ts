@@ -522,6 +522,8 @@ export const employeeApi = {
         name: string;
         startTime: string | null;
         endTime: string | null;
+        /** Tolérance de retard de l'horaire, en minutes. */
+        lateGraceMinutes?: number | null;
         source: "assignment" | "day_exception" | "employee_default" | "company_default" | null;
       } | null;
       scheduleSource: "assignment" | "day_exception" | "employee_default" | "company_default" | null;

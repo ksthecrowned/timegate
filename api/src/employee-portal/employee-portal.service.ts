@@ -27,7 +27,7 @@ import { FindAttendanceEventsQueryDto } from '../attendance/dto/find-attendance-
 import { PunchClaimsService } from '../punch-claims/punch-claims.service';
 import { CreatePunchClaimDto } from '../punch-claims/dto/punch-claim.dto';
 import { CloudflareR2Service } from '../storage/cloudflare-r2.service';
-import { holidayDateKey } from '../common/utils/holiday-calendar.util';
+import { dateKeyInTimeZone } from '../common/utils/punch-time.util';
 import { TrustedDevicesService } from '../trusted-devices/trusted-devices.service';
 import { TimesheetsService } from '../timesheets/timesheets.service';
 import { FindTimesheetsQueryDto } from '../timesheets/dto/find-timesheets-query.dto';
@@ -325,7 +325,8 @@ export class EmployeePortalService {
     const employeeId = user.employeeId;
     if (!employeeId) throw new ForbiddenException('Aucun profil employé n’est lié à ce compte');
 
-    const date = holidayDateKey(at);
+    const timeZone = await this.punchWindows.timeZoneForEmployee(employeeId);
+    const date = dateKeyInTimeZone(at, timeZone);
     const dayStart = new Date(`${date}T00:00:00.000Z`);
 
     const employee = await this.prisma.employee.findUnique({
@@ -424,6 +425,7 @@ export class EmployeePortalService {
         name: schedule.shiftName ?? 'Shift',
         startTime: schedule.startTime,
         endTime: schedule.endTime,
+        lateGraceMinutes: schedule.lateGraceMinutes ?? null,
         source: schedule.source,
       },
       scheduleSource: schedule.source,
@@ -555,7 +557,7 @@ export class EmployeePortalService {
       latest: data[0] ?? null,
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
       disclaimer:
-        'Montants de préparation TimeGate. La paie réglementaire reste du ressort de votre RH / outil de paie.',
+        'Montants avant cotisations sociales et impôt. Seul le bulletin de paie remis par votre entreprise fait foi.',
     };
   }
 
@@ -586,7 +588,7 @@ export class EmployeePortalService {
     return {
       ...this.toEmployeePayrollLineShape(row),
       disclaimer:
-        'Montants de préparation TimeGate. La paie réglementaire reste du ressort de votre RH / outil de paie.',
+        'Montants avant cotisations sociales et impôt. Seul le bulletin de paie remis par votre entreprise fait foi.',
     };
   }
 

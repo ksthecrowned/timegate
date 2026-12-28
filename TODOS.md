@@ -52,3 +52,6 @@ Pattern cible : passer `page`/`limit` à l’API, utiliser `ListPagination` (ou 
 - [ ] Essai sur la vraie tablette : clignement, photo refusée, hors ligne
 - [ ] Import CSV des employés : proposer aussi l’horaire de travail
 - [x] Statistiques d’usage masquées (module `usage_stats`)
+- [x] Fuseau horaire propre à chaque site, heure saisie à l’approbation d’une réclamation, tolérance de 15 min (migration `20261228120000_site_timezone_and_late_tolerance`)
+- [x] Préparation de la paie : majorations réglables, export Excel pour le comptable, décisions conservées au recalcul (migration `20261228150000_payroll_overtime_rules`)
+- [ ] Paie complète (cotisations, impôt, bulletin) : seulement si deux ou trois clients sont prêts à la payer, avec un comptable partenaire

@@ -14,8 +14,8 @@ import {
   timeDateToMinutes,
   toWeekDay,
   workDateUtcFromOccurredAt,
-  resolveOrgTimeZone,
 } from '../common/utils/punch-time.util';
+import { employeeTimeZone, employeeTimeZoneSelect } from '../common/utils/employee-time-zone.util';
 import { ResolvedPunchWindows } from './punch-window.types';
 
 type ShiftTypeWithWeekDays = ShiftType & {
@@ -31,6 +31,7 @@ export type ResolvedEmployeeSchedule = {
   shiftName: string | null;
   startTime: string | null;
   endTime: string | null;
+  lateGraceMinutes?: number;
 };
 
 function minutesToHm(total: number): string {
@@ -52,7 +53,10 @@ export class PunchWindowService {
   ): Promise<ResolvedEmployeeSchedule> {
     const day = await this.workDayForEmployee(employeeId, at);
     const assignment = await this.findActiveAssignment(employeeId, day);
-    const shiftType = (assignment?.shiftType as ShiftTypeWithWeekDays | undefined) ?? null;
+    const fallback = assignment?.shiftType ? null : await this.resolveFallbackShiftType(employeeId);
+    const shiftType =
+      (assignment?.shiftType as ShiftTypeWithWeekDays | undefined) ?? fallback?.shiftType ?? null;
+    const source = fallback?.source ?? 'assignment';
 
     if (!shiftType) {
       return {
@@ -97,6 +101,7 @@ export class PunchWindowService {
         shiftName: shiftType.shiftName ?? null,
         startTime: minutesToHm(startMin),
         endTime: minutesToHm(endMin),
+        lateGraceMinutes: shiftType.lateGraceMinutes,
       };
     }
 
@@ -117,18 +122,20 @@ export class PunchWindowService {
       );
       return {
         isWorkDay: true,
-        source: 'assignment',
+        source,
         shiftTypeId: shiftType.id,
         shiftName: shiftType.shiftName ?? null,
         startTime: minutesToHm(startMin),
         endTime: minutesToHm(endMin),
+        lateGraceMinutes: shiftType.lateGraceMinutes,
       };
     }
 
-    if (weekDays.length === 0 || !weekDayRow) {
+    // Sans jours cochés, l'horaire vaut tous les jours (même règle que `resolveForEmployee`).
+    if (weekDays.length > 0 && !weekDayRow) {
       return {
         isWorkDay: false,
-        source: 'assignment',
+        source,
         shiftTypeId: shiftType.id,
         shiftName: shiftType.shiftName ?? null,
         startTime: null,
@@ -139,17 +146,18 @@ export class PunchWindowService {
     const { startMin, endMin } = resolveShiftBounds(
       shiftType.startTime,
       shiftType.endTime,
-      weekDayRow.startTime,
-      weekDayRow.endTime,
+      weekDayRow?.startTime,
+      weekDayRow?.endTime,
     );
 
     return {
       isWorkDay: true,
-      source: 'assignment',
+      source,
       shiftTypeId: shiftType.id,
       shiftName: shiftType.shiftName ?? null,
       startTime: minutesToHm(startMin),
       endTime: minutesToHm(endMin),
+      lateGraceMinutes: shiftType.lateGraceMinutes,
     };
   }
 
@@ -162,7 +170,7 @@ export class PunchWindowService {
     let shiftType = (assignment?.shiftType as ShiftTypeWithWeekDays | undefined) ?? null;
 
     if (!shiftType) {
-      shiftType = await this.resolveFallbackShiftType(employeeId);
+      shiftType = (await this.resolveFallbackShiftType(employeeId))?.shiftType ?? null;
       if (!shiftType) return null;
     }
 
@@ -223,7 +231,10 @@ export class PunchWindowService {
   /** assignment → employee.defaultShift → company defaultShiftType */
   private async resolveFallbackShiftType(
     employeeId: string,
-  ): Promise<ShiftTypeWithWeekDays | null> {
+  ): Promise<{
+    shiftType: ShiftTypeWithWeekDays;
+    source: 'employee_default' | 'company_default';
+  } | null> {
     const employee = await this.prisma.employee.findUnique({
       where: { id: employeeId },
       select: {
@@ -233,7 +244,10 @@ export class PunchWindowService {
     });
     if (!employee) return null;
     if (employee.defaultShift) {
-      return employee.defaultShift as ShiftTypeWithWeekDays;
+      return {
+        shiftType: employee.defaultShift as ShiftTypeWithWeekDays,
+        source: 'employee_default',
+      };
     }
     const settings = await this.prisma.timeGateSystemSettings.findUnique({
       where: { companyId: employee.companyId },
@@ -241,7 +255,9 @@ export class PunchWindowService {
         defaultShiftType: { include: { weekDays: true } },
       },
     });
-    return (settings?.defaultShiftType as ShiftTypeWithWeekDays | null) ?? null;
+    return settings?.defaultShiftType
+      ? { shiftType: settings.defaultShiftType as ShiftTypeWithWeekDays, source: 'company_default' }
+      : null;
   }
 
   /**
@@ -261,10 +277,11 @@ export class PunchWindowService {
       include: { shiftType: { include: { weekDays: true } } },
       orderBy: { startDate: 'desc' },
     });
-    if (assignments.length === 0) return [];
+    // Même règle que `resolveForEmployee` : sans affectation, l'horaire habituel s'applique.
+    const fallback = (await this.resolveFallbackShiftType(employeeId))?.shiftType ?? null;
 
     const shiftTypeIds = [
-      ...new Set(assignments.map((a) => a.shiftTypeId).filter(Boolean)),
+      ...new Set([...assignments.map((a) => a.shiftTypeId), fallback?.id].filter(Boolean)),
     ] as string[];
     const exceptions = await this.prisma.timeGateScheduleDayException.findMany({
       where: {
@@ -287,16 +304,14 @@ export class PunchWindowService {
       const covering = assignments.filter((row) =>
         this.coversDate(row.startDate, row.endDate, cursor),
       );
-      if (covering.length === 0) continue;
-
       const singleDay = covering.find((row) =>
         this.isSingleDayAssignment(row.startDate, row.endDate, cursor),
       );
       const bounded = covering.find((row) => row.startDate != null && row.endDate != null);
       const assignment = singleDay ?? bounded ?? covering[0];
-      if (!assignment?.shiftType) continue;
-
-      const shiftType = assignment.shiftType as ShiftTypeWithWeekDays;
+      const shiftType =
+        (assignment?.shiftType as ShiftTypeWithWeekDays | undefined) ?? fallback;
+      if (!shiftType) continue;
       const dayKey = cursor.toISOString().slice(0, 10);
       const exception = exceptionByKey.get(`${shiftType.id}|${dayKey}`);
       if (exception?.isOff) continue;
@@ -309,12 +324,10 @@ export class PunchWindowService {
 
       const weekDay = toWeekDay(cursor);
       const weekDayRow = shiftType.weekDays.find((row) => row.day === weekDay);
-      const isSingle = this.isSingleDayAssignment(
-        assignment.startDate,
-        assignment.endDate,
-        cursor,
-      );
-      if (weekDayRow || isSingle) keys.push(dayKey);
+      const isSingle =
+        assignment != null &&
+        this.isSingleDayAssignment(assignment.startDate, assignment.endDate, cursor);
+      if (weekDayRow || isSingle || shiftType.weekDays.length === 0) keys.push(dayKey);
     }
 
     return keys;
@@ -400,6 +413,7 @@ export class PunchWindowService {
 
     return {
       shiftTypeId: shiftType.id,
+      lateGraceMinutes: shiftType.lateGraceMinutes,
       allowCheckInAfterBreakStart,
       shiftStartMin,
       shiftEndMin,
@@ -427,15 +441,21 @@ export class PunchWindowService {
     return process.env.TIMEGATE_ALLOW_CHECKIN_AFTER_BREAK_START !== '0';
   }
 
-  private async workDayForEmployee(employeeId: string, at: Date): Promise<Date> {
-    const employee = await this.prisma.employee.findUnique({
-      where: { id: employeeId },
-      select: { company: { select: { timeZone: true } } },
-    });
-    return workDateUtcFromOccurredAt(
-      at,
-      resolveOrgTimeZone(employee?.company?.timeZone),
+  /** Fuseau du site de l'employé (voir `employeeTimeZone`). */
+  async timeZoneForEmployee(employeeId: string): Promise<string> {
+    return employeeTimeZone(
+      await this.prisma.employee.findUnique({
+        where: { id: employeeId },
+        select: employeeTimeZoneSelect,
+      }),
     );
+  }
+
+  private async workDayForEmployee(employeeId: string, at: Date): Promise<Date> {
+    // Minuit UTC pile = une date métier déjà résolue, pas un instant à convertir :
+    // à l'ouest de Greenwich, la conversion renverrait la veille.
+    if (at.getTime() % 86_400_000 === 0) return at;
+    return workDateUtcFromOccurredAt(at, await this.timeZoneForEmployee(employeeId));
   }
 
   private async findDayException(shiftTypeId: string, day: Date) {

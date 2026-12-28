@@ -73,7 +73,7 @@ const columns: Column<PayrollRun>[] = [
   },
   {
     key: 'totalsNet',
-    label: 'Net',
+    label: 'Avant cotisations',
     render: (_, row) => (row.totals ? formatMoney(row.totals.net) : '—'),
   },
   {
@@ -126,8 +126,8 @@ export default function PayrollRunsPage() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={[{ label: 'Cycles de paie' }]}
-        action={<AddPageLink href="/payroll-runs/new" label="Nouveau cycle" />}
+        breadcrumbs={[{ label: 'Préparation de la paie' }]}
+        action={<AddPageLink href="/payroll-runs/new" label="Nouveau mois" />}
       />
       <ApiErrorBanner message={error} />
 
@@ -176,7 +176,7 @@ export default function PayrollRunsPage() {
         columns={columns}
         entityLabel="paies"
         tableId="hs-payroll-runs-table"
-        emptyMessage="Aucune paie trouvée pour ce filtre."
+        emptyMessage="Aucun mois trouvé pour ce filtre."
         actions={(row) => <ActionButtons viewHref={`/payroll-runs/${row.id}`} />}
       />
     </div>

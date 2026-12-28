@@ -23,6 +23,7 @@ const emptyState: DayPunchState = {
 
 const dayWindows = (startH: number, endH: number): ResolvedPunchWindows => ({
   shiftTypeId: 'SHIFT-DAY',
+  lateGraceMinutes: 15,
   allowCheckInAfterBreakStart: true,
   shiftStartMin: startH * 60,
   shiftEndMin: endH * 60,
@@ -37,6 +38,7 @@ const dayWindows = (startH: number, endH: number): ResolvedPunchWindows => ({
 
 const nightWindows: ResolvedPunchWindows = {
   shiftTypeId: 'SHIFT-NIGHT',
+  lateGraceMinutes: 15,
   allowCheckInAfterBreakStart: true,
   shiftStartMin: 22 * 60,
   shiftEndMin: 6 * 60,

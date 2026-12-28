@@ -60,7 +60,7 @@ export default function PayrollVariableItemForm({
     <form onSubmit={handleSubmit}>
       <FormCard
         title="Élément variable"
-        hint="Indemnité ou retenue ponctuelle appliquée uniquement à cette paie."
+        hint="Indemnité ou retenue ponctuelle appliquée uniquement à ce mois."
         footer={
           <>
             {onCancel ? (

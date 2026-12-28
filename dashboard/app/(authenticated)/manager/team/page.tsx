@@ -61,11 +61,11 @@ function memberInitials(member: TeamTodayMember): string {
   return `${a}${b}`.toUpperCase() || '?'
 }
 
-function formatLastEvent(iso: string | null): string | null {
+function formatLastEvent(iso: string | null, timeZone?: string): string | null {
   if (!iso) return null
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return null
-  return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone })
 }
 
 const LAST_EVENT_LABELS: Record<string, string> = {
@@ -78,8 +78,9 @@ const LAST_EVENT_LABELS: Record<string, string> = {
 function formatLastEventLine(
   at: string | null,
   type: string | null,
+  timeZone?: string,
 ): string | null {
-  const time = formatLastEvent(at)
+  const time = formatLastEvent(at, timeZone)
   if (!time) return null
   const kind = type ? LAST_EVENT_LABELS[type] : null
   return kind ? `${kind} ${time}` : `dernier pointage ${time}`
@@ -425,6 +426,7 @@ function ManagerTeamView() {
                 const lastLine = formatLastEventLine(
                   member.lastEventAt,
                   member.lastEventType,
+                  member.timeZone,
                 )
                 const metaParts = [
                   member.branch?.name,

@@ -10,8 +10,8 @@ import { findOption } from '@/lib/select-options'
 import type { BranchPayload } from '@/lib/timegate/branches'
 import { listCities } from '@/lib/timegate/cities'
 import { listCountries } from '@/lib/timegate/countries'
-import { timezoneOptions } from '@/lib/timezones'
-import { useEffect, useState } from 'react'
+import { siteTimezoneOptions } from '@/lib/timezones'
+import { useEffect, useMemo, useState } from 'react'
 
 type BranchFormProps = {
   initial?: Partial<BranchPayload>
@@ -20,15 +20,14 @@ type BranchFormProps = {
   onCancel?: () => void
 }
 
-const tzOptions = timezoneOptions()
-
 export default function BranchForm({ initial, submitLabel, onSubmit, onCancel }: BranchFormProps) {
   const { company } = useOrganization()
+  const tzOptions = useMemo(() => siteTimezoneOptions(company?.timeZone), [company?.timeZone])
   const [form, setForm] = useState<BranchPayload>({
     name: initial?.name ?? '',
     branchCode: initial?.branchCode ?? '',
     address: initial?.address ?? '',
-    timezone: initial?.timezone ?? 'Africa/Brazzaville',
+    timezone: initial?.timezone ?? '',
     cityId: initial?.cityId ?? '',
     countryId: initial?.countryId ?? '',
     latitude: initial?.latitude,
@@ -75,7 +74,7 @@ export default function BranchForm({ initial, submitLabel, onSubmit, onCancel }:
         name: form.name.trim(),
         branchCode: form.branchCode?.trim() || undefined,
         address: form.address?.trim() || undefined,
-        timezone: form.timezone?.trim() || undefined,
+        timezone: form.timezone ?? '',
         cityId: form.cityId || undefined,
         countryId: form.countryId || undefined,
         latitude: form.latitude,
@@ -145,12 +144,15 @@ export default function BranchForm({ initial, submitLabel, onSubmit, onCancel }:
               isClearable
             />
           </FormField>
-          <FormField label="Fuseau horaire">
+          <FormField
+            label="Fuseau horaire"
+            hint="Les horaires, les retards et le registre de ce site se lisent à cette heure."
+          >
             <SelectSearch
               instanceId="branch-timezone"
               options={tzOptions}
-              value={findOption(tzOptions, form.timezone ?? 'Africa/Brazzaville')}
-              onChange={(opt) => setForm((f) => ({ ...f, timezone: opt?.value ?? 'Africa/Brazzaville' }))}
+              value={tzOptions.find((o) => o.value === (form.timezone ?? ''))}
+              onChange={(opt) => setForm((f) => ({ ...f, timezone: opt?.value ?? '' }))}
             />
           </FormField>
           <FormField label="Rayon pointage (m)">

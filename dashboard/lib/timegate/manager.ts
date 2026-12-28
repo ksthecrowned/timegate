@@ -23,6 +23,7 @@ export type TeamTodayMember = {
   pendingReviewEvents: number
   lastEventAt: string | null
   lastEventType: string | null
+  timeZone?: string
 }
 
 export type TeamTodayResponse = {
@@ -96,6 +97,7 @@ export type ControlCenterSite = {
   name: string
   type: string | null
   clientLabel: string | null
+  timeZone?: string
   present: number
   onBreak: number
   late: number

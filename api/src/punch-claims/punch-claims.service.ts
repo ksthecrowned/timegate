@@ -5,7 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  CheckinLogType,
   Prisma,
+  TimeGateAttendanceEventSource,
+  TimeGateAttendanceEventStatus,
+  TimeGateAttendanceEventType,
   TimeGatePunchClaimStatus,
   TimeGatePunchClaimType,
   TimeGateTimesheetDayStatus,
@@ -22,12 +26,27 @@ import {
   ReviewPunchClaimDto,
 } from './dto/punch-claim.dto';
 import { AuditTrailService } from '../audit/audit-trail.service';
+import { PunchWindowService } from '../attendance/punch-window.service';
+import { AttendanceDaysService } from '../attendance/attendance-days.service';
+import { TimesheetsService } from '../timesheets/timesheets.service';
+import {
+  dateToMinutesInTimeZone,
+  isOvernightShift,
+  punchEventBoundsForWorkDate,
+  zonedDateTime,
+} from '../common/utils/punch-time.util';
+
+const formatMinutes = (minutes: number) =>
+  `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
 @Injectable()
 export class PunchClaimsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditTrail: AuditTrailService,
+    private readonly punchWindows: PunchWindowService,
+    private readonly timesheets: TimesheetsService,
+    private readonly attendanceDays: AttendanceDaysService,
   ) {}
 
   async findAll(query: FindPunchClaimsQueryDto, user: JwtUser) {
@@ -83,7 +102,19 @@ export class PunchClaimsService {
     if (user.role === TimeGateUserRole.EMPLOYEE && user.employeeId !== row.employeeId) {
       throw new ForbiddenException('Accès refusé');
     }
-    return this.toApiShape(row);
+    const day = await this.loadDay(row);
+    const clock = (at?: Date | null) =>
+      at ? formatMinutes(dateToMinutesInTimeZone(at, day.timeZone)) : null;
+    return {
+      ...this.toApiShape(row),
+      day: {
+        timeZone: day.timeZone,
+        shiftStart: day.windows ? formatMinutes(day.windows.shiftStartMin) : null,
+        shiftEnd: day.windows ? formatMinutes(day.windows.shiftEndMin) : null,
+        checkIn: clock(day.checkIn?.occurredAt),
+        checkOut: clock(day.checkOut?.occurredAt),
+      },
+    };
   }
 
   async createForEmployee(user: JwtUser, dto: CreatePunchClaimDto) {
@@ -154,6 +185,9 @@ export class PunchClaimsService {
       throw new BadRequestException('Indiquez le motif du refus');
     }
 
+    // Avant de clore la réclamation : si l'heure est refusée, elle reste ouverte.
+    const correction = dto.status === 'APPROVED' ? await this.applyCorrection(row, dto, user) : null;
+
     const updated = await this.prisma.timeGatePunchClaim.update({
       where: { id },
       data: {
@@ -172,6 +206,13 @@ export class PunchClaimsService {
       },
     });
 
+    if (dto.status === 'APPROVED') {
+      const day = row.workDate.toISOString().slice(0, 10);
+      const range = { from: day, to: day, employeeId: row.employeeId, companyId: row.companyId };
+      await this.timesheets.recalculate(range, user);
+      await this.attendanceDays.recalculate(range, user);
+    }
+
     await this.auditTrail.record({
       userId: user.sub,
       companyId: row.companyId,
@@ -182,10 +223,166 @@ export class PunchClaimsService {
       reason: dto.reviewNote?.trim() || null,
       before: { status: row.status },
       after: { status: updated.status },
-      extra: { anomalyKind: 'PUNCH_CLAIM', claimType: row.type },
+      extra: { anomalyKind: 'PUNCH_CLAIM', claimType: row.type, ...(correction ? { correction } : {}) },
     });
 
     return this.toApiShape(updated);
+  }
+
+  /** La journée concernée telle que les calculs la voient : horaire, fuseau du site, passages acceptés. */
+  private async loadDay(claim: { employeeId: string; workDate: Date }) {
+    const dateKey = claim.workDate.toISOString().slice(0, 10);
+    const timeZone = await this.punchWindows.timeZoneForEmployee(claim.employeeId);
+    const windows = await this.punchWindows.resolveForEmployee(claim.employeeId, claim.workDate);
+    const overnight = Boolean(
+      windows && isOvernightShift(windows.shiftStartMin, windows.shiftEndMin),
+    );
+    const bounds = punchEventBoundsForWorkDate(dateKey, timeZone, overnight);
+    const events = await this.prisma.timeGateAttendanceEvent.findMany({
+      where: {
+        employeeId: claim.employeeId,
+        status: TimeGateAttendanceEventStatus.ACCEPTED,
+        // Poste de nuit : de midi à midi, pour ne mordre ni sur la veille ni sur le soir suivant.
+        occurredAt: overnight
+          ? {
+              gte: zonedDateTime(dateKey, 12 * 60, timeZone),
+              lt: zonedDateTime(dateKey, 36 * 60, timeZone),
+            }
+          : { gte: bounds.start, lte: bounds.end },
+      },
+      orderBy: { occurredAt: 'asc' },
+    });
+    const checkIn = events.find((e) => e.type === TimeGateAttendanceEventType.CHECK_IN);
+    const checkOut = events.filter((e) => e.type === TimeGateAttendanceEventType.CHECK_OUT).at(-1);
+
+    return { dateKey, timeZone, windows, overnight, checkIn, checkOut };
+  }
+
+  /**
+   * Enregistre le passage que le responsable reconnaît, comme s'il avait eu lieu :
+   * toutes les règles (heures, retard, pause) s'appliquent ensuite normalement.
+   */
+  private async applyCorrection(
+    claim: { id: string; companyId: string; employeeId: string; workDate: Date; type: TimeGatePunchClaimType },
+    dto: ReviewPunchClaimDto,
+    user: JwtUser,
+  ) {
+    if (claim.type === TimeGatePunchClaimType.BREAK_NOT_TAKEN) return null;
+
+    const eventType =
+      claim.type === TimeGatePunchClaimType.OTHER && dto.punchType
+        ? TimeGateAttendanceEventType[dto.punchType]
+        : TimeGateAttendanceEventType.CHECK_OUT;
+
+    const { dateKey, timeZone, overnight, checkIn, checkOut } = await this.loadDay(claim);
+
+    if (!dto.punchTime) {
+      if (claim.type === TimeGatePunchClaimType.OTHER && !dto.punchType) return null;
+      if (claim.type === TimeGatePunchClaimType.EARLY_DEPARTURE && checkOut) return null;
+      throw new BadRequestException('Indiquez l’heure réelle du passage');
+    }
+
+    const [hours, minutes] = dto.punchTime.split(':').map(Number);
+    let atMin = hours * 60 + minutes;
+    if (overnight && atMin < 12 * 60) atMin += 24 * 60;
+    const occurredAt = zonedDateTime(dateKey, atMin, timeZone);
+
+    if (occurredAt > new Date()) {
+      throw new BadRequestException('Cette heure n’est pas encore passée');
+    }
+    if (eventType === TimeGateAttendanceEventType.CHECK_OUT) {
+      if (!checkIn) {
+        throw new BadRequestException(
+          'Aucune arrivée ce jour-là : corrigez les heures sur la feuille de temps',
+        );
+      }
+      if (occurredAt <= checkIn.occurredAt) {
+        throw new BadRequestException('Le départ doit être après l’arrivée');
+      }
+    } else if (checkOut && occurredAt >= checkOut.occurredAt) {
+      throw new BadRequestException('L’arrivée doit être avant le départ');
+    }
+
+    const logType =
+      eventType === TimeGateAttendanceEventType.CHECK_IN ? CheckinLogType.IN : CheckinLogType.OUT;
+    const existing = eventType === TimeGateAttendanceEventType.CHECK_IN ? checkIn : checkOut;
+
+    if (existing) {
+      const previous = existing.occurredAt.toISOString();
+      const meta =
+        existing.meta && typeof existing.meta === 'object' && !Array.isArray(existing.meta)
+          ? existing.meta
+          : {};
+      await this.prisma.$transaction([
+        this.prisma.timeGateAttendanceEvent.update({
+          where: { id: existing.id },
+          data: {
+            occurredAt,
+            meta: { ...meta, correctedByClaimId: claim.id, previousOccurredAt: previous },
+          },
+        }),
+        this.prisma.employeeCheckin.updateMany({
+          where: { employeeId: claim.employeeId, time: existing.occurredAt, logType },
+          data: { time: occurredAt },
+        }),
+      ]);
+      return { type: eventType, occurredAt: occurredAt.toISOString(), previous };
+    }
+
+    const employee = await this.prisma.employee.findUniqueOrThrow({
+      where: { id: claim.employeeId },
+      select: { employeeName: true, firstName: true, lastName: true, branchId: true },
+    });
+    // Le passage se rattache à la borne du jour, sinon à celle de la branche.
+    const reference = checkIn ?? checkOut;
+    const kiosk =
+      reference ??
+      (await this.prisma.timeGateKiosk
+        .findFirst({
+          where: {
+            companyId: claim.companyId,
+            ...(employee.branchId ? { branchId: employee.branchId } : {}),
+          },
+          select: { id: true, branchId: true },
+        })
+        .then((k) => (k ? { kioskId: k.id, branchId: k.branchId } : null)));
+    if (!kiosk) {
+      throw new BadRequestException(
+        'Aucune borne sur cette branche : corrigez les heures sur la feuille de temps',
+      );
+    }
+
+    const checkinId = generateDocId('CHK');
+    await this.prisma.$transaction([
+      this.prisma.employeeCheckin.create({
+        data: {
+          id: checkinId,
+          employeeId: claim.employeeId,
+          employeeName:
+            `${employee.firstName ?? ''} ${employee.lastName ?? ''}`.trim() || employee.employeeName,
+          logType,
+          time: occurredAt,
+          deviceId: kiosk.kioskId,
+        },
+      }),
+      this.prisma.timeGateAttendanceEvent.create({
+        data: {
+          id: generateDocId('AEV'),
+          companyId: claim.companyId,
+          branchId: kiosk.branchId,
+          kioskId: kiosk.kioskId,
+          employeeId: claim.employeeId,
+          source: TimeGateAttendanceEventSource.MANUAL,
+          type: eventType,
+          status: TimeGateAttendanceEventStatus.ACCEPTED,
+          occurredAt,
+          verificationRef: checkinId,
+          idempotencyKey: `claim:${claim.id}`,
+          meta: { claimId: claim.id, addedByUserId: user.sub },
+        },
+      }),
+    ]);
+    return { type: eventType, occurredAt: occurredAt.toISOString(), previous: null };
   }
 
   private resolveCompanyFilter(user?: JwtUser): string | undefined {

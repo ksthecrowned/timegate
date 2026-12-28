@@ -73,7 +73,7 @@ const PLANS = [
 const QUESTIONS = [
   {
     q: 'TimeGate fonctionne-t-il dans mon pays ?',
-    a: 'Oui. Il suffit d’une tablette et d’une connexion. Vous réglez le fuseau horaire de chaque site, vos jours fériés et vos règles de congé.',
+    a: 'Oui. Il suffit d’une tablette et d’une connexion. Vous réglez votre fuseau horaire, vos jours fériés et vos règles de congé.',
   },
   {
     q: 'Et s’il n’y a plus d’internet ?',

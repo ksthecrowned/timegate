@@ -16,6 +16,7 @@ import {
 } from '../common/utils/punch-time.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { employeeTimeZone, employeeTimeZoneSelect } from '../common/utils/employee-time-zone.util';
 import { PunchWindowService } from './punch-window.service';
 
 const SHIFT_START_GRACE_MINUTES = 15;
@@ -44,13 +45,13 @@ export class ActionableNotificationsCronService {
         employeeName: true,
         firstName: true,
         lastName: true,
-        company: { select: { timeZone: true } },
+        ...employeeTimeZoneSelect,
       },
     });
 
     let sent = 0;
     for (const employee of employees) {
-      const timeZone = resolveOrgTimeZone(employee.company?.timeZone);
+      const timeZone = employeeTimeZone(employee);
       const dateKey = dateKeyInTimeZone(now, timeZone);
       const atMin = dateToMinutesInTimeZone(now, timeZone);
       const bounds = dayBoundsForDateKeyInTimeZone(dateKey, timeZone);
@@ -168,14 +169,14 @@ export class ActionableNotificationsCronService {
         companyId: true,
         branchId: true,
         locationId: true,
-        location: { select: { name: true } },
+        location: { select: { name: true, timeZone: true, branch: { select: { timeZone: true } } } },
         company: { select: { timeZone: true } },
       },
     });
 
     let sent = 0;
     for (const mission of missions) {
-      const timeZone = resolveOrgTimeZone(mission.company?.timeZone);
+      const timeZone = employeeTimeZone({ homeLocation: mission.location, company: mission.company });
       const dateKey = dateKeyInTimeZone(now, timeZone);
       const atMin = dateToMinutesInTimeZone(now, timeZone);
       if (atMin < 10 * 60) continue;

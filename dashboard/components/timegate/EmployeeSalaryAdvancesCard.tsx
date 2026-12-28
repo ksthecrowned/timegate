@@ -107,7 +107,7 @@ export default function EmployeeSalaryAdvancesCard({
       <div className={bare ? 'pt-1' : 'px-4 pt-4 md:px-5'}>
         <ApiErrorBanner message={error} />
         <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-          Une avance versée est retenue automatiquement sur le prochain cycle de paie (brouillon /
+          Une avance versée est retenue automatiquement à la prochaine préparation de la paie (brouillon /
           recalcul).
         </p>
       </div>

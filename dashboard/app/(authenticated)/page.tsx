@@ -78,7 +78,7 @@ export default function DashboardPage() {
         { href: '/manager/inbox', label: 'À traiter', icon: 'fa-inbox' },
         { href: '/attendance/days', label: 'Registre de présence', icon: 'fa-calendar-day' },
         { href: '/timesheets', label: 'Feuilles de temps', icon: 'fa-file-lines' },
-        { href: '/payroll-runs', label: 'Cycles de paie', icon: 'fa-money-bill-wave' },
+        { href: '/payroll-runs', label: 'Préparation de la paie', icon: 'fa-money-bill-wave' },
         { href: '/leaves', label: 'Demandes de congé', icon: 'fa-plane-departure' },
         { href: '/branches', label: 'Branches', icon: 'fa-building' },
         { href: '/kiosks', label: 'Bornes', icon: 'fa-tablet-screen-button' },
@@ -297,7 +297,7 @@ export default function DashboardPage() {
                 </p>
               ) : (
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Aucun cycle de paie verrouillé ou payé
+                  Aucun mois verrouillé ou payé
                 </p>
               )}
             </div>
@@ -305,7 +305,7 @@ export default function DashboardPage() {
               href={home.payrollMass ? `/payroll-runs/${home.payrollMass.runId}` : '/payroll-runs'}
               className="text-xs font-medium text-primary hover:underline dark:text-accent"
             >
-              Voir les cycles
+              Voir les mois
             </Link>
           </div>
 
@@ -317,7 +317,7 @@ export default function DashboardPage() {
               </p>
             </div>
             <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/50">
-              <p className="text-xs text-slate-500 dark:text-slate-400">Net</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Avant cotisations et impôt</p>
               <p className="mt-1 text-xl font-semibold text-slate-900 dark:text-white">
                 {formatMoney(home.payrollMass?.totalNet)}
               </p>

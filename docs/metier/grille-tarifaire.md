@@ -85,7 +85,7 @@ Ces points figuraient dans l'ancienne grille et n'existent pas encore :
 - disponibilité garantie de 99,5 % ;
 - export en temps réel vers un entrepôt de données.
 
-La paie est construite mais masquée : ne pas la vendre avant de l'avoir éprouvée chez un client.
+Le module « Préparation de la paie » est construit mais masqué. Ne jamais le vendre comme une paie : il ne calcule ni cotisations, ni impôt, ni bulletin. À éprouver chez un client avant de le proposer.
 
 ## À décider
 

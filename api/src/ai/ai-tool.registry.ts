@@ -182,7 +182,7 @@ export class AiToolRegistry {
       {
         name: 'get_payroll_mass',
         description:
-          'Masse salariale (brut/net + détail) d’un mois donné ou du dernier cycle figé. ADMIN uniquement.',
+          'Préparation de la paie : masse salariale brute et total avant cotisations et impôt (le champ net n’est pas un salaire net légal), pour un mois donné ou le dernier cycle figé. ADMIN uniquement.',
         parameters: {
           type: 'object',
           properties: {
@@ -237,7 +237,7 @@ export class AiToolRegistry {
       {
         name: 'compare_payroll_months',
         description:
-          'Compare la masse salariale de deux mois (écarts brut/net). ADMIN uniquement.',
+          'Compare la masse salariale de deux mois (écarts brut et avant cotisations). ADMIN uniquement.',
         parameters: {
           type: 'object',
           properties: {
@@ -669,7 +669,7 @@ export class AiToolRegistry {
     if (!run) {
       return {
         data: { found: false, message: 'Aucun cycle de paie figé trouvé pour cette période.' },
-        sources: [{ label: 'Cycles de paie', href: '/payroll-runs' }],
+        sources: [{ label: 'Préparation de la paie', href: '/payroll-runs' }],
       };
     }
     return {
@@ -687,7 +687,7 @@ export class AiToolRegistry {
     if (!run) {
       return {
         data: { found: false, message: 'Aucun cycle de paie trouvé pour cette période.' },
-        sources: [{ label: 'Cycles de paie', href: '/payroll-runs' }],
+        sources: [{ label: 'Préparation de la paie', href: '/payroll-runs' }],
       };
     }
 
@@ -779,7 +779,7 @@ export class AiToolRegistry {
 
     return {
       data: { dueSoon, overdue, dueSoonCount: dueSoon.length, overdueCount: overdue.length },
-      sources: [{ label: 'Cycles de paie', href: '/payroll-runs' }],
+      sources: [{ label: 'Préparation de la paie', href: '/payroll-runs' }],
     };
   }
 
@@ -808,7 +808,7 @@ export class AiToolRegistry {
         })),
         total: result.meta.total,
       },
-      sources: [{ label: 'Cycles de paie', href: '/payroll-runs' }],
+      sources: [{ label: 'Préparation de la paie', href: '/payroll-runs' }],
     };
   }
 
@@ -862,7 +862,7 @@ export class AiToolRegistry {
     if (!run) {
       return {
         data: { found: false, message: 'Aucun cycle de paie trouvé pour cette période.' },
-        sources: [{ label: 'Cycles de paie', href: '/payroll-runs' }],
+        sources: [{ label: 'Préparation de la paie', href: '/payroll-runs' }],
       };
     }
 
@@ -876,7 +876,7 @@ export class AiToolRegistry {
       if (!branch || branch.companyId !== this.requireCompanyId(user)) {
         return {
           data: { found: false, message: 'Branche introuvable pour cette organisation.' },
-          sources: [{ label: 'Cycles de paie', href: `/payroll-runs/${run.id}` }],
+          sources: [{ label: 'Préparation de la paie', href: `/payroll-runs/${run.id}` }],
         };
       }
     }
@@ -1050,7 +1050,7 @@ export class AiToolRegistry {
 
     return {
       data: { days, total: lines.length, dues },
-      sources: [{ label: 'Cycles de paie', href: '/payroll-runs' }],
+      sources: [{ label: 'Préparation de la paie', href: '/payroll-runs' }],
     };
   }
 }

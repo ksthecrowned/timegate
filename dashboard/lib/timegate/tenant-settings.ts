@@ -1,7 +1,20 @@
 import { http } from '@/lib/http'
 import type { SystemConfig, TenantAttendanceSettings } from '@/lib/timegate/types'
 
-export type TenantAttendanceSettingsPayload = {
+export type PayrollRules = Pick<
+  SystemConfig,
+  | 'payrollMonthlyHours'
+  | 'overtimeFirstHours'
+  | 'overtimeFirstPercent'
+  | 'overtimeNextPercent'
+  | 'nightPercent'
+  | 'restDayPercent'
+  | 'holidayPercent'
+  | 'nightStart'
+  | 'nightEnd'
+>
+
+export type TenantAttendanceSettingsPayload = PayrollRules & {
   defaultShiftTypeId?: string | null
   timesheetRoundingMinutes?: number
   overtimeAlertThresholdMinutes?: number

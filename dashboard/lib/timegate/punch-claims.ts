@@ -26,11 +26,19 @@ export type PunchClaim = {
   createdAt: string
   updatedAt: string
   employee?: EmployeeSummary
+  /** Journée concernée, à l'heure du site (fiche détaillée uniquement). */
+  day?: {
+    timeZone: string
+    shiftStart: string | null
+    shiftEnd: string | null
+    checkIn: string | null
+    checkOut: string | null
+  }
 }
 
 export const PUNCH_CLAIM_TYPE_LABELS: Record<PunchClaimType, string> = {
   EARLY_DEPARTURE: 'Départ anticipé',
-  MISSED_CHECKOUT: 'Oubli check-out',
+  MISSED_CHECKOUT: 'Oubli du départ',
   BREAK_NOT_TAKEN: 'Pause non prise',
   OTHER: 'Autre',
 }
@@ -41,7 +49,12 @@ export function getPunchClaim(id: string) {
 
 export function reviewPunchClaim(
   id: string,
-  body: { status: 'APPROVED' | 'REJECTED'; reviewNote?: string },
+  body: {
+    status: 'APPROVED' | 'REJECTED'
+    reviewNote?: string
+    punchTime?: string
+    punchType?: 'CHECK_IN' | 'CHECK_OUT'
+  },
 ) {
   return http.patch<PunchClaim>(`/punch-claims/${id}/review`, body)
 }

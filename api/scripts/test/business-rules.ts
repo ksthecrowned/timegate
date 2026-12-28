@@ -1,0 +1,374 @@
+/**
+ * Règles métier vendues aux clients, vérifiées sur des cas dont le résultat est connu.
+ * Usage (après `nest build`, sur une base de test) : DATABASE_URL=… bun scripts/test/business-rules.ts
+ */
+import { NestFactory } from '@nestjs/core'
+import { AppModule } from '../../dist/app.module.js'
+import { PrismaService } from '../../dist/prisma/prisma.service.js'
+import { TimesheetsService } from '../../dist/timesheets/timesheets.service.js'
+import { AttendanceDaysService } from '../../dist/attendance/attendance-days.service.js'
+import { ExportAttendanceDaysQueryDto } from '../../dist/attendance/dto/export-attendance-days-query.dto.js'
+import { LeavesService } from '../../dist/leaves/leaves.service.js'
+import { LeaveBalancesService } from '../../dist/leaves/leave-balances.service.js'
+import { PunchCronService } from '../../dist/attendance/punch-cron.service.js'
+import { EmployeeContractCronService } from '../../dist/employees/employee-contract-cron.service.js'
+import { FaceRecognitionLogsService } from '../../dist/face-recognition-logs/face-recognition-logs.service.js'
+import { LateRecordsService } from '../../dist/late-records/late-records.service.js'
+import { AbsencesService } from '../../dist/absences/absences.service.js'
+import { PunchWindowService } from '../../dist/attendance/punch-window.service.js'
+import { ManagerService } from '../../dist/manager/manager.service.js'
+import { ManagerTeamTodayQueryDto } from '../../dist/manager/dto/manager-query.dto.js'
+import { PayrollRunsService } from '../../dist/payroll-runs/payroll-runs.service.js'
+import { PunchClaimsService } from '../../dist/punch-claims/punch-claims.service.js'
+
+if (!/localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL ?? '')) throw new Error('Base locale uniquement.')
+
+const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] })
+const db = app.get(PrismaService)
+let failed = 0
+function check(name: string, got: unknown, expected: unknown) {
+  const ok = JSON.stringify(got) === JSON.stringify(expected)
+  if (!ok) failed++
+  console.log(`${ok ? '✅' : '❌'} ${name}${ok ? '' : ` : obtenu ${JSON.stringify(got)}, attendu ${JSON.stringify(expected)}`}`)
+}
+async function group(name: string, fn: () => Promise<void>) {
+  console.log(`\n${name}`)
+  try {
+    await fn()
+  } catch (error) {
+    failed++
+    console.log(`❌ ${name} : ${error instanceof Error ? error.message.slice(0, 300) : error}`)
+  }
+}
+
+const uid = () => Math.random().toString(36).slice(2, 10)
+const company = await db.company.findFirstOrThrow({ where: { users: { some: { email: 'admin@sotrafer.cg' } } } })
+const admin = await db.user.findFirstOrThrow({ where: { email: 'admin@sotrafer.cg' } })
+const user = { sub: admin.id, id: admin.id, email: admin.email, role: 'ADMIN', companyId: company.id } as never
+const branch = await db.branch.findFirstOrThrow({ where: { companyId: company.id } })
+const kiosk = await db.timeGateKiosk.findFirstOrThrow({ where: { companyId: company.id } })
+await db.timeGateSystemSettings.update({ where: { companyId: company.id }, data: { timesheetRoundingMinutes: 0, minMinutesBetweenShifts: 0 } })
+
+const clock = (hhmm: string) => new Date(`1970-01-01T${hhmm}:00.000Z`)
+const WEEK = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
+async function shift(start: string, end: string, breakStart: string | null, breakEnd: string | null, minutes: number) {
+  const id = `T-SHIFT-${uid()}`
+  return db.shiftType.create({
+    data: {
+      id, shiftName: id, companyId: company.id, startTime: clock(start), endTime: clock(end), lateGraceMinutes: 5,
+      breakWindowStart: breakStart ? clock(breakStart) : null, breakWindowEnd: breakEnd ? clock(breakEnd) : null, breakDurationMinutes: minutes,
+      weekDays: { create: WEEK.map((day, idx) => ({ id: `T-WD-${uid()}`, idx, day: day as never, startTime: start, endTime: end })) },
+    },
+  })
+}
+async function person(shiftId: string, branchId = branch.id) {
+  const id = `T-EMP-${uid()}`
+  return db.employee.create({
+    data: { id, employeeName: id, firstName: 'Test', lastName: id, companyId: company.id, branchId, defaultShiftId: shiftId, dateOfJoining: new Date('2026-01-01') },
+  })
+}
+/** Heure de Brazzaville (UTC+1). */
+const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00.000+01:00`)
+const punch = (employeeId: string, type: string, when: Date) =>
+  db.timeGateAttendanceEvent.create({
+    data: { id: `T-EVT-${uid()}`, companyId: company.id, branchId: branch.id, kioskId: kiosk.id, employeeId, type: type as never, status: 'ACCEPTED', occurredAt: when },
+  })
+async function sheet(employeeId: string, day: string) {
+  await app.get(TimesheetsService).recalculate({ from: day, to: day, employeeId } as never, user)
+  const row = await db.timeGateTimesheetDay.findFirst({ where: { employeeId, workDate: new Date(`${day}T00:00:00Z`) } })
+  return {
+    travail: row?.workedMinutes, pause: row?.breakMinutes, retard: row?.lateMinutes, sup: row?.overtimeMinutes,
+    signaux: ((row?.anomalyFlags as { flags?: string[] } | null)?.flags ?? []),
+  }
+}
+
+const D = '2026-12-14' // un lundi
+const day = await shift('08:00', '17:00', '12:00', '13:00', 60)
+const night = await shift('22:00', '06:00', null, null, 0)
+
+await group('Heures', async () => {
+  let e = await person(day.id)
+  await punch(e.id, 'CHECK_IN', at(D, '08:00')); await punch(e.id, 'CHECK_OUT', at(D, '17:00'))
+  check('Journée normale : 8 h, pause d’une heure retirée', await sheet(e.id, D), { travail: 480, pause: 60, retard: 0, sup: 0, signaux: [] })
+
+  e = await person(day.id)
+  await punch(e.id, 'CHECK_IN', at(D, '08:04')); await punch(e.id, 'CHECK_OUT', at(D, '17:04'))
+  check('4 minutes : dans la tolérance, pas de retard', (await sheet(e.id, D)).retard, 0)
+
+  e = await person(day.id)
+  await punch(e.id, 'CHECK_IN', at(D, '08:25')); await punch(e.id, 'CHECK_OUT', at(D, '17:00'))
+  check('Arrivée à 8 h 25 : 25 minutes de retard, tolérance non déduite', (await sheet(e.id, D)).retard, 25)
+
+  const tolerant = await db.shiftType.create({ data: { id: `T-SHIFT-${uid()}`, shiftName: 'défaut', companyId: company.id, startTime: clock('08:00'), endTime: clock('17:00') } })
+  check('Tolérance par défaut : 15 minutes', tolerant.lateGraceMinutes, 15)
+  e = await person(tolerant.id)
+  await punch(e.id, 'CHECK_IN', at(D, '08:15')); await punch(e.id, 'CHECK_OUT', at(D, '17:00'))
+  check('Arrivée à 8 h 15 : à l’heure', (await sheet(e.id, D)).retard, 0)
+  e = await person(tolerant.id)
+  await punch(e.id, 'CHECK_IN', at(D, '08:16')); await punch(e.id, 'CHECK_OUT', at(D, '17:00'))
+  check('Arrivée à 8 h 16 : 16 minutes de retard', (await sheet(e.id, D)).retard, 16)
+
+  e = await person(day.id)
+  await punch(e.id, 'CHECK_IN', at(D, '08:00')); await punch(e.id, 'CHECK_OUT', at(D, '19:00'))
+  const s = await sheet(e.id, D)
+  check('Départ à 19 h : 2 h supplémentaires', [s.travail, s.sup], [600, 120])
+
+  e = await person(day.id)
+  await punch(e.id, 'CHECK_IN', at(D, '08:00')); await punch(e.id, 'BREAK_START', at(D, '12:00')); await punch(e.id, 'BREAK_END', at(D, '13:30')); await punch(e.id, 'CHECK_OUT', at(D, '17:00'))
+  check('Pause de 1 h 30 : 7 h 30 travaillées, dépassement signalé', await sheet(e.id, D), { travail: 450, pause: 90, retard: 0, sup: 0, signaux: ['BREAK_OVERRUN'] })
+
+  e = await person(day.id)
+  await punch(e.id, 'CHECK_IN', at(D, '08:00'))
+  check('Départ oublié : signalé', (await sheet(e.id, D)).signaux, ['UNCLOSED_CHECKIN'])
+
+  e = await person(night.id)
+  await punch(e.id, 'CHECK_IN', at(D, '22:10')); await punch(e.id, 'CHECK_OUT', at('2026-12-15', '06:00'))
+  const n = await sheet(e.id, D)
+  check('Poste de nuit 22 h 10 à 6 h : 7 h 50 et 10 minutes de retard', [n.travail, n.retard], [470, 10])
+  check('Le lendemain ne compte rien en double', (await sheet(e.id, '2026-12-15')).travail, 0)
+})
+
+await group('Registre exporté', async () => {
+  const e = await person(day.id)
+  await punch(e.id, 'CHECK_IN', at(D, '08:25')); await punch(e.id, 'CHECK_OUT', at(D, '17:00'))
+  await sheet(e.id, D)
+  await app.get(AttendanceDaysService).recalculate({ from: D, to: D, employeeId: e.id } as never, user)
+  const { csv } = await app.get(AttendanceDaysService).exportCsv(
+    Object.assign(new ExportAttendanceDaysQueryDto(), { from: D, to: D, employeeId: e.id }) as never,
+    user,
+  )
+  const line = csv.split('\r\n').find((l: string) => l.includes(e.id))?.split(';').map((c: string) => c.replace(/"/g, ''))
+  check('Une ligne avec les bons horaires', line && [line[0], line[3], line[4], line[5], line[6], line[7]], ['14/12/2026', 'Présent', '08:25', '17:00', '7h35', '0h25'])
+  await app.get(LateRecordsService).syncFromTimesheets({ from: D, to: D } as never, user)
+  const late = await db.timeGateLateRecord.findFirst({ where: { employeeId: e.id } })
+  check('Le retard arrive dans la liste à justifier', late?.latenessMinutes, 25)
+})
+
+await group('Absences', async () => {
+  const e = await person(day.id)
+  await app.get(AttendanceDaysService).recalculate({ from: D, to: D, employeeId: e.id } as never, user)
+  const row = await db.attendance.findFirst({ where: { employeeId: e.id, attendanceDate: new Date(`${D}T00:00:00Z`) } })
+  check('Jour prévu sans pointage : absent', row?.status, 'ABSENT')
+  await app.get(AbsencesService).syncFromAttendance({ from: D, to: D } as never, user)
+  check('L’absence arrive dans la liste à justifier', await db.timeGateAbsenceRecord.count({ where: { employeeId: e.id } }), 1)
+})
+
+await group('Congés', async () => {
+  const e = await person(day.id)
+  const type = await db.leaveType.findFirstOrThrow({ where: { companyId: company.id, isLwp: false, maxDaysPerYear: { gte: 10 } } })
+  const balances = app.get(LeaveBalancesService)
+  const left = async () => { return (await balances.getBalance(e.id, type.id, 2026)).remaining as number }
+  const before = await left()
+  const leave = await app.get(LeavesService).create({ employeeId: e.id, leaveTypeId: type.id, startDate: '2026-12-14', endDate: '2026-12-16', status: 'PENDING' } as never, user)
+  check('Une demande en attente ne touche pas au solde', (await left()) - before, 0)
+  await app.get(LeavesService).update((leave as { id: string }).id, { status: 'APPROVED' } as never, user)
+  check('Trois jours approuvés : solde réduit de 3', (await left()) - before, -3)
+  const rows = await db.attendance.findMany({ where: { employeeId: e.id }, orderBy: { attendanceDate: 'asc' } })
+  check('Les trois jours sont « en congé » au registre', rows.map((r) => r.status), ['ON_LEAVE', 'ON_LEAVE', 'ON_LEAVE'])
+})
+
+await group('Alertes', async () => {
+  const since = new Date()
+  const alerts = (type: string) => db.timeGateNotification.count({ where: { companyId: company.id, type: type as never, createdAt: { gte: since } } })
+  await db.timeGateKiosk.update({ where: { id: kiosk.id }, data: { status: 'ONLINE', lastSeenAt: new Date(Date.now() - 20 * 60_000) } })
+  await app.get(PunchCronService).markStaleKiosksOffline()
+  check('Tablette muette depuis 20 min : hors ligne', (await db.timeGateKiosk.findUnique({ where: { id: kiosk.id } }))?.status, 'OFFLINE')
+  // L'envoi se fait en arrière-plan : on lui laisse trois secondes.
+  for (let i = 0; i < 30 && (await alerts('KIOSK_OFFLINE')) === 0; i++) await new Promise((r) => setTimeout(r, 100))
+  check('… et le responsable est prévenu', (await alerts('KIOSK_OFFLINE')) > 0, true)
+  const e = await person(day.id)
+  const inDays = (n: number) => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + n)) }
+  await db.timeGateEmployeeContract.create({ data: { id: `T-CTR-${uid()}`, companyId: company.id, employeeId: e.id, signedAt: new Date('2026-01-01'), expiresAt: inDays(7) } })
+  await app.get(EmployeeContractCronService).runDailyHrChecks()
+  check('Contrat qui finit dans 7 jours : rappel envoyé', (await alerts('HR_CONTRACT_EXPIRING')) > 0, true)
+})
+
+await group('Photos de la borne', async () => {
+  const e = await person(day.id)
+  const make = (age: number) => db.faceRecognitionLog.create({ data: { id: `T-FRL-${uid()}`, companyId: company.id, kioskId: kiosk.id, employeeId: e.id, photo: 'http://localhost/none.jpg', createdAt: new Date(Date.now() - age * 86_400_000) } as never })
+  const old = await make(31), recent = await make(29)
+  await app.get(FaceRecognitionLogsService).purgeExpiredPhotos()
+  const photo = async (id: string) => (await db.faceRecognitionLog.findUnique({ where: { id } }))?.photo !== null
+  check('Effacée après 30 jours, gardée avant', [await photo(old.id), await photo(recent.id)], [false, true])
+})
+
+await group('Un fuseau horaire par site', async () => {
+  const site = async (timeZone: string | null) => {
+    const b = await db.branch.create({ data: { id: `T-BR-${uid()}`, branchName: `Site ${timeZone}`, companyId: company.id, timeZone } })
+    return b.id
+  }
+  const iso = (day: string, hhmm: string, offset: string) => new Date(`${day}T${hhmm}:00.000${offset}`)
+  // Même horaire « 8 h – 17 h » partout, chacun à son heure locale.
+  const sites: [string, string | null, string][] = [
+    ['Dakar', 'Africa/Dakar', '+00:00'], ['Nairobi', 'Africa/Nairobi', '+03:00'],
+    ['Montréal', 'America/Toronto', '-05:00'], ['Site sans fuseau : celui de l’entreprise', null, '+01:00'],
+  ]
+  for (const [name, tz, offset] of sites) {
+    const e = await person(day.id, await site(tz))
+    await punch(e.id, 'CHECK_IN', iso(D, '08:25', offset)); await punch(e.id, 'BREAK_END', iso(D, '13:00', offset)); await punch(e.id, 'CHECK_OUT', iso(D, '17:00', offset))
+    const s = await sheet(e.id, D)
+    check(`${name} : 8 h 25 locale → 25 min de retard, 7 h 35`, [s.retard, s.travail, s.signaux], [25, 455, []])
+    await app.get(AttendanceDaysService).recalculate({ from: D, to: D, employeeId: e.id } as never, user)
+    const { csv } = await app.get(AttendanceDaysService).exportCsv(Object.assign(new ExportAttendanceDaysQueryDto(), { from: D, to: D, employeeId: e.id }) as never, user)
+    const line = csv.split('\r\n').find((l: string) => l.includes(e.id))?.split(';').map((c: string) => c.replace(/"/g, ''))
+    check(`${name} : registre à l’heure du site`, line && [line[3], line[4], line[5]], ['Présent', '08:25', '17:00'])
+  }
+
+  // Le lieu habituel de l'employé l'emporte sur sa branche.
+  const loc = await db.timeGateLocation.create({ data: { id: `T-LOC-${uid()}`, companyId: company.id, name: 'Client', type: 'CLIENT_SITE', timeZone: 'Africa/Nairobi' } })
+  let e = await person(day.id)
+  await db.employee.update({ where: { id: e.id }, data: { homeLocationId: loc.id } })
+  await punch(e.id, 'CHECK_IN', iso(D, '08:25', '+03:00')); await punch(e.id, 'CHECK_OUT', iso(D, '17:00', '+03:00'))
+  check('Lieu habituel à Nairobi, branche à Brazzaville : heure de Nairobi', (await sheet(e.id, D)).retard, 25)
+
+  // 21 h à Montréal = 2 h le lendemain en UTC : la présence reste au bon jour.
+  const evening = await shift('14:00', '22:00', null, null, 0)
+  e = await person(evening.id, await site('America/Toronto'))
+  await app.get(AttendanceDaysService).markPresentFromCheckin(e.id, iso(D, '21:00', '-05:00'))
+  const row = await db.attendance.findFirst({ where: { employeeId: e.id } })
+  check('Présence au bon jour à 21 h à Montréal', row?.attendanceDate.toISOString().slice(0, 10), D)
+
+  const schedule = await app.get(PunchWindowService).resolveScheduleForEmployee(e.id, iso('2026-12-13', '21:00', '-05:00'))
+  check('Horaire du jour lu à la date locale du site', schedule.isWorkDay, true)
+
+  // Vue Équipe : 2 h 30 à Brazzaville, encore la veille à Montréal.
+  const team = await app.get(ManagerService).teamToday(Object.assign(new ManagerTeamTodayQueryDto(), { date: D }), user)
+  const member = team.members.find((m: { employeeId: string }) => m.employeeId === e.id)
+  check('L’écran Équipe connaît le fuseau de chacun', member?.timeZone, 'America/Toronto')
+})
+
+await group('Poste de nuit au registre', async () => {
+  const e = await person(night.id)
+  await punch(e.id, 'CHECK_IN', at(D, '22:00')); await punch(e.id, 'CHECK_OUT', at('2026-12-15', '06:00'))
+  await app.get(AttendanceDaysService).recalculate({ from: D, to: '2026-12-15', employeeId: e.id } as never, user)
+  const rows = await db.attendance.findMany({ where: { employeeId: e.id }, orderBy: { attendanceDate: 'asc' } })
+  check('Présent la nuit travaillée, absent la suivante', rows.map((r) => r.status), ['PRESENT', 'ABSENT'])
+})
+
+await group('Oubli signalé par l’employé', async () => {
+  const claims = app.get(PunchClaimsService)
+  const claimFor = (employeeId: string, type: string, workDate = D) =>
+    db.timeGatePunchClaim.create({ data: { id: `T-CLM-${uid()}`, companyId: company.id, employeeId, workDate: new Date(`${workDate}T00:00:00Z`), type: type as never, reason: 'Oubli' } })
+  const refused = async (id: string, body: object) => claims.review(id, body as never, user).then(() => 'accepté', () => 'refusé')
+  const read = async (employeeId: string) => {
+    const r = await db.timeGateTimesheetDay.findFirst({ where: { employeeId, workDate: new Date(`${D}T00:00:00Z`) } })
+    return [r?.workedMinutes, r?.lateMinutes, (r?.anomalyFlags as { flags?: string[] } | null)?.flags ?? []]
+  }
+
+  let e = await person(day.id)
+  await punch(e.id, 'CHECK_IN', at(D, '08:00')); await sheet(e.id, D)
+  let claim = await claimFor(e.id, 'MISSED_CHECKOUT')
+  check('Le responsable voit la journée à corriger', (await claims.findOne(claim.id, user)).day, { timeZone: 'Africa/Brazzaville', shiftStart: '08:00', shiftEnd: '17:00', checkIn: '08:00', checkOut: null })
+  check('Départ oublié : l’heure est obligatoire', await refused(claim.id, { status: 'APPROVED' }), 'refusé')
+  check('Un départ avant l’arrivée est refusé', await refused(claim.id, { status: 'APPROVED', punchTime: '07:00' }), 'refusé')
+  check('Après un refus, la réclamation reste ouverte', (await db.timeGatePunchClaim.findUnique({ where: { id: claim.id } }))?.status, 'OPEN')
+  await claims.review(claim.id, { status: 'APPROVED', punchTime: '17:00' } as never, user)
+  check('Départ saisi à 17 h : 8 h comptées, plus rien à corriger', await read(e.id), [480, 0, []])
+  check('Toujours juste après un nouveau calcul', (await sheet(e.id, D)).travail, 480)
+  const { csv } = await app.get(AttendanceDaysService).exportCsv(Object.assign(new ExportAttendanceDaysQueryDto(), { from: D, to: D, employeeId: e.id }) as never, user)
+  check('Le départ apparaît au registre', csv.includes('"08:00";"17:00"'), true)
+
+  e = await person(night.id)
+  await punch(e.id, 'CHECK_IN', at(D, '22:00')); await sheet(e.id, D)
+  claim = await claimFor(e.id, 'MISSED_CHECKOUT')
+  await claims.review(claim.id, { status: 'APPROVED', punchTime: '06:00' } as never, user)
+  check('Poste de nuit : 6 h est comprise comme le lendemain matin', await read(e.id), [480, 0, []])
+
+  e = await person(day.id)
+  await punch(e.id, 'CHECK_IN', at(D, '08:00')); await punch(e.id, 'CHECK_OUT', at(D, '17:00')); await sheet(e.id, D)
+  claim = await claimFor(e.id, 'BREAK_NOT_TAKEN')
+  await claims.review(claim.id, { status: 'APPROVED' } as never, user)
+  check('Pause non prise : 9 h comptées', (await read(e.id))[0], 540)
+
+  e = await person(day.id)
+  await punch(e.id, 'CHECK_IN', at(D, '08:00')); await punch(e.id, 'CHECK_OUT', at(D, '17:00')); await sheet(e.id, D)
+  claim = await claimFor(e.id, 'EARLY_DEPARTURE')
+  await claims.review(claim.id, { status: 'APPROVED', punchTime: '15:00' } as never, user)
+  check('Départ corrigé à 15 h : 6 h comptées', (await read(e.id))[0], 360)
+  check('… sans pointage en double', await db.timeGateAttendanceEvent.count({ where: { employeeId: e.id, type: 'CHECK_OUT' } }), 1)
+
+  e = await person(day.id)
+  await app.get(AttendanceDaysService).recalculate({ from: D, to: D, employeeId: e.id } as never, user)
+  await punch(e.id, 'CHECK_OUT', at(D, '17:00'))
+  claim = await claimFor(e.id, 'OTHER')
+  await claims.review(claim.id, { status: 'APPROVED', punchType: 'CHECK_IN', punchTime: '08:25' } as never, user)
+  check('Arrivée oubliée, saisie à 8 h 25 : heures et retard justes', await read(e.id), [455, 25, []])
+  check('… et l’absence automatique disparaît', [
+    (await db.attendance.findFirst({ where: { employeeId: e.id } }))?.status,
+    await db.timeGateAbsenceRecord.count({ where: { employeeId: e.id } }),
+  ], ['PRESENT', 0])
+
+  e = await person(day.id)
+  await punch(e.id, 'CHECK_IN', at(D, '08:00')); await sheet(e.id, D)
+  claim = await claimFor(e.id, 'MISSED_CHECKOUT')
+  await claims.review(claim.id, { status: 'REJECTED', reviewNote: 'Non' } as never, user)
+  check('Réclamation refusée : rien ne change', (await sheet(e.id, D)).signaux, ['UNCLOSED_CHECKIN'])
+})
+
+await group('Recalculer ne défait pas une décision', async () => {
+  const late = app.get(LateRecordsService)
+  let e = await person(day.id)
+  await punch(e.id, 'CHECK_IN', at(D, '08:25')); await punch(e.id, 'CHECK_OUT', at(D, '17:00'))
+  check('Retard de 25 min avant justification', (await sheet(e.id, D)).retard, 25)
+  const record = await late.create({ employeeId: e.id, date: `${D}T09:00:00.000Z`, latenessMinutes: 25, justified: true } as never, user)
+  check('Retard justifié : toujours 0 après « Recalculer »', (await sheet(e.id, D)).retard, 0)
+  await late.update(record.id, { justified: false } as never, user)
+  check('Justification retirée : le retard revient', (await sheet(e.id, D)).retard, 25)
+
+  e = await person(day.id)
+  await punch(e.id, 'CHECK_IN', at(D, '08:00')); await sheet(e.id, D)
+  const row = await db.timeGateTimesheetDay.findFirstOrThrow({ where: { employeeId: e.id } })
+  await app.get(TimesheetsService).override(row.id, { workedMinutes: 420, lateMinutes: 0, reason: 'Corrigé' } as never, user)
+  check('Feuille corrigée à la main : gardée après « Recalculer »', (await sheet(e.id, D)).travail, 420)
+  const claim = await db.timeGatePunchClaim.create({ data: { id: `T-CLM-${uid()}`, companyId: company.id, employeeId: e.id, workDate: new Date(`${D}T00:00:00Z`), type: 'MISSED_CHECKOUT', reason: 'Oubli' } })
+  await app.get(PunchClaimsService).review(claim.id, { status: 'APPROVED', punchTime: '17:00' } as never, user)
+  check('… sauf si une réclamation est approuvée ensuite', (await sheet(e.id, D)).travail, 480)
+})
+
+await group('Préparation de la paie', async () => {
+  const payroll = app.get(PayrollRunsService)
+  const office = await shift('08:00', '17:00', '12:00', '13:00', 60)
+  await db.shiftTypeWeekDay.deleteMany({ where: { shiftTypeId: office.id, day: { in: ['SATURDAY', 'SUNDAY'] as never } } })
+  const designation = await db.designation.create({ data: { id: `T-DES-${uid()}`, designationName: `Agent ${uid()}`, companyId: company.id } })
+  const contract = await db.employmentType.create({ data: { id: `T-ET-${uid()}`, employeeTypeName: `CDI ${uid()}`, companyId: company.id } })
+  // 173 330 par mois, soit 1 000 de l'heure.
+  await db.compensationGrid.create({ data: { id: `T-GRD-${uid()}`, companyId: company.id, designationId: designation.id, employmentTypeId: contract.id, baseSalary: 173330, effectiveFrom: new Date('2026-01-01') } })
+  const holidays = await db.holidayList.create({ data: { id: `T-HL-${uid()}`, holidayListName: `T-${uid()}`, holidays: { create: { id: `T-H-${uid()}`, holidayDate: new Date('2026-11-11') } } } })
+  const e = await person(office.id)
+  await db.employee.update({ where: { id: e.id }, data: { designationId: designation.id, employmentTypeId: contract.id, holidayListId: holidays.id } })
+  const worked: [string, string, string][] = [
+    ['2026-09-28', '08:00', '21:00'], ['2026-10-01', '08:00', '21:00'],
+    ['2026-11-02', '08:00', '21:00'], ['2026-11-03', '08:00', '20:00'], ['2026-11-04', '08:00', '23:00'],
+    ['2026-11-08', '08:00', '13:00'], ['2026-11-11', '08:00', '17:00'],
+  ]
+  for (const [d, from, to] of worked) { await punch(e.id, 'CHECK_IN', at(d, from)); await punch(e.id, 'CHECK_OUT', at(d, to)) }
+  const range = { from: '2026-09-28', to: '2026-11-30', employeeId: e.id } as never
+  await app.get(TimesheetsService).recalculate(range, user)
+  await app.get(AttendanceDaysService).recalculate(range, user)
+
+  const rules = (data: object) => db.timeGateSystemSettings.update({ where: { companyId: company.id }, data })
+  await rules({ overtimeFirstHours: 5, overtimeFirstPercent: 10, overtimeNextPercent: 25, nightPercent: 20, restDayPercent: 50, holidayPercent: 100 })
+  const run = async (month: number) => {
+    await db.timeGatePayrollRun.deleteMany({ where: { companyId: company.id, year: 2026, month } })
+    const { id } = await payroll.create({ year: 2026, month } as never, user)
+    return { id, line: (await payroll.findLines(id, user)).find((l) => l.employeeId === e.id)! }
+  }
+  const nov = await run(11)
+  check('Salaire acquis avec le seul horaire habituel : 4 jours sur 21', nov.line.baseSalary, 33015.24)
+  // 13 h sup la même semaine : 5 × 1 100 + 8 × 1 250 ; nuit 1 × 200 ; dimanche 5 × 1 500 ; férié 8 × 2 000.
+  check('Heures sup par paliers, nuit, repos et férié : 39 200', nov.line.overtimeAmount, 39200)
+  const oct = await run(10)
+  check('Semaine à cheval sur deux mois : le premier palier ne repart pas à zéro', oct.line.overtimeAmount, 1100 + 3 * 1250)
+  check('Le total ne s’appelle plus « net » dans l’export et l’export est un vrai classeur', await (async () => {
+    const out = await payroll.exportXlsx(nov.id, user)
+    return [out.filename, Buffer.from(out.xlsx, 'base64').subarray(0, 2).toString()]
+  })(), ['preparation-paie-2026-11.xlsx', 'PK'])
+  await rules({ overtimeFirstHours: null, overtimeFirstPercent: null, overtimeNextPercent: null, nightPercent: null, restDayPercent: null, holidayPercent: null })
+  const plain = await run(11)
+  check('Sans réglage : payées au taux normal, et signalé', [plain.line.overtimeAmount, (plain.line.explainJson as { missingRates: string[] }).missingRates], [26000, ['overtimeNext', 'night', 'restDay', 'holiday']])
+  await db.timeGatePayrollRun.deleteMany({ where: { companyId: company.id, year: 2026, month: { in: [10, 11] } } })
+})
+
+console.log(failed ? `\n${failed} écart(s)` : '\nToutes les règles sont respectées')
+await app.close()
+process.exit(failed ? 1 : 0)

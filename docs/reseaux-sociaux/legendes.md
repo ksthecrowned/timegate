@@ -11,7 +11,7 @@ Numéro WhatsApp : +242 06 515 23 74 · Site : timegate-one.vercel.app
 | `couverture-linkedin-page.png` | Couverture de la page entreprise LinkedIn |
 | `couverture-linkedin-profil.png` | Bannière de ton profil LinkedIn personnel |
 | `couverture-x.png` | Bannière X |
-| `post-1` à `post-5` | Publications Facebook, Instagram, LinkedIn, une par une ou en carrousel |
+| `post-1` à `post-6` | Publications Facebook, Instagram, LinkedIn, une par une ou en carrousel |
 | `story-1` à `story-3` | Stories et statuts WhatsApp, à publier dans l'ordre |
 | `apercu-lien.png` | Image affichée quand on partage le lien du site |
 
@@ -47,6 +47,17 @@ Nous apportons la tablette, nous installons tout, vous essayez 30 jours. Pas con
 
 Écrivez-nous sur WhatsApp : +242 06 515 23 74
 
+## Post 6, plusieurs sites
+
+Un magasin, un chantier, un dépôt. Le matin, combien d'appels pour savoir qui est là ?
+
+Avec TimeGate, une tablette suffit par site. Vous voyez tout sur un seul écran, d'où que vous soyez. Ici, il manque quelqu'un sur le deuxième site, et vous le savez déjà.
+
+On vous montre en vidéo ? WhatsApp : +242 06 515 23 74
+
 ## Rythme conseillé
 
-Une publication tous les trois ou quatre jours, dans l'ordre. Le post 5 se republie ensuite tant que les deux places ne sont pas prises.
+Une publication tous les trois ou quatre jours, dans l'ordre.
+
+- Post 5 : à republier tant que les deux places ne sont pas prises, puis à arrêter. Même chose pour la story 3.
+- Post 6 : sans date ni ville, à republier toute l'année.

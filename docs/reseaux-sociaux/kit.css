@@ -64,6 +64,8 @@ h1, h2 { letter-spacing: -0.04em; line-height: 1; text-wrap: balance; }
 .post .tel-no { position: absolute; left: 76px; bottom: 44px; margin: 0; }
 .tel-no strong { display: block; font-size: 56px; letter-spacing: -0.03em; line-height: 1.15; white-space: nowrap; }
 
+.sites h2 { font-size: 116px; } .sites .dit { width: auto; margin-top: 22px; }
+
 /* Stories */
 .story { padding: 270px 76px 330px; }
 .story h1 { margin-top: 50px; font-size: 100px; }

@@ -24,6 +24,7 @@ import {
   employeeSummaryWithBranchSelect,
   toEmployeeSummary,
 } from '../common/utils/employee-summary.util';
+import { employeeTimeZone, employeeTimeZoneSelect } from '../common/utils/employee-time-zone.util';
 import { extractVerificationContext } from '../common/utils/verification-context.util';
 import { punchReviewReasonLabel } from '../common/utils/punch-feedback.util';
 import {
@@ -231,7 +232,7 @@ export class AttendanceService {
         skip: (page - 1) * limit,
         take: limit,
         include: {
-          employee: { select: employeeSummaryWithBranchSelect },
+          employee: { select: { ...employeeSummaryWithBranchSelect, ...employeeTimeZoneSelect } },
           kiosk: { select: { id: true, kioskName: true, branchId: true } },
           branch: { select: { id: true, branchName: true } },
         },
@@ -249,7 +250,7 @@ export class AttendanceService {
     const event = await this.prisma.timeGateAttendanceEvent.findUnique({
       where: { id },
       include: {
-        employee: { select: employeeSummaryWithBranchSelect },
+        employee: { select: { ...employeeSummaryWithBranchSelect, ...employeeTimeZoneSelect } },
         kiosk: { select: { id: true, kioskName: true, branchId: true } },
         branch: { select: { id: true, branchName: true } },
       },
@@ -299,7 +300,7 @@ export class AttendanceService {
         meta,
       },
       include: {
-        employee: { select: employeeSummaryWithBranchSelect },
+        employee: { select: { ...employeeSummaryWithBranchSelect, ...employeeTimeZoneSelect } },
         kiosk: { select: { id: true, kioskName: true, branchId: true } },
         branch: { select: { id: true, branchName: true } },
       },
@@ -475,12 +476,14 @@ export class AttendanceService {
     authMethod?: string | null;
     meta: Prisma.JsonValue | null;
     createdAt: Date;
-    employee?: {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      branchId: string | null;
-    } | null;
+    employee?:
+      | ({
+          id: string;
+          firstName: string | null;
+          lastName: string | null;
+          branchId: string | null;
+        } & NonNullable<Parameters<typeof employeeTimeZone>[0]>)
+      | null;
     kiosk?: { id: string; kioskName: string; branchId: string } | null;
     branch?: { id: string; branchName: string } | null;
   }) {
@@ -501,6 +504,7 @@ export class AttendanceService {
       type: event.type,
       status: event.status,
       occurredAt: event.occurredAt.toISOString(),
+      timeZone: employeeTimeZone(event.employee),
       receivedAt: event.receivedAt.toISOString(),
       confidence,
       verificationRef: event.verificationRef,

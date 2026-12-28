@@ -14,6 +14,7 @@ export type AnomalyItem = {
   employee?: EmployeeSummary
   workDate: string | null
   occurredAt: string | null
+  timeZone?: string
   title: string
   detail: string | null
   href: string

@@ -91,7 +91,7 @@ Prix : [`metier/grille-tarifaire.md`](metier/grille-tarifaire.md). Une entrepris
 
 | Module | Contenu | Clé |
 | --- | --- | --- |
-| Paie | Cycles, grille salariale, groupes, avances, paiements différés | `payroll` |
+| Préparation de la paie | Salaire acquis, primes, retenues, avances, heures sup majorées, export Excel pour le comptable. **Ni cotisations, ni impôt, ni bulletin** | `payroll` |
 | Missions client | QR code propre à un site client | `client_missions` |
 | Échanges de poste | Demande, approbation, mise à jour du planning | `shift_swaps` |
 | Messagerie | Échanges entre l'employé et les RH | `messages` |
@@ -110,10 +110,20 @@ Il sait répondre sur : l'équipe à une date, les validations en attente, les a
 - Les photos prises à la borne sont effacées après 30 jours, durée réglable. La photo d'inscription est conservée avec la fiche.
 - Reconnaissance : seuil 0,92 et refus si deux employés se ressemblent trop.
 
+## Règles de calcul
+
+- Fuseau : le lieu habituel de l'employé, sinon sa branche, sinon l'entreprise. Un site sans fuseau suit celui de l'entreprise. Horaires, retards, absences, registre et alertes en dépendent.
+- Retard : dans la tolérance, l'arrivée compte à l'heure ; au-delà, tout le retard est compté (8 h 25 pour 8 h fait 25 min). Tolérance de 15 min par défaut, réglable pour l'entreprise et pour chaque horaire.
+- Réclamation : à l'approbation, le responsable saisit l'heure réelle ; heures, retard et registre sont recalculés. « Pause non prise » supprime la déduction de la pause. L'ancienne heure reste dans le journal d'audit.
+- « Recalculer » ne défait pas une décision : un retard justifié reste à 0, une journée corrigée à la main reste telle quelle, sauf si une réclamation est approuvée après.
+- Heures sup (préparation de la paie) : comptées par jour au-delà de l'horaire, puis réparties en deux paliers du lundi au dimanche. Nuit, repos et fériés ont leur propre taux. Sans taux réglé, l'heure est payée au taux normal et l'écran le signale. Les heures d'un jour de repos ou férié s'ajoutent au salaire du mois.
+- Vérification : `bun run test:business` dans `api/`, sur une base de test.
+
 ## Limites connues
 
 - Le moteur de visage repose sur `face_recognition`, peu maintenu. Son remplacement demandera sans doute de réenregistrer les visages.
 - Un tableau charge 3 000 lignes au plus. L'export du registre, lui, est complet. À revoir pour un client de plus de 100 employés.
 - Une vidéo du visage pourrait tromper le clignement.
-- Il n'y a pas d'écran pour saisir un pointage à la main : l'employé signale un oubli et le responsable valide.
+- Il n'y a pas d'écran pour saisir un pointage à la main : l'employé signale un oubli et le responsable saisit l'heure en l'approuvant.
+- Un employé envoyé ponctuellement sur un lieu d'un autre fuseau reste compté à l'heure de son site habituel.
 - Webhooks : une seule adresse par entreprise, un seul événement (`notification.emitted`).

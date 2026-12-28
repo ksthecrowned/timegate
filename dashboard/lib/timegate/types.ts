@@ -266,6 +266,8 @@ export type AttendanceEvent = {
   authMethod?: string | null
   confidence?: number | null
   occurredAt: string
+  /** Fuseau du site de l'employé. */
+  timeZone?: string
   receivedAt?: string | null
   rejectReason?: string | null
   meta?: Record<string, unknown> | null
@@ -675,6 +677,15 @@ export type SystemConfig = {
   timesheetRoundingMinutes?: number
   overtimeAlertThresholdMinutes?: number
   minMinutesBetweenShifts?: number
+  payrollMonthlyHours?: number
+  overtimeFirstHours?: number | null
+  overtimeFirstPercent?: number | null
+  overtimeNextPercent?: number | null
+  nightStart?: string
+  nightEnd?: string
+  nightPercent?: number | null
+  restDayPercent?: number | null
+  holidayPercent?: number | null
   defaultFaceEnabled?: boolean
   defaultNfcEnabled?: boolean
   defaultQrEnabled?: boolean
@@ -704,6 +715,15 @@ export type TenantAttendanceSettings = Pick<
   | 'timesheetRoundingMinutes'
   | 'overtimeAlertThresholdMinutes'
   | 'minMinutesBetweenShifts'
+  | 'payrollMonthlyHours'
+  | 'overtimeFirstHours'
+  | 'overtimeFirstPercent'
+  | 'overtimeNextPercent'
+  | 'nightPercent'
+  | 'restDayPercent'
+  | 'holidayPercent'
+  | 'nightStart'
+  | 'nightEnd'
   | 'defaultFaceEnabled'
   | 'defaultNfcEnabled'
   | 'defaultQrEnabled'

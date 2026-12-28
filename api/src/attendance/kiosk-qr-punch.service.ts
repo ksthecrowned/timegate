@@ -436,11 +436,7 @@ export class KioskQrPunchService {
     const source = params.offlineSync
       ? TimeGateAttendanceEventSource.KIOSK_OFFLINE_SYNC
       : TimeGateAttendanceEventSource.EMPLOYEE_APP;
-    const company = await this.prisma.company.findUnique({
-      where: { id: params.kiosk.companyId },
-      select: { timeZone: true },
-    });
-    const timeZone = resolveOrgTimeZone(company?.timeZone);
+    const timeZone = await this.punchWindows.timeZoneForEmployee(params.employee.id);
     const punchCtx = await this.punchWindows.resolvePunchContext(
       params.employee.id,
       params.occurredAt,

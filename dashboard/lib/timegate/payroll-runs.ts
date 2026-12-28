@@ -54,7 +54,7 @@ export function getPayrollRunLines(id: string, params?: PayrollLinesQuery) {
 }
 
 export function exportPayrollRun(id: string) {
-  return http.get<{ filename: string; csv: string }>(`/payroll-runs/${id}/export`)
+  return http.get<{ filename: string; xlsx: string }>(`/payroll-runs/${id}/export`)
 }
 
 export function lockPayrollRun(id: string) {

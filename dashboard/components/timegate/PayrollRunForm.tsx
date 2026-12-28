@@ -37,7 +37,7 @@ export default function PayrollRunForm({ submitLabel, onSubmit, onCancel }: Payr
   return (
     <form onSubmit={handleSubmit}>
       <FormCard
-        title="Nouvelle paie"
+        title="Nouveau mois à préparer"
         footer={
           <>
             {onCancel && (

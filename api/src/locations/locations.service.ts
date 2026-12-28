@@ -48,7 +48,7 @@ export class LocationsService {
         name: dto.name.trim(),
         type: dto.type ?? TimeGateLocationType.CLIENT_SITE,
         branchId: dto.branchId ?? null,
-        timeZone: dto.timeZone ?? null,
+        timeZone: dto.timeZone || null,
         address: dto.address ?? null,
         clientLabel: dto.clientLabel ?? null,
         latitude: dto.latitude ?? null,
@@ -147,6 +147,13 @@ export class LocationsService {
         ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
       },
     });
+    // Le lieu d'une branche et sa branche ne font qu'un site : un seul fuseau.
+    if (dto.timeZone !== undefined && updated.branchId) {
+      await this.prisma.branch.update({
+        where: { id: updated.branchId },
+        data: { timeZone: dto.timeZone || null },
+      });
+    }
     return this.toApiShape(updated);
   }
 

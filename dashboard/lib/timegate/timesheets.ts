@@ -41,6 +41,7 @@ export function recalculateTimesheets(body: RecalculateTimesheetsPayload) {
     processed: number
     created: number
     updated: number
+    kept: number
     employees: number
     days: number
     ruleVersion: string

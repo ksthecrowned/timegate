@@ -251,7 +251,7 @@ export class AiCopilotService {
         if (payload.found === false) return payload.message as string;
         const run = payload.run as { year: number; month: number; status: string };
         const totals = payload.totals as { gross: number; net: number };
-        return `Cycle ${run.month}/${run.year} (${run.status}) — Brut: ${totals.gross} · Net: ${totals.net}.`;
+        return `Cycle ${run.month}/${run.year} (${run.status}) — Brut: ${totals.gross} · Avant cotisations et impôt: ${totals.net}.`;
       }
       case 'get_payroll_payment_status': {
         if (payload.found === false) return payload.message as string;
@@ -271,13 +271,13 @@ export class AiCopilotService {
       case 'list_payroll_runs': {
         const runs =
           (payload.runs as Array<{ year: number; month: number; status: string }>) ?? [];
-        if (!runs.length) return 'Aucun cycle de paie trouvé.';
-        return `Cycles de paie:\n${runs.map((r) => `• ${r.month}/${r.year} — ${r.status}`).join('\n')}`;
+        if (!runs.length) return 'Aucun mois de paie préparé.';
+        return `Mois préparés pour la paie:\n${runs.map((r) => `• ${r.month}/${r.year} — ${r.status}`).join('\n')}`;
       }
       case 'compare_payroll_months': {
         const diff = payload.diff as { gross: number; net: number } | null;
         if (!diff) return 'Un des deux mois demandés est introuvable.';
-        return `Écart brut: ${diff.gross >= 0 ? '+' : ''}${diff.gross} · Écart net: ${diff.net >= 0 ? '+' : ''}${diff.net}.`;
+        return `Écart brut: ${diff.gross >= 0 ? '+' : ''}${diff.gross} · Écart avant cotisations: ${diff.net >= 0 ? '+' : ''}${diff.net}.`;
       }
       case 'get_payroll_by_branch': {
         if (payload.found === false) return payload.message as string;

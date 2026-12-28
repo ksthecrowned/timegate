@@ -33,10 +33,35 @@ import { MarkLinesPaidDto } from './dto/mark-lines-paid.dto';
 import { resolveEmployeePayDay, resolvePayDueDate } from './payroll-due-date.util';
 import { computeProrataPay, sumPaidWorkDays, WORKING_DAYS_PER_MONTH_FALLBACK } from './payroll-prorata.util';
 import { PayrollRunTotals, sumPayrollLineTotals } from './payroll-run-totals.util';
+import {
+  computeExtraHours,
+  ExtraHoursDay,
+  ExtraHoursRules,
+  missingRates,
+  mondayOf,
+} from './payroll-extra-hours.util';
+import { HolidayCalendarService } from '../holidays/holiday-calendar.service';
+import { isEmployeeHoliday } from '../common/utils/holiday-calendar.util';
+import { buildXlsx, XlsxCell } from '../common/utils/xlsx.util';
 import { PunchWindowService } from '../attendance/punch-window.service';
 
-const RULE_VERSION = 'v3';
-const MONTHLY_HOURS = 173.33;
+const RULE_VERSION = 'v4';
+
+/** Ce que `generateLines` fige dans chaque ligne et que l'export relit. */
+type LineExplain = {
+  contractualBase?: number;
+  scheduledWorkDays?: number;
+  paidWorkDays?: number | null;
+  workedMinutes?: number;
+  lateMinutes?: number;
+  unjustifiedAbsences?: number;
+  justifiedAbsences?: number;
+  leaveDays?: number;
+  advancesTotal?: number;
+  extraHours?: ReturnType<typeof computeExtraHours>;
+  rules?: ExtraHoursRules;
+  missingRates?: string[];
+};
 
 type PayrollLineRow = Prisma.TimeGatePayrollLineGetPayload<{
   include: {
@@ -51,6 +76,7 @@ export class PayrollRunsService {
     private compensationGrid: CompensationGridService,
     private employeeCompensation: EmployeeCompensationService,
     private punchWindows: PunchWindowService,
+    private holidayCalendar: HolidayCalendarService,
   ) {}
 
   async create(dto: CreatePayrollRunDto, user: JwtUser) {
@@ -79,7 +105,7 @@ export class PayrollRunsService {
       return this.findOne(runId, user);
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
-        throw new ConflictException('Un cycle de paie existe déjà pour cette période');
+        throw new ConflictException('La paie de cette période est déjà en préparation');
       }
       throw e;
     }
@@ -119,14 +145,14 @@ export class PayrollRunsService {
       where: { id },
       include: { _count: { select: { lines: true } } },
     });
-    if (!run) throw new NotFoundException('Cycle de paie introuvable');
+    if (!run) throw new NotFoundException('Préparation de la paie introuvable');
     this.assertCompanyAccess(user, run.companyId);
     return this.toRunShape(run);
   }
 
   async findLines(id: string, user: JwtUser, query?: FindPayrollLinesQueryDto) {
     const run = await this.prisma.timeGatePayrollRun.findUnique({ where: { id } });
-    if (!run) throw new NotFoundException('Cycle de paie introuvable');
+    if (!run) throw new NotFoundException('Préparation de la paie introuvable');
     this.assertCompanyAccess(user, run.companyId);
 
     const dueDateFilter: Prisma.DateTimeFilter | undefined =
@@ -170,7 +196,7 @@ export class PayrollRunsService {
 
   async paymentSummaryByBranch(id: string, user: JwtUser) {
     const run = await this.prisma.timeGatePayrollRun.findUnique({ where: { id } });
-    if (!run) throw new NotFoundException('Cycle de paie introuvable');
+    if (!run) throw new NotFoundException('Préparation de la paie introuvable');
     this.assertCompanyAccess(user, run.companyId);
 
     const lines = await this.prisma.timeGatePayrollLine.findMany({
@@ -400,39 +426,103 @@ export class PayrollRunsService {
     }
   }
 
-  async exportCsv(id: string, user: JwtUser) {
+  /** Classeur pour le comptable : une ligne par employé, puis les réglages appliqués. */
+  async exportXlsx(id: string, user: JwtUser) {
     const run = await this.getRunForMutation(id, user);
     const lines = await this.findLines(id, user);
+    const employees = new Map(
+      (
+        await this.prisma.employee.findMany({
+          where: { id: { in: lines.map((line) => line.employeeId) } },
+          select: {
+            id: true,
+            branch: { select: { branchName: true } },
+            designation: { select: { designationName: true } },
+          },
+        })
+      ).map((employee) => [employee.id, employee]),
+    );
 
-    const header =
-      'employeeId,firstName,lastName,baseSalary,fixedAllowancesTotal,fixedDeductionsTotal,variableAllowancesTotal,variableDeductionsTotal,overtimeAmount,lateMinutesPenalty,absenceAmount,penaltyAmount,bonusAmount,gross,netSalary';
-    const body = lines
-      .map((line) => {
-        const first = line.employee?.firstName ?? '';
-        const last = line.employee?.lastName ?? '';
-        return [
-          line.employeeId,
-          first,
-          last,
-          line.baseSalary,
-          line.fixedAllowancesTotal,
-          line.fixedDeductionsTotal,
-          line.variableAllowancesTotal,
-          line.variableDeductionsTotal,
-          line.overtimeAmount,
-          line.lateMinutesPenalty,
-          line.absenceAmount,
-          line.penaltyAmount,
-          line.bonusAmount,
-          line.gross,
-          line.netSalary,
-        ].join(',');
-      })
-      .join('\n');
+    const hours = (minutes?: number) => (minutes == null ? null : roundMoney(minutes / 60));
+    const columns: [string, number, (line: (typeof lines)[number], x: LineExplain) => XlsxCell][] = [
+      ['Matricule', 18, (l) => l.employeeId],
+      ['Nom', 26, (l) => `${l.employee?.firstName ?? ''} ${l.employee?.lastName ?? ''}`.trim()],
+      ['Branche', 20, (l) => employees.get(l.employeeId)?.branch?.branchName],
+      ['Poste', 20, (l) => employees.get(l.employeeId)?.designation?.designationName],
+      ['Jours prévus', 10, (_, x) => x.scheduledWorkDays],
+      ['Jours payés', 10, (_, x) => x.paidWorkDays],
+      ['Congés (jours)', 10, (_, x) => x.leaveDays],
+      ['Absences justifiées (jours)', 12, (_, x) => x.justifiedAbsences],
+      ['Absences non justifiées (jours)', 12, (_, x) => x.unjustifiedAbsences],
+      ['Retards à retenir (min)', 11, (_, x) => x.lateMinutes],
+      ['Heures travaillées', 11, (_, x) => hours(x.workedMinutes)],
+      ['Heures sup, 1er palier', 11, (_, x) => hours(x.extraHours?.minutes.overtimeFirst)],
+      ['Heures sup, au-delà', 11, (_, x) => hours(x.extraHours?.minutes.overtimeNext)],
+      ['Heures de nuit', 11, (_, x) => hours(x.extraHours?.minutes.night)],
+      ['Heures un jour de repos', 11, (_, x) => hours(x.extraHours?.minutes.restDay)],
+      ['Heures un jour férié', 11, (_, x) => hours(x.extraHours?.minutes.holiday)],
+      ['Salaire du contrat', 14, (_, x) => x.contractualBase],
+      ['Salaire acquis', 14, (l) => l.baseSalary],
+      ['Primes fixes', 13, (l) => l.fixedAllowancesTotal],
+      ['Primes du mois', 13, (l) => l.variableAllowancesTotal],
+      ['Heures sup et majorations', 14, (l) => l.overtimeAmount],
+      ['Total brut', 14, (l) => l.gross],
+      ['Retenue pour retards', 13, (l) => l.lateMinutesPenalty],
+      ['Retenues fixes', 13, (l) => l.fixedDeductionsTotal],
+      [
+        'Retenues du mois, hors avances',
+        14,
+        (l, x) => roundMoney(l.variableDeductionsTotal - (x.advancesTotal ?? 0)),
+      ],
+      ['Avances', 13, (_, x) => x.advancesTotal],
+      ['Total avant cotisations et impôt', 16, (l) => l.netSalary],
+    ];
+    const explain = (line: (typeof lines)[number]) => (line.explainJson ?? {}) as LineExplain;
+
+    const rules = lines.map((line) => explain(line).rules).find(Boolean);
+    const percent = (value?: number | null) =>
+      value == null ? 'non réglé : heures payées au taux normal' : `+${value} %`.replace('.', ',');
+    const settings: XlsxCell[][] = [
+      ['Réglage appliqué', 'Valeur'],
+      ['Période', `${String(run.month).padStart(2, '0')}/${run.year}`],
+      [
+        'État',
+        run.status === TimeGatePayrollRunStatus.DRAFT ? 'Brouillon, chiffres provisoires' : 'Verrouillé',
+      ],
+      ...(rules
+        ? ([
+            ['Heures par mois pour le taux horaire', rules.monthlyHours],
+            [
+              'Heures sup, 1er palier',
+              rules.overtimeFirstHours
+                ? `${rules.overtimeFirstHours} h par semaine, ${percent(rules.overtimeFirstPercent)}`
+                : 'pas de premier palier',
+            ],
+            ['Heures sup, au-delà', percent(rules.overtimeNextPercent)],
+            ['Nuit (s’ajoute au reste)', percent(rules.nightPercent)],
+            ['Jours de repos', percent(rules.restDayPercent)],
+            ['Jours fériés', percent(rules.holidayPercent)],
+          ] as XlsxCell[][])
+        : []),
+      [
+        'À faire par le comptable',
+        'Cotisations sociales, impôt sur le salaire et bulletin de paie. Rien de tout cela n’est calculé ici.',
+      ],
+    ];
 
     return {
-      filename: `payroll-${run.year}-${String(run.month).padStart(2, '0')}.csv`,
-      csv: `${header}\n${body}\n`,
+      filename: `preparation-paie-${run.year}-${String(run.month).padStart(2, '0')}.xlsx`,
+      xlsx: buildXlsx([
+        {
+          name: 'Employés',
+          widths: columns.map(([, width]) => width),
+          rows: [
+            columns.map(([label]) => label),
+            ...lines.map((line) => columns.map(([, , value]) => value(line, explain(line)))),
+          ],
+        },
+        { name: 'Réglages', widths: [38, 70], rows: settings },
+      ]).toString('base64'),
     };
   }
 
@@ -459,6 +549,7 @@ export class PayrollRunsService {
         designationId: true,
         employmentTypeId: true,
         payDueDayOverride: true,
+        holidayListId: true,
         payGroup: { select: { payDayOfMonth: true } },
         employmentType: {
           select: {
@@ -475,6 +566,24 @@ export class PayrollRunsService {
     }
 
     const employeeIds = employees.map((e) => e.id);
+    const settings = await tx.timeGateSystemSettings.findUnique({ where: { companyId } });
+    const rules: ExtraHoursRules = {
+      monthlyHours: settings?.payrollMonthlyHours || 173.33,
+      overtimeFirstHours: settings?.overtimeFirstHours ?? null,
+      overtimeFirstPercent: settings?.overtimeFirstPercent ?? null,
+      overtimeNextPercent: settings?.overtimeNextPercent ?? null,
+      nightPercent: settings?.nightPercent ?? null,
+      restDayPercent: settings?.restDayPercent ?? null,
+      holidayPercent: settings?.holidayPercent ?? null,
+    };
+    // Les paliers d'heures sup courent sur la semaine, même à cheval sur deux mois.
+    const fromKey = from.toISOString().slice(0, 10);
+    const weekStart = new Date(`${mondayOf(fromKey)}T00:00:00.000Z`);
+    const holidayIndex = await this.holidayCalendar.buildIndexForEmployees(
+      employees.map((e) => ({ id: e.id, companyId, holidayListId: e.holidayListId })),
+      weekStart,
+      to,
+    );
 
     // Reversible advance deductions for this DRAFT/regenerate cycle.
     const previouslyDeducted = await tx.salaryAdvance.findMany({
@@ -553,11 +662,13 @@ export class PayrollRunsService {
         where: {
           companyId,
           employeeId: { in: employeeIds },
-          workDate: { gte: from, lte: to },
+          workDate: { gte: weekStart, lte: to },
         },
         select: {
           employeeId: true,
           workDate: true,
+          workedMinutes: true,
+          nightMinutes: true,
           lateMinutes: true,
           overtimeMinutes: true,
         },
@@ -567,9 +678,8 @@ export class PayrollRunsService {
           companyId,
           employeeId: { in: employeeIds },
           recordDate: { gte: from, lte: to },
-          justified: false,
         },
-        select: { employeeId: true, recordDate: true },
+        select: { employeeId: true, recordDate: true, justified: true },
       }),
       tx.leaveApplication.findMany({
         where: {
@@ -637,30 +747,21 @@ export class PayrollRunsService {
       leaveDaysByEmployee.set(leave.employeeId, set);
     }
 
-    const timesheetByEmployee = new Map<
-      string,
-      { lateMinutes: number; overtimeMinutes: number }
-    >();
+    const timesheetsByEmployee = new Map<string, typeof timesheets>();
     for (const row of timesheets) {
-      const onLeave = leaveCoversDay(row.employeeId, row.workDate);
-      const bucket = timesheetByEmployee.get(row.employeeId) ?? {
-        lateMinutes: 0,
-        overtimeMinutes: 0,
-      };
-      // Congé : pas de retenue retard ; les heures supp. éventuelles restent comptées.
-      if (!onLeave) bucket.lateMinutes += row.lateMinutes;
-      bucket.overtimeMinutes += row.overtimeMinutes;
-      timesheetByEmployee.set(row.employeeId, bucket);
+      timesheetsByEmployee.set(row.employeeId, [
+        ...(timesheetsByEmployee.get(row.employeeId) ?? []),
+        row,
+      ]);
     }
 
-    const absenceCountByEmployee = new Map<string, number>();
+    const absenceCountByEmployee = new Map<string, { justified: number; unjustified: number }>();
     for (const row of absences) {
       // Congé approuvé : aucune retenue même si une absence auto trainait.
       if (leaveCoversDay(row.employeeId, row.recordDate)) continue;
-      absenceCountByEmployee.set(
-        row.employeeId,
-        (absenceCountByEmployee.get(row.employeeId) ?? 0) + 1,
-      );
+      const count = absenceCountByEmployee.get(row.employeeId) ?? { justified: 0, unjustified: 0 };
+      count[row.justified ? 'justified' : 'unjustified'] += 1;
+      absenceCountByEmployee.set(row.employeeId, count);
     }
 
     const variableByEmployee = new Map<string, typeof variableItems>();
@@ -670,7 +771,7 @@ export class PayrollRunsService {
       variableByEmployee.set(item.employeeId, list);
     }
 
-    const hourlyRate = (base: number) => (base > 0 ? base / MONTHLY_HOURS : 0);
+    const hourlyRate = (base: number) => (base > 0 ? base / rules.monthlyHours : 0);
 
     const lineData = await Promise.all(
       employees.map(async (employee) => {
@@ -717,16 +818,23 @@ export class PayrollRunsService {
         variableDeductionsTotal = roundMoney(variableDeductionsTotal);
 
         // 4. Timesheet penalties / OT (hourly rate from contractual base)
-        const ts = timesheetByEmployee.get(employee.id);
-        const lateMinutes = ts?.lateMinutes ?? 0;
-        const overtimeMinutes = ts?.overtimeMinutes ?? 0;
-        const unjustifiedAbsences = absenceCountByEmployee.get(employee.id) ?? 0;
+        const sheets = timesheetsByEmployee.get(employee.id) ?? [];
+        const monthSheets = sheets.filter((row) => row.workDate >= from);
+        // Congé : pas de retenue retard ; les heures supp. éventuelles restent comptées.
+        const lateMinutes = monthSheets
+          .filter((row) => !leaveCoversDay(row.employeeId, row.workDate))
+          .reduce((sum, row) => sum + row.lateMinutes, 0);
+        const workedMinutes = monthSheets.reduce((sum, row) => sum + row.workedMinutes, 0);
+        const absenceCount = absenceCountByEmployee.get(employee.id);
+        const unjustifiedAbsences = absenceCount?.unjustified ?? 0;
 
-        const scheduledKeys = await this.punchWindows.listScheduledWorkDateKeys(
+        const plannedKeys = await this.punchWindows.listScheduledWorkDateKeys(
           employee.id,
-          from,
+          weekStart,
           to,
         );
+        const plannedSet = new Set(plannedKeys);
+        const scheduledKeys = plannedKeys.filter((key) => key >= fromKey);
         const scheduledSet = new Set(scheduledKeys);
         const scheduledWorkDays = scheduledKeys.length;
 
@@ -781,7 +889,33 @@ export class PayrollRunsService {
         const { workDaysDivisor, dailyRate, prorataRatio } = prorata;
 
         const rate = hourlyRate(contractualBase);
-        const overtimeAmount = roundMoney((overtimeMinutes / 60) * rate);
+        const extraHours = computeExtraHours(
+          sheets.map((row): ExtraHoursDay => {
+            const key = dateKey(row.workDate);
+            return {
+              dateKey: key,
+              kind: isEmployeeHoliday(holidayIndex, employee.id, row.workDate)
+                ? 'HOLIDAY'
+                : // Sans aucun horaire connu, on ne peut pas parler de jour de repos.
+                  plannedSet.size > 0 && !plannedSet.has(key)
+                  ? 'REST'
+                  : 'WORK',
+              workedMinutes: row.workedMinutes,
+              overtimeMinutes: row.overtimeMinutes,
+              nightMinutes: row.nightMinutes,
+            };
+          }),
+          rules,
+          rate,
+          fromKey,
+        );
+        const overtimeAmount = extraHours.total;
+        const overtimeMinutes = extraHours.minutes.overtimeFirst + extraHours.minutes.overtimeNext;
+        const advancesTotal = roundMoney(
+          vars
+            .filter((v) => v.source === PayrollVariableSource.SALARY_ADVANCE)
+            .reduce((sum, v) => sum + fromDecimal(v.amount), 0),
+        );
         const lateMinutesPenalty = useFlatPay
           ? 0
           : roundMoney((lateMinutes / 60) * rate);
@@ -832,7 +966,14 @@ export class PayrollRunsService {
             prorataRatio: useFlatPay ? 1 : prorataRatio,
             lateMinutes: useFlatPay ? 0 : lateMinutes,
             overtimeMinutes,
+            workedMinutes,
+            extraHours,
+            rules,
+            missingRates: missingRates(rules),
             unjustifiedAbsences,
+            justifiedAbsences: absenceCount?.justified ?? 0,
+            leaveDays: leaveCoveredDateKeys.size,
+            advancesTotal,
             scheduledWorkDays,
             workDaysDivisor,
             dailyRate: roundMoney(dailyRate),
@@ -921,7 +1062,7 @@ export class PayrollRunsService {
 
   private async getRunForMutation(id: string, user: JwtUser) {
     const run = await this.prisma.timeGatePayrollRun.findUnique({ where: { id } });
-    if (!run) throw new NotFoundException('Cycle de paie introuvable');
+    if (!run) throw new NotFoundException('Préparation de la paie introuvable');
     this.assertCompanyAccess(user, run.companyId);
     return run;
   }

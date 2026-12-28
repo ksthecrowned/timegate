@@ -190,7 +190,7 @@ export default function PayrollLinesPaymentTable({
   return (
     <div className="tg-card border-t-4 border-t-primary mb-4">
       <div className="border-b border-slate-200/80 px-4 py-4 md:px-5 dark:border-border-dark">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Lignes de paie</h2>
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Employés</h2>
       </div>
 
       <div className="px-4 pt-4 md:px-5">
@@ -302,7 +302,7 @@ export default function PayrollLinesPaymentTable({
               <th className="py-2 pr-3 font-semibold">Base</th>
               <th className="py-2 pr-3 font-semibold">Maj. fixes</th>
               <th className="py-2 pr-3 font-semibold">Brut</th>
-              <th className="py-2 pr-3 font-semibold">Net</th>
+              <th className="py-2 pr-3 font-semibold">Avant cotisations</th>
               <th className="py-2 pr-3 font-semibold">Échéance</th>
               <th className="py-2 pr-3 font-semibold">Paiement</th>
               <th className="w-10 py-2 font-semibold" />

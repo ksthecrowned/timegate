@@ -102,7 +102,7 @@ export default function ShiftTypeDetailPage() {
             label="Horaires"
             value={`${formatTime(row.startTime)} — ${formatTime(row.endTime)}`}
           />
-          <DetailRow label="Tolérance retard (min)" value={row.lateGraceMinutes ?? '—'} />
+          <DetailRow label="Tolérance de retard (min)" value={row.lateGraceMinutes ?? '—'} />
           <DetailRow
             label="Fenêtre arrivée"
             value={

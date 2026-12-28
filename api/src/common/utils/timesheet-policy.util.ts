@@ -9,11 +9,16 @@ export type TimesheetPolicy = {
   roundingMinutes: number;
   minRestMinutes: number;
   overtimeAlertThresholdMinutes: number;
+  /** Plage de nuit, HH:mm à l'heure du site. */
+  nightStart: string;
+  nightEnd: string;
 };
 
 export const DEFAULT_TIMESHEET_POLICY: TimesheetPolicy = {
-  lateGraceMinutes: 10,
+  lateGraceMinutes: 15,
   roundingMinutes: 0,
   minRestMinutes: 660,
   overtimeAlertThresholdMinutes: 120,
+  nightStart: '22:00',
+  nightEnd: '05:00',
 };

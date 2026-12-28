@@ -72,7 +72,7 @@ export default function EmploymentTypeDetailPage() {
                 value={row.payMode === 'FLAT' ? 'Forfait (indemnité fixe)' : 'Mensuel (prorata)'}
               />
               <DetailRow
-                label="Dans les cycles de paie"
+                label="Dans la préparation de la paie"
                 value={row.includeInPayroll ? 'Oui' : 'Non'}
               />
             </>

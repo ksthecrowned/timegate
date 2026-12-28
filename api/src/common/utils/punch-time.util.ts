@@ -116,6 +116,14 @@ export function dayBoundsForDateKeyInTimeZone(
   return { start, end };
 }
 
+/** Instant réel d'une heure murale (minutes depuis minuit, > 24 h = le lendemain). */
+export function zonedDateTime(dateKey: string, minutes: number, timeZone: string): Date {
+  const wall = new Date(`${dateKey}T00:00:00.000Z`).getTime() + minutes * 60_000;
+  const guess = wall - getTimeZoneOffsetMinutes(new Date(wall), timeZone) * 60_000;
+  // Second passage : le décalage peut différer autour d'un changement d'heure.
+  return new Date(wall - getTimeZoneOffsetMinutes(new Date(guess), timeZone) * 60_000);
+}
+
 export function resolveShiftBounds(
   startTime: Date | null | undefined,
   endTime: Date | null | undefined,

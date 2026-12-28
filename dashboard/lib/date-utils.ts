@@ -69,10 +69,12 @@ export function formatApiDateShort(value: string | null | undefined): string {
 }
 
 /** Affiche une date/heure API au format « 26 Mars 2026, 14:30 ». */
-export function formatApiDateTime(value: string | null | undefined): string {
+export function formatApiDateTime(value: string | null | undefined, timeZone?: string | null): string {
   if (!value) return '—'
-  const parsed = new Date(value)
+  let parsed = new Date(value)
   if (Number.isNaN(parsed.getTime())) return '—'
+  // Un passage se lit à l'heure du site, pas à celle du navigateur.
+  if (timeZone) parsed = new Date(parsed.toLocaleString('en-US', { timeZone }))
   const time = parsed.toLocaleTimeString('fr-FR', {
     hour: '2-digit',
     minute: '2-digit',

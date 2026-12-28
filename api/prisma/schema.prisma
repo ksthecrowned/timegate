@@ -384,7 +384,8 @@ model Branch {
   company    Company @relation(fields: [companyId], references: [id])
 
   address  String? @db.Text
-  timeZone String  @default("UTC") @map("time_zone") @db.VarChar(140)
+  /** Vide = fuseau de l'entreprise. */
+  timeZone String? @map("time_zone") @db.VarChar(140)
 
   branchCode     String?  @map("branch_code") @db.VarChar(40)
   cityId         String?  @map("city") @db.VarChar(140)
@@ -793,7 +794,7 @@ model ShiftType {
   branch           Branch? @relation(fields: [branchId], references: [id])
   startTime        DateTime? @map("start_time") @db.Time
   endTime          DateTime? @map("end_time") @db.Time
-  lateGraceMinutes Int     @default(5) @map("late_grace_minutes")
+  lateGraceMinutes Int     @default(15) @map("late_grace_minutes")
   checkInWindowStart  DateTime? @map("check_in_window_start") @db.Time
   checkInWindowEnd    DateTime? @map("check_in_window_end") @db.Time
   checkOutWindowStart DateTime? @map("check_out_window_start") @db.Time
@@ -1358,13 +1359,23 @@ model TimeGateSystemSettings {
   companyId       String  @unique @map("company") @db.VarChar(140)
   company         Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
   minConfidence   Float   @default(0.92)
-  lateThreshold   Int     @default(10)
+  lateThreshold   Int     @default(15)
   veryLateThreshold Int   @default(30) @map("very_late_threshold")
   pinFailureThreshold Int @default(3) @map("pin_failure_threshold")
   pinFailureCooldownSeconds Int @default(30) @map("pin_failure_cooldown_seconds")
   timesheetRoundingMinutes Int @default(0) @map("timesheet_rounding_minutes")
   overtimeAlertThresholdMinutes Int @default(120) @map("overtime_alert_threshold_minutes")
   minMinutesBetweenShifts Int @default(660) @map("min_minutes_between_shifts")
+  /// Préparation de la paie. Majorations en % ; vide = pas encore réglé.
+  payrollMonthlyHours   Float   @default(173.33) @map("payroll_monthly_hours")
+  overtimeFirstHours    Float?  @map("overtime_first_hours")
+  overtimeFirstPercent  Float?  @map("overtime_first_percent")
+  overtimeNextPercent   Float?  @map("overtime_next_percent")
+  nightStart            String  @default("22:00") @map("night_start") @db.VarChar(5)
+  nightEnd              String  @default("05:00") @map("night_end") @db.VarChar(5)
+  nightPercent          Float?  @map("night_percent")
+  restDayPercent        Float?  @map("rest_day_percent")
+  holidayPercent        Float?  @map("holiday_percent")
   defaultFaceEnabled Boolean @default(true) @map("default_face_enabled")
   defaultNfcEnabled Boolean @default(false) @map("default_nfc_enabled")
   defaultQrEnabled Boolean @default(false) @map("default_qr_enabled")
@@ -1590,6 +1601,7 @@ model TimeGateTimesheetDay {
   breakMinutes    Int                      @default(0) @map("break_minutes")
   lateMinutes     Int                      @default(0) @map("late_minutes")
   overtimeMinutes Int                      @default(0) @map("overtime_minutes")
+  nightMinutes    Int                      @default(0) @map("night_minutes")
   status          TimeGateTimesheetDayStatus @default(OPEN)
   ruleVersion     String                   @default("v1") @map("rule_version") @db.VarChar(32)
   anomalyFlags    Json?                    @map("anomaly_flags")

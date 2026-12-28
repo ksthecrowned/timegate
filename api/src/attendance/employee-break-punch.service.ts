@@ -19,9 +19,6 @@ import {
   PunchWindowService,
 } from './punch-window.service';
 import {
-  resolveOrgTimeZone,
-} from '../common/utils/punch-time.util';
-import {
   DEFAULT_BRANCH_CHECKIN_RADIUS_M,
   isWithinBranchRadius,
 } from '../common/utils/geo.util';
@@ -59,7 +56,7 @@ export class EmployeeBreakPunchService {
     }
     const ctx = await this.loadEmployeeContext(user);
     const branchGeo = this.branchGeoShape(ctx.branch);
-    const resolution = await this.resolveNow(ctx.employeeId, ctx.companyId, new Date());
+    const resolution = await this.resolveNow(ctx.employeeId, new Date());
 
     if (!resolution.windows) {
       return {
@@ -121,7 +118,7 @@ export class EmployeeBreakPunchService {
     }
 
     const occurredAt = new Date();
-    const resolution = await this.resolveNow(ctx.employeeId, ctx.companyId, occurredAt);
+    const resolution = await this.resolveNow(ctx.employeeId, occurredAt);
 
     if (!resolution.windows) {
       throw new BadRequestException('Horaires de pointage non configurés.');
@@ -215,12 +212,8 @@ export class EmployeeBreakPunchService {
     };
   }
 
-  private async resolveNow(employeeId: string, companyId: string, occurredAt: Date) {
-    const company = await this.prisma.company.findUnique({
-      where: { id: companyId },
-      select: { timeZone: true },
-    });
-    const timeZone = resolveOrgTimeZone(company?.timeZone);
+  private async resolveNow(employeeId: string, occurredAt: Date) {
+    const timeZone = await this.punchWindows.timeZoneForEmployee(employeeId);
     const punchCtx = await this.punchWindows.resolvePunchContext(
       employeeId,
       occurredAt,

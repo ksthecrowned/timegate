@@ -37,6 +37,7 @@ import { JwtUser } from '../common/decorators/current-user.decorator';
 import { requireCompanyId } from '../common/utils/company-scope.util';
 import { CloudflareR2Service } from '../storage/cloudflare-r2.service';
 import { generateDocId } from '../common/utils/doc-id.util';
+import { DEFAULT_TIMESHEET_POLICY } from '../common/utils/timesheet-policy.util';
 import { CreateUserDto } from './dto/create-user.dto';
 import { TrustedDevicesService } from '../trusted-devices/trusted-devices.service';
 import { EmployeeIdentifyDto, EmployeeLoginDto } from './dto/employee-auth.dto';
@@ -71,6 +72,7 @@ import {
 import {
   dateKeyInTimeZone,
   dateToMinutesInTimeZone,
+  minutesSinceOrigin,
   dayBoundsForDateKeyInTimeZone,
   resolveOrgTimeZone,
 } from '../common/utils/punch-time.util';
@@ -256,7 +258,7 @@ export class AuthService {
             shiftName: shift.name,
             startTime: timeOfDay(shift.start),
             endTime: timeOfDay(shift.end),
-            lateGraceMinutes: 10,
+            lateGraceMinutes: DEFAULT_TIMESHEET_POLICY.lateGraceMinutes,
           },
         });
         if (!defaultShiftTypeId) defaultShiftTypeId = createdShift.id;
@@ -2583,11 +2585,7 @@ export class AuthService {
     }
 
     const occurredAt = params.occurredAt ?? new Date();
-    const company = await this.prisma.company.findUnique({
-      where: { id: params.companyId },
-      select: { timeZone: true },
-    });
-    const timeZone = resolveOrgTimeZone(company?.timeZone);
+    const timeZone = await this.punchWindows.timeZoneForEmployee(params.employeeId);
     const punchCtx = await this.punchWindows.resolvePunchContext(
       params.employeeId,
       occurredAt,
@@ -2680,8 +2678,12 @@ export class AuthService {
       resolution.inferBreakEnd &&
       windows.breakEndMin != null
     ) {
-      const breakEndAt = new Date(occurredAt);
-      breakEndAt.setHours(Math.floor(windows.breakEndMin / 60), windows.breakEndMin % 60, 0, 0);
+      const sinceBreakEnd = minutesSinceOrigin(
+        dateToMinutesInTimeZone(occurredAt, timeZone),
+        windows.breakEndMin,
+      );
+      const breakEndAt = new Date(occurredAt.getTime() - sinceBreakEnd * 60_000);
+      breakEndAt.setUTCSeconds(0, 0);
       const breakResult = await this.punchRecorder.recordEvent({
         ...params,
         occurredAt: breakEndAt,
@@ -2773,11 +2775,7 @@ export class AuthService {
     occurredAt: Date,
     employeeBranchId: string,
   ): Promise<string> {
-    const company = await this.prisma.company.findUnique({
-      where: { id: params.companyId },
-      select: { timeZone: true },
-    });
-    const timeZone = resolveOrgTimeZone(company?.timeZone);
+    const timeZone = await this.punchWindows.timeZoneForEmployee(params.employeeId);
     const dayKey = dateKeyInTimeZone(occurredAt, timeZone);
     const bounds = dayBoundsForDateKeyInTimeZone(dayKey, timeZone);
 

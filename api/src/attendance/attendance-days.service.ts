@@ -27,7 +27,16 @@ import { RecalculateAttendanceDaysDto } from './dto/recalculate-attendance-days.
 import { UpdateAttendanceDayDto } from './dto/update-attendance-day.dto';
 import { HolidayCalendarService } from '../holidays/holiday-calendar.service';
 import { isEmployeeHoliday } from '../common/utils/holiday-calendar.util';
-import { dateKeyInTimeZone, resolveOrgTimeZone } from '../common/utils/punch-time.util';
+import {
+  dateKeyAddDays,
+  dateKeyInTimeZone,
+  dateToMinutesInTimeZone,
+  isOvernightShift,
+  resolveOrgTimeZone,
+  resolvePunchWorkDateKey,
+  workDateUtcFromOccurredAt,
+} from '../common/utils/punch-time.util';
+import { employeeTimeZone, employeeTimeZoneSelect } from '../common/utils/employee-time-zone.util';
 import { buildAttendanceDaysPdf, type AttendancePdfRow } from './attendance-pdf.util';
 
 const ATTENDANCE_STATUS_LABELS: Record<string, string> = {
@@ -38,6 +47,8 @@ const ATTENDANCE_STATUS_LABELS: Record<string, string> = {
   ON_LEAVE: 'En congé',
   ON_HOLIDAY: 'Jour férié',
 };
+
+const DAY_MS = 86_400_000;
 
 const minutesLabel = (total: number) =>
   `${Math.floor(total / 60)}h${String(total % 60).padStart(2, '0')}`;
@@ -217,17 +228,17 @@ export class AttendanceDaysService {
     const employeeIds = [...new Set(items.map((row) => row.employeeId))];
     const first = items[0].attendanceDate;
     const last = items[items.length - 1].attendanceDate;
-    const day = 24 * 60 * 60 * 1000;
-    const [company, events, timesheets] = await Promise.all([
-      companyId
-        ? this.prisma.company.findUnique({ where: { id: companyId }, select: { timeZone: true } })
-        : null,
+    const [employees, events, timesheets] = await Promise.all([
+      this.prisma.employee.findMany({
+        where: { id: { in: employeeIds } },
+        select: { id: true, ...employeeTimeZoneSelect },
+      }),
       this.prisma.timeGateAttendanceEvent.findMany({
         where: {
           employeeId: { in: employeeIds },
           status: TimeGateAttendanceEventStatus.ACCEPTED,
           type: { in: ['CHECK_IN', 'CHECK_OUT'] },
-          occurredAt: { gte: new Date(first.getTime() - day), lt: new Date(last.getTime() + 2 * day) },
+          occurredAt: { gte: new Date(first.getTime() - DAY_MS), lt: new Date(last.getTime() + 2 * DAY_MS) },
         },
         select: { employeeId: true, type: true, occurredAt: true },
         orderBy: { occurredAt: 'asc' },
@@ -237,14 +248,23 @@ export class AttendanceDaysService {
         select: { employeeId: true, workDate: true, workedMinutes: true, lateMinutes: true },
       }),
     ]);
-    const timeZone = resolveOrgTimeZone(company?.timeZone);
-    const clock = new Intl.DateTimeFormat('fr-FR', { timeZone, hour: '2-digit', minute: '2-digit' });
-    const time = (date?: Date) => (date ? clock.format(date) : '');
+    // Chaque ligne se lit à l'heure du site de l'employé.
+    const zones = new Map(employees.map((e) => [e.id, employeeTimeZone(e)]));
+    const clocks = new Map(
+      [...new Set(zones.values())].map((timeZone) => [
+        timeZone,
+        new Intl.DateTimeFormat('fr-FR', { timeZone, hour: '2-digit', minute: '2-digit' }),
+      ]),
+    );
+    const time = (employeeId: string, date?: Date) =>
+      date ? clocks.get(zones.get(employeeId)!)!.format(date) : '';
     const key = (employeeId: string | null, date: string) => `${employeeId}|${date}`;
 
     const eventsByDay = new Map<string, typeof events>();
     for (const event of events) {
-      const k = key(event.employeeId, dateKeyInTimeZone(event.occurredAt, timeZone));
+      const zone = zones.get(event.employeeId ?? '');
+      if (!zone) continue;
+      const k = key(event.employeeId, dateKeyInTimeZone(event.occurredAt, zone));
       eventsByDay.set(k, [...(eventsByDay.get(k) ?? []), event]);
     }
     const sheetByDay = new Map(
@@ -255,17 +275,20 @@ export class AttendanceDaysService {
       const date = row.attendanceDate.toISOString().slice(0, 10);
       const k = key(row.employeeId, date);
       // Les passages déjà rattachés à la journée couvrent aussi les postes de nuit.
-      const punches = row.checkins.length
-        ? row.checkins.map((c) => ({ entry: c.logType === 'IN', at: c.time }))
-        : (eventsByDay.get(k) ?? []).map((e) => ({ entry: e.type === 'CHECK_IN', at: e.occurredAt }));
+      const linked = row.checkins.map((c) => ({ entry: c.logType === 'IN', at: c.time }));
+      const events = (eventsByDay.get(k) ?? []).map((e) => ({ entry: e.type === 'CHECK_IN', at: e.occurredAt }));
+      const punches = [true, false].flatMap((entry) => {
+        const own = linked.filter((p) => p.entry === entry);
+        return own.length ? own : events.filter((p) => p.entry === entry);
+      });
       const sheet = sheetByDay.get(k);
       return {
         date: date.split('-').reverse().join('/'),
         employeeName: [row.employee?.firstName, row.employee?.lastName].filter(Boolean).join(' '),
         branch: row.employee?.branch?.branchName ?? '',
         status: ATTENDANCE_STATUS_LABELS[row.status] ?? row.status,
-        arrival: time(punches.find((p) => p.entry)?.at),
-        departure: time(punches.filter((p) => !p.entry).at(-1)?.at),
+        arrival: time(row.employeeId, punches.find((p) => p.entry)?.at),
+        departure: time(row.employeeId, punches.filter((p) => !p.entry).at(-1)?.at),
         worked: sheet?.workedMinutes ? minutesLabel(sheet.workedMinutes) : '',
         late: sheet?.lateMinutes ? minutesLabel(sheet.lateMinutes) : '',
         shift: row.shift?.shiftName ?? '',
@@ -425,6 +448,7 @@ export class AttendanceDaysService {
         lastName: true,
         defaultShiftId: true,
         holidayListId: true,
+        ...employeeTimeZoneSelect,
       },
     });
 
@@ -434,7 +458,12 @@ export class AttendanceDaysService {
 
     const employeeIds = employees.map((e) => e.id);
     const days = this.enumerateDates(from, to);
-    const todayStart = this.startOfUtcDay(new Date());
+    const now = new Date();
+    // Large pour couvrir tous les fuseaux et les sorties de nuit ; le tri se fait par date locale.
+    const window = {
+      gte: new Date(from.getTime() - DAY_MS),
+      lte: new Date(to.getTime() + 3 * DAY_MS),
+    };
     const holidayIndex = await this.holidayCalendar.buildIndexForEmployees(employees, from, to);
 
     const [leaves, checkins, acceptedEvents] = await Promise.all([
@@ -450,17 +479,17 @@ export class AttendanceDaysService {
       this.prisma.employeeCheckin.findMany({
         where: {
           employeeId: { in: employeeIds },
-          time: { gte: from, lte: this.endOfUtcDay(to) },
+          time: window,
         },
-        select: { employeeId: true, time: true, logType: true },
+        select: { id: true, employeeId: true, time: true },
       }),
       this.prisma.timeGateAttendanceEvent.findMany({
         where: {
           employeeId: { in: employeeIds },
           status: TimeGateAttendanceEventStatus.ACCEPTED,
-          occurredAt: { gte: from, lte: this.endOfUtcDay(to) },
+          occurredAt: window,
         },
-        select: { employeeId: true, occurredAt: true, type: true },
+        select: { employeeId: true, occurredAt: true },
       }),
     ]);
 
@@ -470,16 +499,48 @@ export class AttendanceDaysService {
     for (const employee of employees) {
       const employeeName =
         `${employee.firstName ?? ''} ${employee.lastName ?? ''}`.trim() || employee.employeeName;
+      const timeZone = employeeTimeZone(employee);
+      const todayStart = workDateUtcFromOccurredAt(now, timeZone);
+
+      const windowsByKey = new Map<string, Awaited<ReturnType<PunchWindowService['resolveForEmployee']>>>();
+      const windowsFor = async (dateKey: string) => {
+        if (!windowsByKey.has(dateKey)) {
+          windowsByKey.set(
+            dateKey,
+            await this.punchWindows.resolveForEmployee(employee.id, new Date(`${dateKey}T00:00:00.000Z`)),
+          );
+        }
+        return windowsByKey.get(dateKey) ?? null;
+      };
+      // La sortie du matin d'un poste de nuit appartient à la veille.
+      const workDateKeyOf = async (at: Date) => {
+        const todayKey = dateKeyInTimeZone(at, timeZone);
+        return resolvePunchWorkDateKey(
+          todayKey,
+          dateToMinutesInTimeZone(at, timeZone),
+          await windowsFor(dateKeyAddDays(todayKey, -1)),
+        );
+      };
+      const punchedDays = new Set<string>();
+      const checkinIdsByDay = new Map<string, string[]>();
+      for (const checkin of checkins.filter((c) => c.employeeId === employee.id)) {
+        const dateKey = await workDateKeyOf(checkin.time);
+        punchedDays.add(dateKey);
+        checkinIdsByDay.set(dateKey, [...(checkinIdsByDay.get(dateKey) ?? []), checkin.id]);
+      }
+      for (const event of acceptedEvents.filter((e) => e.employeeId === employee.id)) {
+        punchedDays.add(await workDateKeyOf(event.occurredAt));
+      }
 
       for (const day of days) {
-        const windows = await this.punchWindows.resolveForEmployee(employee.id, day);
+        const dayKey = day.toISOString().slice(0, 10);
+        const windows = await windowsFor(dayKey);
         const status = this.resolveDayStatus({
           employeeId: employee.id,
           day,
           todayStart,
           leaves,
-          checkins,
-          acceptedEvents,
+          hasPunch: punchedDays.has(dayKey),
           isHoliday: isEmployeeHoliday(holidayIndex, employee.id, day),
           isScheduled: windows != null,
         });
@@ -507,6 +568,7 @@ export class AttendanceDaysService {
               )?.leaveTypeId ?? null
             : null;
 
+        let attendanceId = existing?.id;
         if (existing) {
           await this.prisma.attendance.update({
             where: { id: existing.id },
@@ -519,9 +581,10 @@ export class AttendanceDaysService {
           });
           updated += 1;
         } else {
+          attendanceId = generateDocId('ATT');
           await this.prisma.attendance.create({
             data: {
-              id: generateDocId('ATT'),
+              id: attendanceId,
               employeeId: employee.id,
               employeeName,
               attendanceDate: day,
@@ -532,6 +595,14 @@ export class AttendanceDaysService {
             },
           });
           created += 1;
+        }
+
+        const checkinIds = checkinIdsByDay.get(dayKey);
+        if (checkinIds) {
+          await this.prisma.employeeCheckin.updateMany({
+            where: { id: { in: checkinIds }, attendanceId: null },
+            data: { attendanceId },
+          });
         }
 
         // Congé / férié : pas de retenue paie (supprimer absence auto + late minutes).
@@ -545,6 +616,16 @@ export class AttendanceDaysService {
           await this.prisma.timeGateTimesheetDay.updateMany({
             where: { employeeId: employee.id, workDate: day },
             data: { lateMinutes: 0 },
+          });
+        } else if (status === AttendanceStatus.PRESENT) {
+          // Pointage ajouté après coup : l'absence posée d'office n'a plus lieu d'être.
+          await this.prisma.timeGateAbsenceRecord.deleteMany({
+            where: {
+              employeeId: employee.id,
+              recordDate: day,
+              justified: false,
+              reason: 'Absence automatique',
+            },
           });
         } else if (status === AttendanceStatus.ABSENT && employee.companyId) {
           // Après annulation de congé, recréer l'absence non justifiée si absente.
@@ -572,8 +653,6 @@ export class AttendanceDaysService {
       }
     }
 
-    await this.linkCheckinsToAttendanceDays(employeeIds, from, to);
-
     return {
       processed: days.length * employees.length,
       created,
@@ -599,7 +678,16 @@ export class AttendanceDaysService {
     });
     if (!employee || employee.status !== EmployeeStatus.ACTIVE) return;
 
-    const day = this.startOfUtcDay(at);
+    const timeZone = await this.punchWindows.timeZoneForEmployee(employeeId);
+    const { workDateKey, windows, bounds } = await this.punchWindows.resolvePunchContext(
+      employeeId,
+      at,
+      timeZone,
+    );
+    const day = new Date(`${workDateKey}T00:00:00.000Z`);
+    const overnight = Boolean(
+      windows && isOvernightShift(windows.shiftStartMin, windows.shiftEndMin),
+    );
     const employeeName =
       `${employee.firstName ?? ''} ${employee.lastName ?? ''}`.trim() || employee.employeeName;
 
@@ -636,7 +724,13 @@ export class AttendanceDaysService {
       where: {
         employeeId,
         attendanceId: null,
-        time: { gte: day, lte: this.endOfUtcDay(day) },
+        // Poste de nuit : de midi à midi, pour ne prendre ni la sortie d'avant ni l'arrivée d'après.
+        time: overnight
+          ? {
+              gte: new Date(bounds.start.getTime() + DAY_MS / 2),
+              lte: new Date(bounds.start.getTime() + 1.5 * DAY_MS),
+            }
+          : { gte: bounds.start, lte: bounds.end },
       },
       data: { attendanceId: attendance.id },
     });
@@ -652,8 +746,7 @@ export class AttendanceDaysService {
       fromDate: Date | null;
       toDate: Date | null;
     }>;
-    checkins: Array<{ employeeId: string; time: Date; logType: string }>;
-    acceptedEvents: Array<{ employeeId: string | null; occurredAt: Date; type: string }>;
+    hasPunch: boolean;
     isHoliday: boolean;
     isScheduled: boolean;
   }): AttendanceStatus | null {
@@ -662,8 +755,7 @@ export class AttendanceDaysService {
       day,
       todayStart,
       leaves,
-      checkins,
-      acceptedEvents,
+      hasPunch,
       isHoliday,
       isScheduled,
     } = params;
@@ -678,16 +770,7 @@ export class AttendanceDaysService {
     );
     if (onLeave) return AttendanceStatus.ON_LEAVE;
 
-    const dayEnd = this.endOfUtcDay(day);
-    const hasCheckin = checkins.some(
-      (c) => c.employeeId === employeeId && c.time >= day && c.time <= dayEnd,
-    );
-    const hasAcceptedEvent = acceptedEvents.some(
-      (e) =>
-        e.employeeId === employeeId && e.occurredAt >= day && e.occurredAt <= dayEnd,
-    );
-
-    if (hasCheckin || hasAcceptedEvent) {
+    if (hasPunch) {
       return AttendanceStatus.PRESENT;
     }
 
@@ -707,34 +790,6 @@ export class AttendanceDaysService {
     return AttendanceStatus.ABSENT;
   }
 
-  private async linkCheckinsToAttendanceDays(
-    employeeIds: string[],
-    from: Date,
-    to: Date,
-  ) {
-    const attendances = await this.prisma.attendance.findMany({
-      where: {
-        employeeId: { in: employeeIds },
-        attendanceDate: { gte: from, lte: to },
-      },
-      select: { id: true, employeeId: true, attendanceDate: true },
-    });
-
-    for (const att of attendances) {
-      await this.prisma.employeeCheckin.updateMany({
-        where: {
-          employeeId: att.employeeId,
-          attendanceId: null,
-          time: {
-            gte: att.attendanceDate,
-            lte: this.endOfUtcDay(att.attendanceDate),
-          },
-        },
-        data: { attendanceId: att.id },
-      });
-    }
-  }
-
   private enumerateDates(from: Date, to: Date): Date[] {
     const days: Date[] = [];
     const cursor = this.startOfUtcDay(from);
@@ -749,12 +804,6 @@ export class AttendanceDaysService {
   private startOfUtcDay(value: Date): Date {
     const d = new Date(value);
     d.setUTCHours(0, 0, 0, 0);
-    return d;
-  }
-
-  private endOfUtcDay(value: Date): Date {
-    const d = this.startOfUtcDay(value);
-    d.setUTCHours(23, 59, 59, 999);
     return d;
   }
 

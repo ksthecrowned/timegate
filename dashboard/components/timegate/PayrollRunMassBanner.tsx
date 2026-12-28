@@ -38,10 +38,10 @@ export default function PayrollRunMassBanner({ run }: { run: PayrollRun }) {
 
       <div className="grid gap-3 p-4 sm:grid-cols-2 md:p-5 lg:grid-cols-4">
         <StatTile label="Brut total" value={formatMoney(totals.gross)} />
-        <StatTile label="Net total" value={formatMoney(totals.net)} valueClassName="text-primary" />
+        <StatTile label="Avant cotisations et impôt" value={formatMoney(totals.net)} valueClassName="text-primary" />
         <StatTile label="Base" value={formatMoney(totals.baseSalary)} />
         <StatTile
-          label="Heures sup."
+          label="Heures sup et majorations"
           value={totals.overtime ? `+${formatMoney(totals.overtime)}` : '—'}
         />
         <StatTile

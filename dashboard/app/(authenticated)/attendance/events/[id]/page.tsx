@@ -119,7 +119,7 @@ export default function AttendanceEventDetailPage() {
             <DetailRow label="Branche" value={event.branch?.name} />
             <DetailRow
               label="Date et heure"
-              value={formatApiDateTime(event.occurredAt)}
+              value={formatApiDateTime(event.occurredAt, event.timeZone)}
             />
             {event.receivedAt && (
               <DetailRow

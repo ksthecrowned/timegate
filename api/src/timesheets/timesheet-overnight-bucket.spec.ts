@@ -16,6 +16,7 @@ describe('timesheet overnight work-date bucketing', () => {
   const tz = 'Africa/Brazzaville';
   const overnightWindows: ResolvedPunchWindows = {
     shiftTypeId: 'NIGHT',
+    lateGraceMinutes: 15,
     allowCheckInAfterBreakStart: true,
     shiftStartMin: 22 * 60,
     shiftEndMin: 6 * 60,

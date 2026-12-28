@@ -54,7 +54,8 @@ function classifyDelta(
 export function computeCheckInPunctuality(
   occurredAt: Date | string,
   shiftStartHm: string | null | undefined,
-  graceMinutes = DEFAULT_GRACE_MINUTES,
+  /** Tolérance de l'horaire : ne vaut que pour le retard. */
+  lateGraceMinutes = 15,
 ): PunctualityResult | null {
   if (!shiftStartHm) return null;
   const scheduled = parseHmToMinutes(shiftStartHm);
@@ -62,7 +63,7 @@ export function computeCheckInPunctuality(
   const at = typeof occurredAt === 'string' ? new Date(occurredAt) : occurredAt;
   if (Number.isNaN(at.getTime())) return null;
   const delta = localMinutesOfDay(at) - scheduled;
-  return classifyDelta(delta, graceMinutes);
+  return classifyDelta(delta, delta > 0 ? lateGraceMinutes : DEFAULT_GRACE_MINUTES);
 }
 
 /**

@@ -93,12 +93,24 @@ const SITE_TYPES: Record<string, string> = {
   TEMPORARY: 'Site temporaire',
 }
 
-function SiteRow({ site }: { site: ControlCenterSite }) {
+function SiteRow({ site, asOf }: { site: ControlCenterSite; asOf: string }) {
   const issues = site.absent + site.late + site.reviewRequired
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-3 last:border-0 dark:border-border-dark">
       <div className="min-w-0">
-        <p className="truncate font-medium text-slate-900 dark:text-white">{site.name}</p>
+        <p className="truncate font-medium text-slate-900 dark:text-white">
+          {site.name}
+          {site.locationId && site.timeZone ? (
+            <span className="ml-2 text-xs font-normal tabular-nums text-slate-500">
+              <i className="fa-regular fa-clock mr-1" aria-hidden />
+              {new Date(asOf).toLocaleTimeString('fr-FR', {
+                hour: '2-digit',
+                minute: '2-digit',
+                timeZone: site.timeZone,
+              })}
+            </span>
+          ) : null}
+        </p>
         <p className="text-xs text-slate-500">
           {[site.type ? (SITE_TYPES[site.type] ?? site.type) : null, site.clientLabel].filter(Boolean).join(' · ') || 'Lieu de pointage'}
           {' · '}
@@ -213,7 +225,7 @@ export default function ManagerControlPage() {
                 <p className="text-sm text-slate-500">Aucun lieu actif.</p>
               ) : (
                 data.sites.map((site) => (
-                  <SiteRow key={site.locationId ?? 'none'} site={site} />
+                  <SiteRow key={site.locationId ?? 'none'} site={site} asOf={data.asOf} />
                 ))
               )}
             </div>

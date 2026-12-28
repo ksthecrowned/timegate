@@ -718,7 +718,7 @@ async function main() {
       id: generateDocId('CFG'),
       companyId: company.id,
       minConfidence: 0.92,
-      lateThreshold: 10,
+      lateThreshold: 15,
       veryLateThreshold: 30,
     },
   });
@@ -902,7 +902,7 @@ async function main() {
       branchId: hq.id,
       startTime: new Date('1970-01-01T08:00:00.000Z'),
       endTime: new Date('1970-01-01T17:00:00.000Z'),
-      lateGraceMinutes: 10,
+      lateGraceMinutes: 15,
     },
   });
 
@@ -932,7 +932,7 @@ async function main() {
       branchId: west.id,
       startTime: new Date('1970-01-01T09:00:00.000Z'),
       endTime: new Date('1970-01-01T18:00:00.000Z'),
-      lateGraceMinutes: 10,
+      lateGraceMinutes: 15,
     },
   });
 

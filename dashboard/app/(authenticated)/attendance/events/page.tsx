@@ -10,6 +10,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { STATUS_OPTIONS } from "@/constants";
 import { HttpError } from "@/lib/http";
+import { formatApiDateTime } from "@/lib/date-utils";
 import { findOption } from "@/lib/select-options";
 import { listAttendanceEvents } from "@/lib/timegate/attendance";
 import type { AttendanceEvent } from "@/lib/timegate/types";
@@ -53,7 +54,7 @@ const columns: Column<AttendanceEvent>[] = [
     key: "occurredAt",
     label: "Date et heure",
     sortable: true,
-    render: (v) => (v ? new Date(String(v)).toLocaleString("fr-FR") : "—"),
+    render: (_, row) => formatApiDateTime(row.occurredAt, row.timeZone),
   },
   {
     key: "confidence",

@@ -10,6 +10,16 @@ type ExplainItem = {
   amount?: number
 }
 
+type ExtraKind = 'overtimeFirst' | 'overtimeNext' | 'night' | 'restDay' | 'holiday'
+
+const EXTRA_LABELS: Record<ExtraKind, string> = {
+  overtimeFirst: 'Heures sup, 1er palier',
+  overtimeNext: 'Heures sup, au-delà',
+  night: 'Majoration de nuit',
+  restDay: 'Jour de repos travaillé',
+  holiday: 'Jour férié travaillé',
+}
+
 type ExplainJson = {
   ruleVersion?: string
   contractualBase?: number
@@ -32,6 +42,8 @@ type ExplainJson = {
   variableAllowancesTotal?: number
   fixedItems?: ExplainItem[]
   variableItems?: ExplainItem[]
+  extraHours?: { minutes: Record<ExtraKind, number>; amounts: Record<ExtraKind, number> }
+  missingRates?: string[]
   seeded?: boolean
   plain?: boolean
 }
@@ -103,6 +115,11 @@ export default function PayrollLineExplainPanel({ line }: { line: PayrollLine })
   const fixedItems = Array.isArray(explain.fixedItems) ? explain.fixedItems : []
   const variableItems = Array.isArray(explain.variableItems) ? explain.variableItems : []
 
+  const extraHours = explain.extraHours
+  const extraLines = extraHours
+    ? (Object.keys(EXTRA_LABELS) as ExtraKind[]).filter((kind) => extraHours.minutes[kind] > 0)
+    : []
+
   const lateMinutes = Number(explain.lateMinutes ?? 0)
   const overtimeMinutes = Number(explain.overtimeMinutes ?? 0)
   const unjustifiedAbsences = Number(explain.unjustifiedAbsences ?? 0)
@@ -136,7 +153,7 @@ export default function PayrollLineExplainPanel({ line }: { line: PayrollLine })
           value={formatMoney(line.baseSalary)}
         />
         <Metric label="Brut" value={formatMoney(line.gross ?? 0)} />
-        <Metric label="Net" value={formatMoney(line.netSalary)} />
+        <Metric label="Avant cotisations et impôt" value={formatMoney(line.netSalary)} />
         <Metric
           label="Taux horaire"
           value={hourlyRate ? formatMoney(hourlyRate) : '—'}
@@ -165,6 +182,17 @@ export default function PayrollLineExplainPanel({ line }: { line: PayrollLine })
             }
           />
         )}
+        {extraHours ? (
+          extraLines.map((kind) => (
+            <Metric
+              key={kind}
+              label={EXTRA_LABELS[kind]}
+              value={`${Math.round((extraHours.minutes[kind] / 60) * 100) / 100} h · +${formatMoney(extraHours.amounts[kind])}${
+                explain.missingRates?.includes(kind) ? ' (sans majoration)' : ''
+              }`}
+            />
+          ))
+        ) : (
         <Metric
           label="Heures supp."
           value={
@@ -173,6 +201,7 @@ export default function PayrollLineExplainPanel({ line }: { line: PayrollLine })
               : '—'
           }
         />
+        )}
         <Metric
           label="Retards"
           value={
@@ -208,8 +237,8 @@ export default function PayrollLineExplainPanel({ line }: { line: PayrollLine })
 
       <p className="text-xs text-slate-500 dark:text-slate-400">
         {hasProrata
-          ? 'Base acquise = base contractuelle × (jours payés / jours prévus) · Brut = base + indemnités + HS · Net = brut − retards − retenues'
-          : 'Brut = base + indemnités + HS · Net = brut − pénalités − retenues'}
+          ? 'Base acquise = base contractuelle × (jours payés / jours prévus) · Brut = base + indemnités + HS · Avant cotisations et impôt = brut − retards − retenues'
+          : 'Brut = base + indemnités + HS · Avant cotisations et impôt = brut − pénalités − retenues'}
       </p>
     </div>
   )

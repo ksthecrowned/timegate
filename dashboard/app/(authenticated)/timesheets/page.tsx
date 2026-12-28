@@ -121,7 +121,9 @@ export default function TimesheetsPage() {
         ...(branchId ? { branchId } : {}),
       })
       setSuccess(
-        `Recalcul terminé : ${res.created} créé(s), ${res.updated} mis à jour (${res.days} jours).`,
+        `Recalcul terminé : ${res.created} créé(s), ${res.updated} mis à jour (${res.days} jours).${
+          res.kept ? ` ${res.kept} journée(s) corrigée(s) à la main, gardée(s) telles quelles.` : ''
+        }`,
       )
       await load()
     } catch (err) {

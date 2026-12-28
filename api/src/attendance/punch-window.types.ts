@@ -1,5 +1,7 @@
 export type ResolvedPunchWindows = {
   shiftTypeId: string | null;
+  /** Tolérance de l'horaire réellement affecté ce jour-là. */
+  lateGraceMinutes: number;
   allowCheckInAfterBreakStart: boolean;
   shiftStartMin: number;
   shiftEndMin: number;

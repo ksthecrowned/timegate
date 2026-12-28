@@ -7,7 +7,10 @@ import PageHeader from '@/components/ui/PageHeader'
 import type { SelectOption } from '@/components/ui/select-search-types'
 import { SkeletonDetailCard } from '@/components/ui/Skeleton'
 import { HttpError } from '@/lib/http'
+import PayrollRulesSection from '@/components/timegate/PayrollRulesSection'
+import { isModuleEnabled } from '@/lib/modules'
 import {
+  type PayrollRules,
   getTenantAttendanceSettings,
   updateTenantAttendanceSettings,
 } from '@/lib/timegate/tenant-settings'
@@ -18,6 +21,8 @@ const ROUNDING_OPTIONS: SelectOption[] = [
   { value: '5', label: '5 minutes' },
   { value: '15', label: '15 minutes' },
 ]
+
+const showPayroll = isModuleEnabled('payroll')
 
 export default function TenantAttendanceSettingsPage() {
   const [loading, setLoading] = useState(true)
@@ -44,7 +49,9 @@ export default function TenantAttendanceSettingsPage() {
   const [defaultBreakWindowEnd, setDefaultBreakWindowEnd] = useState('13:00')
   const [allowCheckInAfterBreakStart, setAllowCheckInAfterBreakStart] = useState(true)
   const [minConfidence, setMinConfidence] = useState(0.92)
-  const [lateThreshold, setLateThreshold] = useState(10)
+  const [lateThreshold, setLateThreshold] = useState(15)
+
+  const [payrollRules, setPayrollRules] = useState<PayrollRules>({})
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -73,7 +80,18 @@ export default function TenantAttendanceSettingsPage() {
       setDefaultBreakWindowEnd(settings.defaultBreakWindowEnd ?? '13:00')
       setAllowCheckInAfterBreakStart(settings.allowCheckInAfterBreakStart ?? true)
       setMinConfidence(settings.minConfidence ?? 0.92)
-      setLateThreshold(settings.lateThreshold ?? 10)
+      setLateThreshold(settings.lateThreshold ?? 15)
+      setPayrollRules({
+        payrollMonthlyHours: settings.payrollMonthlyHours,
+        overtimeFirstHours: settings.overtimeFirstHours,
+        overtimeFirstPercent: settings.overtimeFirstPercent,
+        overtimeNextPercent: settings.overtimeNextPercent,
+        nightPercent: settings.nightPercent,
+        restDayPercent: settings.restDayPercent,
+        holidayPercent: settings.holidayPercent,
+        nightStart: settings.nightStart,
+        nightEnd: settings.nightEnd,
+      })
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {
@@ -111,6 +129,9 @@ export default function TenantAttendanceSettingsPage() {
         allowCheckInAfterBreakStart,
         minConfidence,
         lateThreshold,
+        ...(showPayroll
+          ? { ...payrollRules, payrollMonthlyHours: payrollRules.payrollMonthlyHours || 173.33 }
+          : {}),
       })
       const kioskMsg =
         saved.kiosksUpdated && saved.kiosksUpdated > 0
@@ -174,8 +195,8 @@ export default function TenantAttendanceSettingsPage() {
                     />
                   </FormField>
                   <FormField
-                    label="Seuil retard (min)"
-                    hint="Tolérance avant de compter un retard (si l’horaire n’a pas sa propre tolérance)."
+                    label="Tolérance de retard (min)"
+                    hint="En dessous, l’arrivée compte à l’heure. Au-delà, tout le retard est compté : arriver à 8 h 25 pour 8 h fait 25 min. Appliquée aux nouveaux horaires, chacun peut avoir la sienne."
                   >
                     <Input
                       type="number"
@@ -336,6 +357,10 @@ export default function TenantAttendanceSettingsPage() {
                   onCheckedChange={setAllowCheckInAfterBreakStart}
                 />
               </SettingsFormSection>
+
+              {showPayroll ? (
+                <PayrollRulesSection value={payrollRules} onChange={setPayrollRules} />
+              ) : null}
 
               <SettingsFormSection
                 title="Pointages hors ligne"

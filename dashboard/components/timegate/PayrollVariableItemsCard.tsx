@@ -95,7 +95,7 @@ export default function PayrollVariableItemsCard({ runId, employeeOptions, emplo
         <p className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400 md:px-5">Chargement…</p>
       ) : items.length === 0 ? (
         <p className="px-4 py-3 text-sm text-amber-700 dark:text-amber-300 md:px-5">
-          Aucun élément variable pour cette paie.
+          Aucun élément variable pour ce mois.
         </p>
       ) : (
         <div className="overflow-x-auto px-4 pb-4 md:px-5">

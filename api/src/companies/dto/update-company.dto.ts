@@ -1,4 +1,4 @@
-import { IsEmail, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsTimeZone, IsEmail, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import {
   EXPECTED_SITE_COUNTS,
   INDUSTRY_SECTORS,
@@ -19,8 +19,7 @@ export class UpdateCompanyDto {
   abbr?: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(140)
+  @IsTimeZone({ message: 'Fuseau horaire inconnu' })
   timeZone?: string;
 
   @IsOptional()

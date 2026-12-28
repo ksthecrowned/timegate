@@ -28,7 +28,7 @@ export function stripLegacyTimegatePrefix(pathname: string): string {
 
 /**
  * Navigation dashboard — sections regroupées :
- * Menu · Équipe · Structure & planning · RH · Présence · Paie · Administration
+ * Menu · Équipe · Structure & planning · RH · Présence · Préparation de la paie · Administration
  */
 export const timegateNavSections: NavSection[] = [
   {
@@ -209,11 +209,11 @@ export const timegateNavSections: NavSection[] = [
     ],
   },
   {
-    title: 'Paie',
+    title: 'Préparation de la paie',
     roles: ['ADMIN'],
     items: [
       {
-        label: 'Cycles de paie',
+        label: 'Mois à préparer',
         href: '/payroll-runs',
         faIcon: 'fa-solid fa-file-invoice-dollar',
       },

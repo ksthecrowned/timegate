@@ -1,4 +1,4 @@
-import { IsBoolean, IsEmail, IsInt, IsNumber, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsTimeZone, ValidateIf, IsBoolean, IsEmail, IsInt, IsNumber, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class CreateBranchDto {
   @IsString()
@@ -16,9 +16,9 @@ export class CreateBranchDto {
   @MaxLength(500)
   address?: string;
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(140)
+  /** Vide = fuseau de l'entreprise. */
+  @ValidateIf((_, value) => value != null && value !== '')
+  @IsTimeZone({ message: 'Fuseau horaire inconnu' })
   timezone?: string;
 
   @IsOptional()

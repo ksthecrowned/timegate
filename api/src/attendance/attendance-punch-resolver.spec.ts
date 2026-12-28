@@ -14,6 +14,7 @@ import type { DayPunchState, ResolvedPunchWindows } from './punch-window.types';
 
 const overnightWindows: ResolvedPunchWindows = {
   shiftTypeId: 'SHIFT-NIGHT',
+  lateGraceMinutes: 15,
   allowCheckInAfterBreakStart: true,
   shiftStartMin: 22 * 60,
   shiftEndMin: 6 * 60,

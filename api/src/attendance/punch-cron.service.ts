@@ -10,6 +10,7 @@ import {
   TimeGateTimesheetDayStatus,
 } from '@prisma/client';
 import { generateDocId } from '../common/utils/doc-id.util';
+import { employeeTimeZone, employeeTimeZoneSelect } from '../common/utils/employee-time-zone.util';
 import { isEmployeeHoliday } from '../common/utils/holiday-calendar.util';
 import {
   dateKeyAddDays,
@@ -18,8 +19,8 @@ import {
   dayBoundsForDateKeyInTimeZone,
   isOvernightShift,
   punchEventBoundsForWorkDate,
-  resolveOrgTimeZone,
   shiftDurationMinutes,
+  resolveOrgTimeZone,
 } from '../common/utils/punch-time.util';
 import { HolidayCalendarService } from '../holidays/holiday-calendar.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -63,7 +64,7 @@ export class PunchCronService {
         lastName: true,
         branchId: true,
         holidayListId: true,
-        company: { select: { timeZone: true } },
+        ...employeeTimeZoneSelect,
       },
     });
 
@@ -74,26 +75,25 @@ export class PunchCronService {
     const atMinByEmployeeId = new Map<string, number>();
 
     for (const employee of employees) {
-      const timeZone = resolveOrgTimeZone(employee.company?.timeZone);
+      const timeZone = employeeTimeZone(employee);
       const dateKey = dateKeyInTimeZone(now, timeZone);
       const workDate = new Date(`${dateKey}T00:00:00.000Z`);
       dateKeyByEmployeeId.set(employee.id, dateKey);
       dayByEmployeeId.set(employee.id, workDate);
       boundsByEmployeeId.set(employee.id, dayBoundsForDateKeyInTimeZone(dateKey, timeZone));
       atMinByEmployeeId.set(employee.id, dateToMinutesInTimeZone(now, timeZone));
-      if (!holidayByDateKey.has(dateKey)) {
-        const scoped = employees
-          .filter((e) => dateKeyByEmployeeId.get(e.id) === dateKey)
-          .map((e) => ({
-            id: e.id,
-            companyId: e.companyId,
-            holidayListId: e.holidayListId,
-          }));
-        holidayByDateKey.set(
-          dateKey,
-          await this.holidayCalendar.buildIndexForEmployees(scoped, workDate, workDate),
-        );
-      }
+    }
+
+    // Une fois toutes les dates locales connues : l'index doit couvrir chaque employé du jour.
+    for (const dateKey of new Set(dateKeyByEmployeeId.values())) {
+      const workDate = new Date(`${dateKey}T00:00:00.000Z`);
+      const scoped = employees
+        .filter((e) => dateKeyByEmployeeId.get(e.id) === dateKey)
+        .map((e) => ({ id: e.id, companyId: e.companyId, holidayListId: e.holidayListId }));
+      holidayByDateKey.set(
+        dateKey,
+        await this.holidayCalendar.buildIndexForEmployees(scoped, workDate, workDate),
+      );
     }
 
     let marked = 0;
@@ -208,13 +208,17 @@ export class PunchCronService {
   @Cron(CronExpression.EVERY_HOUR)
   async processUnclosedCheckIns() {
     const now = new Date();
-    const companies = await this.prisma.company.findMany({
-      select: { id: true, timeZone: true },
-    });
+    // « Hier » n'est pas le même jour partout : un passage par fuseau de site.
+    const employeeIdsByTimeZone = new Map<string, string[]>();
+    for (const employee of await this.prisma.employee.findMany({
+      select: { id: true, ...employeeTimeZoneSelect },
+    })) {
+      const zone = employeeTimeZone(employee);
+      employeeIdsByTimeZone.set(zone, [...(employeeIdsByTimeZone.get(zone) ?? []), employee.id]);
+    }
 
     let flaggedTotal = 0;
-    for (const company of companies) {
-      const timeZone = resolveOrgTimeZone(company.timeZone);
+    for (const [timeZone, employeeIds] of employeeIdsByTimeZone) {
       const atMin = dateToMinutesInTimeZone(now, timeZone);
       const hourLocal = Math.floor(atMin / 60);
 
@@ -224,11 +228,10 @@ export class PunchCronService {
 
       const checkIns = await this.prisma.timeGateAttendanceEvent.findMany({
         where: {
-          companyId: company.id,
           type: TimeGateAttendanceEventType.CHECK_IN,
           status: TimeGateAttendanceEventStatus.ACCEPTED,
           occurredAt: { gte: workBounds.start, lte: workBounds.end },
-          employeeId: { not: null },
+          employeeId: { in: employeeIds },
         },
         select: { id: true, employeeId: true, companyId: true, occurredAt: true },
       });
@@ -327,7 +330,7 @@ export class PunchCronService {
       if (flagged > 0) {
         flaggedTotal += flagged;
         this.logger.log(
-          `Flagged ${flagged} unclosed check-in day(s) for company ${company.id} on ${yesterdayKey}`,
+          `Flagged ${flagged} unclosed check-in day(s) on ${yesterdayKey} (${timeZone})`,
         );
       }
     }
@@ -350,7 +353,7 @@ export class PunchCronService {
         employeeName: true,
         firstName: true,
         lastName: true,
-        company: { select: { timeZone: true } },
+        ...employeeTimeZoneSelect,
       },
     });
 
@@ -360,7 +363,7 @@ export class PunchCronService {
       { notificationUnclosedReminderDelayMinutes: number }
     >();
     for (const employee of employees) {
-      const timeZone = resolveOrgTimeZone(employee.company?.timeZone);
+      const timeZone = employeeTimeZone(employee);
       const punchCtx = await this.punchWindows.resolvePunchContext(
         employee.id,
         now,
@@ -454,12 +457,12 @@ export class PunchCronService {
 
     const employees = await this.prisma.employee.findMany({
       where: { status: EmployeeStatus.ACTIVE },
-      select: { id: true, companyId: true, company: { select: { timeZone: true } } },
+      select: { id: true, companyId: true, ...employeeTimeZoneSelect },
     });
 
     let sent = 0;
     for (const employee of employees) {
-      const timeZone = resolveOrgTimeZone(employee.company?.timeZone);
+      const timeZone = employeeTimeZone(employee);
       const punchCtx = await this.punchWindows.resolvePunchContext(
         employee.id,
         now,

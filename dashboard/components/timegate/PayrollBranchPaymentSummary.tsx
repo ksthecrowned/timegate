@@ -64,7 +64,7 @@ export default function PayrollBranchPaymentSummary({ runId, refreshKey, employe
                 <th className="py-2 pr-3 font-semibold">Payées</th>
                 <th className="py-2 pr-3 font-semibold">Non payées</th>
                 <th className="py-2 pr-3 font-semibold">Brut</th>
-                <th className="py-2 pr-3 font-semibold">Net</th>
+                <th className="py-2 pr-3 font-semibold">Avant cotisations</th>
                 <th className="py-2 font-semibold" />
               </tr>
             </thead>

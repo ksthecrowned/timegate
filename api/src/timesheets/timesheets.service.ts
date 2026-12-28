@@ -9,6 +9,8 @@ import {
   Prisma,
   TimeGateAttendanceEventStatus,
   TimeGateAttendanceEventType,
+  TimeGatePunchClaimStatus,
+  TimeGatePunchClaimType,
   TimeGateTimesheetDayStatus,
   TimeGateUserRole,
 } from '@prisma/client';
@@ -21,6 +23,8 @@ import { FindTimesheetsQueryDto } from './dto/find-timesheets-query.dto';
 import { OverrideTimesheetDto } from './dto/override-timesheet.dto';
 import { RecalculateTimesheetsDto } from './dto/recalculate-timesheets.dto';
 import { HolidayCalendarService } from '../holidays/holiday-calendar.service';
+import { employeeTimeZone, employeeTimeZoneSelect } from '../common/utils/employee-time-zone.util';
+import { computeNightMinutes } from '../common/utils/night-minutes.util';
 import { isEmployeeHoliday } from '../common/utils/holiday-calendar.util';
 import { computeBreakDeduction } from '../common/utils/break-calculation.util';
 import { PunchWindowService } from '../attendance/punch-window.service';
@@ -29,12 +33,11 @@ import {
   dateKeyAddDays,
   dateKeyInTimeZone,
   dateToMinutesInTimeZone,
-  dayBoundsForDateKeyInTimeZone,
   minutesSinceOrigin,
-  punchEventBoundsForWorkDate,
   resolveOrgTimeZone,
   resolvePunchWorkDateKey,
   shiftDurationMinutes,
+  workDateUtcFromOccurredAt,
 } from '../common/utils/punch-time.util';
 import {
   roundMinutesToStep,
@@ -44,7 +47,8 @@ import {
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditTrailService } from '../audit/audit-trail.service';
 
-const RULE_VERSION = 'v4';
+const RULE_VERSION = 'v6';
+const DAY_MS = 86_400_000;
 
 type DayEvent = {
   type: TimeGateAttendanceEventType;
@@ -142,12 +146,6 @@ export class TimesheetsService {
       throw new BadRequestException('Organisation requise');
     }
 
-    const company = await this.prisma.company.findUnique({
-      where: { id: companyId },
-      select: { timeZone: true },
-    });
-    const timeZone = resolveOrgTimeZone(company?.timeZone);
-
     const branchId = dto.branchId;
     const employees = await this.prisma.employee.findMany({
       where: {
@@ -165,6 +163,7 @@ export class TimesheetsService {
         lastName: true,
         employeeName: true,
         branchId: true,
+        ...employeeTimeZoneSelect,
       },
     });
 
@@ -174,13 +173,12 @@ export class TimesheetsService {
 
     const days = this.enumerateDates(from, to);
     const holidayIndex = await this.holidayCalendar.buildIndexForEmployees(employees, from, to);
-    const todayStart = this.startOfUtcDay(new Date());
-    const fromKey = from.toISOString().slice(0, 10);
-    const toKey = to.toISOString().slice(0, 10);
-    // Org-local day start (not UTC midnight) so early local punches are not dropped.
-    const eventFetchStart = dayBoundsForDateKeyInTimeZone(fromKey, timeZone).start;
-    // Include next local day so overnight morning check-outs still land in range.
-    const eventFetchEnd = punchEventBoundsForWorkDate(toKey, timeZone, true).end;
+    const now = new Date();
+    const timeZoneByEmployee = new Map(employees.map((e) => [e.id, employeeTimeZone(e)]));
+    // Assez large pour tous les fuseaux, la veille et les sorties du lendemain matin :
+    // chaque passage est ensuite rangé à la date locale de son site.
+    const eventFetchStart = new Date(from.getTime() - 2 * DAY_MS);
+    const eventFetchEnd = new Date(to.getTime() + 3 * DAY_MS);
     const employeeIds = employees.map((e) => e.id);
 
     const shiftIds = [
@@ -211,6 +209,8 @@ export class TimesheetsService {
       overtimeAlertThresholdMinutes:
         settings?.overtimeAlertThresholdMinutes ??
         DEFAULT_TIMESHEET_POLICY.overtimeAlertThresholdMinutes,
+      nightStart: settings?.nightStart ?? DEFAULT_TIMESHEET_POLICY.nightStart,
+      nightEnd: settings?.nightEnd ?? DEFAULT_TIMESHEET_POLICY.nightEnd,
     };
 
     const events = await this.prisma.timeGateAttendanceEvent.findMany({
@@ -243,6 +243,7 @@ export class TimesheetsService {
     const eventsByEmployeeDay = new Map<string, DayEvent[]>();
     for (const event of events) {
       if (!event.employeeId) continue;
+      const timeZone = timeZoneByEmployee.get(event.employeeId)!;
       const todayKey = dateKeyInTimeZone(event.occurredAt, timeZone);
       const yesterdayKey = dateKeyAddDays(todayKey, -1);
       const atMin = dateToMinutesInTimeZone(event.occurredAt, timeZone);
@@ -262,7 +263,63 @@ export class TimesheetsService {
     let created = 0;
     let updated = 0;
 
+    // Pause que le responsable a reconnue comme non prise : rien à déduire ces jours-là.
+    const breakNotTaken = new Set(
+      (
+        await this.prisma.timeGatePunchClaim.findMany({
+          where: {
+            employeeId: { in: employeeIds },
+            type: TimeGatePunchClaimType.BREAK_NOT_TAKEN,
+            status: TimeGatePunchClaimStatus.APPROVED,
+            workDate: { gte: from, lte: to },
+          },
+          select: { employeeId: true, workDate: true },
+        })
+      ).map((claim) => `${claim.employeeId}:${claim.workDate.toISOString()}`),
+    );
+
+    // Décisions déjà prises : un nouveau calcul ne doit pas les défaire.
+    const decisionRange = { employeeId: { in: employeeIds } };
+    const dayOf = (employeeId: string, day: Date) => `${employeeId}:${day.toISOString()}`;
+    const [justifiedLates, overrides, reviewedClaims] = await Promise.all([
+      this.prisma.timeGateLateRecord.findMany({
+        where: { ...decisionRange, justified: true, recordDate: { gte: from, lte: to } },
+        select: { employeeId: true, recordDate: true },
+      }),
+      this.prisma.timeGateTimesheetOverride.findMany({
+        where: { timesheetDay: { ...decisionRange, workDate: { gte: from, lte: to } } },
+        select: { createdAt: true, timesheetDay: { select: { employeeId: true, workDate: true } } },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.timeGatePunchClaim.findMany({
+        where: {
+          ...decisionRange,
+          status: TimeGatePunchClaimStatus.APPROVED,
+          workDate: { gte: from, lte: to },
+        },
+        select: { employeeId: true, workDate: true, reviewedAt: true },
+      }),
+    ]);
+    const justifiedLate = new Set(justifiedLates.map((r) => dayOf(r.employeeId, r.recordDate)));
+    const correctedByHand = new Map(
+      overrides.map((o) => [
+        dayOf(o.timesheetDay.employeeId, o.timesheetDay.workDate),
+        o.createdAt,
+      ]),
+    );
+    // Une réclamation approuvée après la correction la remplace.
+    for (const claim of reviewedClaims) {
+      const key = dayOf(claim.employeeId, claim.workDate);
+      const correctedAt = correctedByHand.get(key);
+      if (correctedAt && claim.reviewedAt && claim.reviewedAt > correctedAt) {
+        correctedByHand.delete(key);
+      }
+    }
+    let kept = 0;
+
     for (const employee of employees) {
+      const timeZone = timeZoneByEmployee.get(employee.id)!;
+      const todayStart = workDateUtcFromOccurredAt(now, timeZone);
       const shift = employee.defaultShiftId
         ? shiftById.get(employee.defaultShiftId)
         : undefined;
@@ -272,17 +329,18 @@ export class TimesheetsService {
           : null;
 
       for (const day of days) {
-        const dayKey = `${employee.id}:${day.toISOString()}`;
+        const dayKey = dayOf(employee.id, day);
+        if (correctedByHand.has(dayKey)) {
+          kept += 1;
+          continue;
+        }
         const dayEvents = eventsByEmployeeDay.get(dayKey) ?? [];
         const workDateKey = day.toISOString().slice(0, 10);
         const prevDayKey = `${employee.id}:${new Date(`${dateKeyAddDays(workDateKey, -1)}T00:00:00.000Z`).toISOString()}`;
         const previousDayEvents = eventsByEmployeeDay.get(prevDayKey) ?? [];
         const punchWindows = await resolveWindows(employee.id, workDateKey);
         const resolvedShiftWindow = punchWindows
-          ? this.shiftWindowFromPunchWindows(
-              punchWindows,
-              shift?.lateGraceMinutes ?? policy.lateGraceMinutes,
-            )
+          ? this.shiftWindowFromPunchWindows(punchWindows, punchWindows.lateGraceMinutes)
           : shiftWindow;
         const shiftGrace = resolvedShiftWindow?.lateGraceMinutes ?? policy.lateGraceMinutes;
         const metrics = this.computeDayMetrics(
@@ -296,6 +354,7 @@ export class TimesheetsService {
           policy,
           previousDayEvents,
           timeZone,
+          breakNotTaken.has(dayKey),
         );
 
         const existing = await this.prisma.timeGateTimesheetDay.findUnique({
@@ -310,8 +369,9 @@ export class TimesheetsService {
         const metricsData = {
           workedMinutes: metrics.workedMinutes,
           breakMinutes: metrics.breakMinutes,
-          lateMinutes: metrics.lateMinutes,
+          lateMinutes: justifiedLate.has(dayKey) ? 0 : metrics.lateMinutes,
           overtimeMinutes: metrics.overtimeMinutes,
+          nightMinutes: metrics.nightMinutes,
           status: metrics.status,
           ruleVersion: RULE_VERSION,
           anomalyFlags: metrics.anomalyFlags
@@ -381,6 +441,8 @@ export class TimesheetsService {
       processed: days.length * employees.length,
       created,
       updated,
+      /** Journées corrigées à la main, laissées telles quelles. */
+      kept,
       employees: employees.length,
       days: days.length,
       ruleVersion: RULE_VERSION,
@@ -505,6 +567,7 @@ export class TimesheetsService {
     policy: TimesheetPolicy,
     previousDayEvents: DayEvent[] = [],
     timeZone: string = resolveOrgTimeZone(null),
+    breakNotTaken = false,
   ) {
     const hasReview = events.some(
       (e) => e.status === TimeGateAttendanceEventStatus.REVIEW_REQUIRED,
@@ -518,8 +581,22 @@ export class TimesheetsService {
       TimeGateAttendanceEventType.CHECK_IN,
       TimeGateAttendanceEventType.CHECK_OUT,
     );
-    const breakResult = computeBreakDeduction(events, punchWindows);
+    const breakResult = breakNotTaken
+      ? { breakMinutes: 0, breakSurplusMinutes: 0 }
+      : computeBreakDeduction(events, punchWindows, timeZone);
     const breakMinutes = breakResult.breakMinutes;
+    const nightMinutes = computeNightMinutes({
+      periods: this.pairPeriods(
+        accepted,
+        TimeGateAttendanceEventType.CHECK_IN,
+        TimeGateAttendanceEventType.CHECK_OUT,
+      ),
+      breakStartMin: punchWindows?.breakStartMin ?? null,
+      breakMinutes,
+      timeZone,
+      nightStart: policy.nightStart,
+      nightEnd: policy.nightEnd,
+    });
     let workedMinutes = Math.max(0, grossWorkedMinutes - breakMinutes);
     workedMinutes = roundMinutesToStep(workedMinutes, policy.roundingMinutes);
 
@@ -557,16 +634,9 @@ export class TimesheetsService {
       if (punchWindows) {
         const checkInMin = dateToMinutesInTimeZone(firstCheckIn.occurredAt, timeZone);
         const sinceStart = minutesSinceOrigin(checkInMin, punchWindows.shiftStartMin);
-        const lateRaw = sinceStart - grace;
-        if (lateRaw > 0 && sinceStart < shiftDurationMinutes(punchWindows.shiftStartMin, punchWindows.shiftEndMin)) {
-          lateMinutes = roundMinutesToStep(lateRaw, policy.roundingMinutes);
-        }
-      } else if (shift) {
-        const scheduledStart = this.combineDayAndTime(day, shift.startTime);
-        const graceMs = grace * 60_000;
-        const lateMs = firstCheckIn.occurredAt.getTime() - scheduledStart.getTime() - graceMs;
-        if (lateMs > 0) {
-          lateMinutes = roundMinutesToStep(Math.round(lateMs / 60_000), policy.roundingMinutes);
+        // La tolérance décide s'il y a retard ; elle n'en retire rien.
+        if (sinceStart > grace && sinceStart < shiftDurationMinutes(punchWindows.shiftStartMin, punchWindows.shiftEndMin)) {
+          lateMinutes = roundMinutesToStep(sinceStart, policy.roundingMinutes);
         }
       }
     }
@@ -608,9 +678,28 @@ export class TimesheetsService {
       breakOverrunMinutes: breakResult.breakSurplusMinutes,
       lateMinutes,
       overtimeMinutes,
+      nightMinutes,
       status,
       anomalyFlags: anomalies.length ? { flags: anomalies } : null,
     };
+  }
+
+  private pairPeriods(
+    events: DayEvent[],
+    startType: TimeGateAttendanceEventType,
+    endType: TimeGateAttendanceEventType,
+  ): { start: Date; end: Date }[] {
+    const periods: { start: Date; end: Date }[] = [];
+    let openAt: Date | null = null;
+    for (const event of events) {
+      if (event.type === startType) {
+        openAt = event.occurredAt;
+      } else if (event.type === endType && openAt) {
+        periods.push({ start: openAt, end: event.occurredAt });
+        openAt = null;
+      }
+    }
+    return periods;
   }
 
   private sumPairedMinutes(
@@ -618,17 +707,10 @@ export class TimesheetsService {
     startType: TimeGateAttendanceEventType,
     endType: TimeGateAttendanceEventType,
   ): number {
-    let total = 0;
-    let openAt: Date | null = null;
-    for (const event of events) {
-      if (event.type === startType) {
-        openAt = event.occurredAt;
-      } else if (event.type === endType && openAt) {
-        total += this.diffMinutes(openAt, event.occurredAt);
-        openAt = null;
-      }
-    }
-    return total;
+    return this.pairPeriods(events, startType, endType).reduce(
+      (total, { start, end }) => total + this.diffMinutes(start, end),
+      0,
+    );
   }
 
   private hasUnclosedPair(
@@ -679,19 +761,6 @@ export class TimesheetsService {
       lateGraceMinutes,
       scheduledMinutes: shiftDurationMinutes(punch.shiftStartMin, punch.shiftEndMin),
     };
-  }
-
-  private combineDayAndTime(day: Date, time: Date): Date {
-    return new Date(
-      Date.UTC(
-        day.getUTCFullYear(),
-        day.getUTCMonth(),
-        day.getUTCDate(),
-        time.getUTCHours(),
-        time.getUTCMinutes(),
-        0,
-      ),
-    );
   }
 
   private diffMinutes(start: Date, end: Date): number {

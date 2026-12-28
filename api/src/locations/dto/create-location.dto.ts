@@ -1,4 +1,4 @@
-import { IsBoolean, IsEnum, IsNumber, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsTimeZone, ValidateIf, IsBoolean, IsEnum, IsNumber, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { TimeGateLocationType } from '@prisma/client';
 
 export class CreateLocationDto {
@@ -16,9 +16,9 @@ export class CreateLocationDto {
   @MaxLength(140)
   branchId?: string;
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(140)
+  /** Vide = fuseau de l'entreprise. */
+  @ValidateIf((_, value) => value != null && value !== '')
+  @IsTimeZone({ message: 'Fuseau horaire inconnu' })
   timeZone?: string;
 
   @IsOptional()

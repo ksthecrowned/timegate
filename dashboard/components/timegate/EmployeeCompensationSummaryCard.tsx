@@ -109,7 +109,7 @@ export default function EmployeeCompensationSummaryCard({
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Base + indemnités
                 {summary.fixedDeductions > 0
-                  ? ` · net ${formatMoney(summary.fixedMonthlyNet, summary.currency)}`
+                  ? ` · ${formatMoney(summary.fixedMonthlyNet, summary.currency)} après retenues fixes`
                   : ''}
               </p>
             </div>
@@ -155,7 +155,7 @@ export default function EmployeeCompensationSummaryCard({
                     <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900 dark:text-white">
                       {formatMoney(last.net, summary.currency)}
                       <span className="ml-2 text-sm font-normal text-slate-500 dark:text-slate-400">
-                        net
+                        avant cotisations
                       </span>
                     </p>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -165,7 +165,7 @@ export default function EmployeeCompensationSummaryCard({
                   </>
                 ) : (
                   <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                    Aucun cycle de paie pour cette période.
+                    Paie non préparée pour cette période.
                   </p>
                 )}
               </div>

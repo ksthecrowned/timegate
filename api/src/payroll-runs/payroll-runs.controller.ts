@@ -51,8 +51,8 @@ export class PayrollRunsController {
   }
 
   @Get(':id/export')
-  exportCsv(@Param('id', DocIdPipe) id: string, @CurrentUser() user: JwtUser) {
-    return this.service.exportCsv(id, user);
+  exportXlsx(@Param('id', DocIdPipe) id: string, @CurrentUser() user: JwtUser) {
+    return this.service.exportXlsx(id, user);
   }
 
   @Patch(':id/lock')

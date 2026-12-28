@@ -26,6 +26,7 @@ import {
   resolveOrgTimeZone,
 } from '../common/utils/punch-time.util';
 import { HolidayCalendarService } from '../holidays/holiday-calendar.service';
+import { employeeTimeZone, employeeTimeZoneSelect } from '../common/utils/employee-time-zone.util';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   ManagerInboxQueryDto,
@@ -117,9 +118,6 @@ export class ManagerService {
     const todayIso = dateKeyInTimeZone(now, companyTimeZone);
     const workDateIso = query.date ?? todayIso;
     const workDate = toDateOnly(workDateIso);
-    const isFuture = workDateIso > todayIso;
-    const { start, end } = dayBoundsForDateKeyInTimeZone(workDateIso, companyTimeZone);
-    const nowMin = dateToMinutesInTimeZone(now, companyTimeZone);
     const branchId = query.resolvedBranchId();
 
     const scopeEmployee = this.managerScope.employeeWhere(scope);
@@ -139,11 +137,27 @@ export class ManagerService {
         branchId: true,
         homeLocationId: true,
         holidayListId: true,
-        branch: { select: { id: true, branchName: true } },
+        branch: {
+          select: { id: true, branchName: true, ...employeeTimeZoneSelect.branch.select },
+        },
         department: { select: { id: true, departmentName: true } },
+        homeLocation: employeeTimeZoneSelect.homeLocation,
+        company: employeeTimeZoneSelect.company,
       },
       orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
     });
+
+    // La même journée ne commence pas au même instant sur tous les sites.
+    const clockByZone = new Map(
+      [...new Set(employees.map((e) => employeeTimeZone(e)))].map((timeZone) => [
+        timeZone,
+        {
+          ...dayBoundsForDateKeyInTimeZone(workDateIso, timeZone),
+          today: dateKeyInTimeZone(now, timeZone),
+          nowMin: dateToMinutesInTimeZone(now, timeZone),
+        },
+      ]),
+    );
 
     const employeeIds = employees.map((e) => e.id);
     const holidayIndex = await this.holidayCalendar.buildIndexForEmployees(
@@ -171,7 +185,11 @@ export class ManagerService {
         where: {
           companyId,
           employeeId: { in: employeeIds },
-          occurredAt: { gte: start, lte: end },
+          // Couvre tous les fuseaux ; chacun est ensuite ramené à sa journée locale.
+          occurredAt: {
+            gte: new Date(workDate.getTime() - 86_400_000),
+            lte: new Date(workDate.getTime() + 2 * 86_400_000),
+          },
         },
         select: {
           employeeId: true,
@@ -228,7 +246,13 @@ export class ManagerService {
 
     const members = await Promise.all(
       employees.map(async (employee) => {
-      const employeeEvents = eventsByEmployee.get(employee.id) ?? [];
+      const timeZone = employeeTimeZone(employee);
+      const clock = clockByZone.get(timeZone)!;
+      const isFuture = workDateIso > clock.today;
+      const isToday = workDateIso === clock.today;
+      const employeeEvents = (eventsByEmployee.get(employee.id) ?? []).filter(
+        (e) => e.occurredAt >= clock.start && e.occurredAt <= clock.end,
+      );
       const timesheet = timesheetByEmployee.get(employee.id);
       const pendingReviewEvents = employeeEvents.filter(
         (e) => e.status === TimeGateAttendanceEventStatus.REVIEW_REQUIRED,
@@ -253,13 +277,13 @@ export class ManagerService {
         // Future workday: not yet worked — never mark as absent
         status = 'EXPECTED';
       } else if (
-        workDateIso === todayIso &&
+        isToday &&
         scheduled &&
-        nowMin < scheduled.shiftStartMin
+        clock.nowMin < scheduled.shiftStartMin
       ) {
         // Today, shift has not started yet — expected, not absent
         status = 'EXPECTED';
-      } else if (workDateIso === todayIso && scheduled) {
+      } else if (isToday && scheduled) {
         if (isOvernightShift(scheduled.shiftStartMin, scheduled.shiftEndMin)) {
           // Start calendar day after shift start (evening): stay LATE until midnight.
           // Morning after end is a different calendar day / "before tonight's start" → EXPECTED above.
@@ -270,7 +294,7 @@ export class ManagerService {
             scheduled.breakStartMin > scheduled.shiftStartMin
               ? scheduled.breakStartMin
               : scheduled.shiftEndMin;
-          if (nowMin < absentAfterMin) {
+          if (clock.nowMin < absentAfterMin) {
             status = 'LATE';
           } else {
             status = 'ABSENT';
@@ -310,6 +334,7 @@ export class ManagerService {
         pendingReviewEvents,
         lastEventAt: lastEvent?.occurredAt.toISOString() ?? null,
         lastEventType: lastEvent?.type ?? null,
+        timeZone,
       };
     }),
     );
@@ -353,7 +378,15 @@ export class ManagerService {
       await Promise.all([
         this.prisma.timeGateLocation.findMany({
           where: locationWhere,
-          select: { id: true, name: true, type: true, clientLabel: true, branchId: true },
+          select: {
+            id: true,
+            name: true,
+            type: true,
+            clientLabel: true,
+            branchId: true,
+            timeZone: true,
+            branch: { select: { timeZone: true } },
+          },
           orderBy: { name: 'asc' },
         }),
         this.prisma.shiftAssignment.findMany({
@@ -412,6 +445,7 @@ export class ManagerService {
         name: string;
         type: string | null;
         clientLabel: string | null;
+        timeZone: string;
         present: number;
         onBreak: number;
         late: number;
@@ -434,6 +468,7 @@ export class ManagerService {
         name: loc?.name ?? 'Sans lieu',
         type: loc?.type ?? null,
         clientLabel: loc?.clientLabel ?? null,
+        timeZone: employeeTimeZone({ homeLocation: loc, company }),
         present: 0,
         onBreak: 0,
         late: 0,

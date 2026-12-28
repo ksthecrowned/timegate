@@ -102,6 +102,7 @@ export default function ShiftTypeForm({
       .then((settings) => {
         setForm((prev) => ({
           ...prev,
+          lateGraceMinutes: settings.lateThreshold ?? prev.lateGraceMinutes,
           breakWindowStart: toTimeInput(settings.defaultBreakWindowStart) || '12:00',
           breakWindowEnd: toTimeInput(settings.defaultBreakWindowEnd) || '13:00',
         }))
@@ -202,7 +203,10 @@ export default function ShiftTypeForm({
               onChange={(e) => setForm((f) => ({ ...f, endTime: e.target.value }))}
             />
           </FormField>
-          <FormField label="Tolérance retard (min)">
+          <FormField
+            label="Tolérance de retard (min)"
+            hint="En dessous, l’arrivée compte à l’heure. Au-delà, tout le retard est compté."
+          >
             <Input
               type="number"
               min={0}

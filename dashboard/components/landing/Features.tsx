@@ -37,7 +37,7 @@ const FEATURES: Array<{ icon: IconName; title: string; text: string; screen: str
   {
     icon: 'sites',
     title: 'Plusieurs sites',
-    text: 'Une tablette par site, un seul écran pour tout voir. Chaque site garde son fuseau horaire.',
+    text: 'Une tablette par site, un seul écran pour tout voir. Un responsable peut n’avoir accès qu’aux siens.',
     screen: 'sites',
     alt: 'Centre de contrôle : personnes présentes sur chaque site',
   },

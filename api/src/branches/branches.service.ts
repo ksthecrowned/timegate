@@ -106,7 +106,7 @@ export class BranchesService {
         data: {
           ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
           ...(dto.address !== undefined ? { address: dto.address } : {}),
-          ...(dto.timezone !== undefined ? { timeZone: dto.timezone } : {}),
+          ...(dto.timezone !== undefined ? { timeZone: dto.timezone || null } : {}),
           ...(dto.latitude !== undefined ? { latitude: dto.latitude } : {}),
           ...(dto.longitude !== undefined ? { longitude: dto.longitude } : {}),
           ...(dto.checkinRadius !== undefined ? { checkinRadius: dto.checkinRadius } : {}),
@@ -136,7 +136,7 @@ export class BranchesService {
       branchName: dto.name.trim(),
       company: { connect: { id: companyId } },
       address: dto.address,
-      timeZone: dto.timezone ?? 'Africa/Brazzaville',
+      timeZone: dto.timezone || null,
       branchCode: dto.branchCode?.trim(),
       ...(dto.cityId ? { city: { connect: { id: dto.cityId } } } : {}),
       ...(dto.countryId ? { country: { connect: { id: dto.countryId } } } : {}),
@@ -154,7 +154,7 @@ export class BranchesService {
     return {
       ...(dto.name !== undefined ? { branchName: dto.name.trim() } : {}),
       ...(dto.address !== undefined ? { address: dto.address } : {}),
-      ...(dto.timezone !== undefined ? { timeZone: dto.timezone } : {}),
+      ...(dto.timezone !== undefined ? { timeZone: dto.timezone || null } : {}),
       ...(dto.branchCode !== undefined ? { branchCode: dto.branchCode?.trim() || null } : {}),
       ...(dto.cityId !== undefined
         ? dto.cityId
@@ -189,7 +189,7 @@ export class BranchesService {
       branchName: string;
       companyId: string;
       address: string | null;
-      timeZone: string;
+      timeZone: string | null;
       branchCode: string | null;
       cityId: string | null;
       countryId: string | null;

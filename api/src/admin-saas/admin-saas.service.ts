@@ -8,6 +8,27 @@ import { generateDocId } from '../common/utils/doc-id.util';
 import { UpdateSystemConfigDto } from './dto/update-system-config.dto';
 import { breakDurationFromBounds } from '../work-schedules/punch-window.mapper';
 
+const PAYROLL_RULE_KEYS = [
+  'payrollMonthlyHours',
+  'overtimeFirstHours',
+  'overtimeFirstPercent',
+  'overtimeNextPercent',
+  'nightStart',
+  'nightEnd',
+  'nightPercent',
+  'restDayPercent',
+  'holidayPercent',
+] as const;
+
+/** Les réglages de paie présents dans `source` (`null` = effacé, absent = inchangé). */
+function payrollRuleFields<T extends { [K in (typeof PAYROLL_RULE_KEYS)[number]]?: unknown }>(
+  source: T,
+): Pick<T, (typeof PAYROLL_RULE_KEYS)[number]> {
+  return Object.fromEntries(
+    PAYROLL_RULE_KEYS.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]),
+  ) as Pick<T, (typeof PAYROLL_RULE_KEYS)[number]>;
+}
+
 @Injectable()
 export class AdminSaasService {
   constructor(private prisma: PrismaService) {}
@@ -327,6 +348,7 @@ export class AdminSaasService {
       ...(dto.minMinutesBetweenShifts !== undefined
         ? { minMinutesBetweenShifts: dto.minMinutesBetweenShifts }
         : {}),
+      ...payrollRuleFields(dto),
       ...(dto.defaultFaceEnabled !== undefined
         ? { defaultFaceEnabled: dto.defaultFaceEnabled }
         : {}),
@@ -379,6 +401,15 @@ export class AdminSaasService {
     timesheetRoundingMinutes: number;
     overtimeAlertThresholdMinutes: number;
     minMinutesBetweenShifts: number;
+    payrollMonthlyHours: number;
+    overtimeFirstHours: number | null;
+    overtimeFirstPercent: number | null;
+    overtimeNextPercent: number | null;
+    nightStart: string;
+    nightEnd: string;
+    nightPercent: number | null;
+    restDayPercent: number | null;
+    holidayPercent: number | null;
     defaultFaceEnabled: boolean;
     defaultNfcEnabled: boolean;
     defaultQrEnabled: boolean;
@@ -409,6 +440,7 @@ export class AdminSaasService {
       timesheetRoundingMinutes: row.timesheetRoundingMinutes,
       overtimeAlertThresholdMinutes: row.overtimeAlertThresholdMinutes,
       minMinutesBetweenShifts: row.minMinutesBetweenShifts,
+      ...payrollRuleFields(row),
       defaultFaceEnabled: row.defaultFaceEnabled,
       defaultNfcEnabled: row.defaultNfcEnabled,
       defaultQrEnabled: row.defaultQrEnabled,

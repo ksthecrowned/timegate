@@ -53,7 +53,7 @@ export type NotificationRuleGroup = {
 const NOTIFICATION_GROUPS: NotificationRuleGroup[] = [
   { id: 'punch', label: 'Pointage' },
   { id: 'leave', label: 'Congés' },
-  { id: 'payroll', label: 'Paie' },
+  { id: 'payroll', label: 'Préparation de la paie' },
   { id: 'hr', label: 'RH' },
   { id: 'subscription', label: 'Abonnement' },
   { id: 'other', label: 'Autres' },

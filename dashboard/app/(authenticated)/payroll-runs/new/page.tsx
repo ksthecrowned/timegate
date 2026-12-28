@@ -10,7 +10,7 @@ export default function NewPayrollRunPage() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={[{ label: 'Paies', href: '/payroll-runs' }, { label: 'Nouvelle paie' }]}
+        breadcrumbs={[{ label: 'Préparation de la paie', href: '/payroll-runs' }, { label: 'Nouveau mois' }]}
       />
       <PayrollRunForm
         submitLabel="Créer"

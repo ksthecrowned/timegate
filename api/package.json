@@ -16,6 +16,7 @@
     "prisma:seed:e2e": "node scripts/with-e2e-db.mjs bunx prisma db seed",
     "start:e2e": "node scripts/with-e2e-db.mjs bun run start:dev",
     "test:use-cases": "node scripts/test-use-cases.mjs",
+    "test:business": "bun scripts/test/business-rules.ts",
     "test:use-cases:e2e": "node scripts/run-use-cases-e2e.mjs",
     "cleanup:uc-pollution": "bun run scripts/cleanup-uc-pollution.ts",
     "docs:check": "node scripts/docs-check.mjs"
@@ -41,6 +42,7 @@
     "class-validator": "^0.14.1",
     "dotenv": "^17.4.2",
     "fastify": "^4.28.1",
+    "fflate": "0.8.2",
     "firebase-admin": "^14.1.0",
     "nodemailer": "^9.0.1",
     "passport": "^0.7.0",
