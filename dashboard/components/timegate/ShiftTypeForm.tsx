@@ -164,7 +164,7 @@ export default function ShiftTypeForm({
       label: 'Général',
       content: () => (
         <div className="grid gap-4 md:grid-cols-2">
-          <FormField label="Branche *">
+          <FormField label="Site *">
             <SelectSearch
               required
               options={branchOptions}

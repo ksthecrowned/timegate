@@ -16,7 +16,7 @@ const columns: Column<Kiosk>[] = [
   { key: 'name', label: 'Nom', sortable: true },
   {
     key: 'branch',
-    label: 'Branche',
+    label: 'Site',
     render: (_, row) => row.branch?.name ?? '—',
   },
   {

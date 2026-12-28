@@ -48,9 +48,9 @@ Le menu compte 10 entrées (9 pour un responsable). Les écrans voisins sont en 
 | Affectations | A, R | Disponible |
 | Jours fériés | A | Disponible |
 | Demandes et types de congé, soldes | A | Disponible |
-| Employés, import CSV avec les noms des branches et des postes | A (R en lecture) | Disponible |
+| Employés, import CSV avec les noms des sites et des postes | A (R en lecture) | Disponible |
 | Contrats, alertes d'échéance | A | Disponible |
-| Branches, lieux de pointage, bornes | A (R en lecture) | Disponible |
+| Sites (entreprise, client, temporaires), bornes | A (R en lecture) | Disponible |
 | Départements, postes, types de contrat | A | Disponible |
 | Journal des reconnaissances | A | Disponible |
 | Règles de pointage et d'alertes | A | Disponible |
@@ -114,7 +114,7 @@ Il sait répondre sur : l'équipe à une date, les heures d'une personne, les re
 
 ## Règles de calcul
 
-- Fuseau : le lieu habituel de l'employé, sinon sa branche, sinon l'entreprise. Un site sans fuseau suit celui de l'entreprise. Horaires, retards, absences, registre et alertes en dépendent.
+- Fuseau : le site de l'employé, sinon l'entreprise. Un site sans fuseau suit celui de l'entreprise. Horaires, retards, absences, registre et alertes en dépendent.
 - Retard : dans la tolérance, l'arrivée compte à l'heure ; au-delà, tout le retard est compté (8 h 25 pour 8 h fait 25 min). Tolérance de 15 min par défaut, réglable pour l'entreprise et pour chaque horaire.
 - Réclamation : à l'approbation, le responsable saisit l'heure réelle ; heures, retard et registre sont recalculés. « Pause non prise » supprime la déduction de la pause. L'ancienne heure reste dans le journal d'audit.
 - Heures et retards se calculent seuls : dans les cinq minutes après un passage, puis à la fin de la journée. « Recalculer » sert surtout après un changement d'horaire ou de réglage.

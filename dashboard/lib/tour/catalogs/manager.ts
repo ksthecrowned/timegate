@@ -78,7 +78,7 @@ export const managerTourSteps: TourStep[] = [
     element: '[data-tour="search"]',
     title: 'Toujours trouvable',
     description:
-      'La recherche globale retrouve employés, branches, départements ou bornes en quelques caractères. Utilisez-la dès que vous connaissez un nom — plus rapide que de dérouler le menu.',
+      'La recherche globale retrouve employés, sites, départements ou bornes en quelques caractères. Utilisez-la dès que vous connaissez un nom — plus rapide que de dérouler le menu.',
     side: 'bottom',
     align: 'start',
   },

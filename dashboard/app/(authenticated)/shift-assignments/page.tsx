@@ -21,7 +21,7 @@ const columns: Column<ShiftAssignment>[] = [
   },
   {
     key: 'shiftLocation',
-    label: 'Lieu',
+    label: 'Site',
     render: (_, row) => row.shiftLocation?.name ?? '—',
   },
   dateTableColumn<ShiftAssignment>('startDate', 'Du'),

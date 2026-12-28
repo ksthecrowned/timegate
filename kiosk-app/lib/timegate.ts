@@ -210,7 +210,7 @@ function formatVerifyDisplayMessage(
     const loc = extra.location.clientLabel
       ? `${extra.location.name} (${extra.location.clientLabel})`
       : extra.location.name;
-    parts.push(`Lieu : ${loc}`);
+    parts.push(`Site : ${loc}`);
   }
   if (extra?.eventStatus === "REVIEW_REQUIRED") {
     parts.push(extra.reviewReason?.label ?? "Validation manager requise");

@@ -23,7 +23,7 @@ export default function EditBranchPage() {
       try {
         setBranch(await getBranch(id))
       } catch (err) {
-        setError(err instanceof HttpError ? err.message : 'Branche introuvable.')
+        setError(err instanceof HttpError ? err.message : 'Site introuvable.')
       } finally {
         setLoading(false)
       }
@@ -34,8 +34,8 @@ export default function EditBranchPage() {
     <div>
       <PageHeader
         breadcrumbs={[
-          { label: 'Branches', href: '/branches' },
-          { label: branch?.name ?? 'Branche', href: `/branches/${id}` },
+          { label: 'Sites', href: '/locations' },
+          { label: branch?.name ?? 'Site', href: `/branches/${id}` },
           { label: 'Modifier' },
         ]}
       />

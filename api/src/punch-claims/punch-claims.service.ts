@@ -348,7 +348,7 @@ export class PunchClaimsService {
         .then((k) => (k ? { kioskId: k.id, branchId: k.branchId } : null)));
     if (!kiosk) {
       throw new BadRequestException(
-        'Aucune borne sur cette branche : corrigez les heures sur la feuille de temps',
+        'Aucune borne sur ce site : corrigez les heures sur la feuille de temps',
       );
     }
 

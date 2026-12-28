@@ -18,7 +18,7 @@ export class WorkSchedulesService {
   async create(dto: CreateWorkScheduleDto, user: JwtUser) {
     const branchId = dto.branchId;
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
-    if (!branch) throw new NotFoundException('Branche introuvable');
+    if (!branch) throw new NotFoundException('Site introuvable');
     this.assertCompanyAccess(user, branch.companyId);
 
     const weekDays = this.normalizeWeekDays(dto.weekDays);
@@ -124,7 +124,7 @@ export class WorkSchedulesService {
     const nextBranchId = dto.branchId;
     if (nextBranchId && nextBranchId !== current.branchId) {
       const branch = await this.prisma.branch.findUnique({ where: { id: nextBranchId } });
-      if (!branch) throw new NotFoundException('Branche introuvable');
+      if (!branch) throw new NotFoundException('Site introuvable');
       this.assertCompanyAccess(user, branch.companyId);
       companyId = branch.companyId;
       branchId = branch.id;

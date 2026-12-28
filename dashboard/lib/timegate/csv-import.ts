@@ -6,7 +6,7 @@ type Field = Exclude<keyof EmployeePayload, 'payDueDayOverride' | 'payGroupId'>
 const TEMPLATE: Array<[string, Field, string]> = [
   ['Prénom', 'firstName', 'Jean'],
   ['Nom', 'lastName', 'Dupont'],
-  ['Branche', 'branchId', ''],
+  ['Site', 'branchId', ''],
   ['Email', 'email', 'jean.dupont@exemple.cg'],
   ['Téléphone', 'phone', '+242060000000'],
   ['WhatsApp', 'whatsappPhone', ''],
@@ -48,7 +48,7 @@ export type ImportReferences = Partial<
 >
 
 const REFERENCE_LABELS: Record<keyof ImportReferences, string> = {
-  branchId: 'La branche',
+  branchId: 'Le site',
   departmentId: 'Le département',
   designationId: 'Le poste',
   employmentTypeId: 'Le type de contrat',
@@ -60,6 +60,7 @@ const plain = (text: string) =>
 const FIELD_BY_HEADER = new Map<string, Field>([
   ...TECHNICAL.map((field): [string, Field] => [plain(field), field]),
   ...TEMPLATE.map(([label, field]): [string, Field] => [plain(label), field]),
+  ['branche', 'branchId'], // titre de l'ancien modèle
 ])
 
 function parseCsvLine(line: string, separator: string): string[] {
@@ -125,7 +126,7 @@ export function csvRowsToEmployeePayloads(
   return rows.map((row, index) => {
     const line = index + 2
     if (!row.firstName || !row.lastName || !row.branchId) {
-      throw new Error(`Ligne ${line} : le prénom, le nom et la branche sont obligatoires.`)
+      throw new Error(`Ligne ${line} : le prénom, le nom et le site sont obligatoires.`)
     }
     const payload: Record<string, unknown> = {}
     for (const [key, value] of Object.entries(row) as Array<[Field, string]>) {

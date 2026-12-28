@@ -121,7 +121,7 @@ export default function KioskForm({
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             />
           </FormField>
-          <FormField label="Branche *">
+          <FormField label="Site *">
             <SelectSearch
               instanceId="kiosk-branch"
               options={branchOptions}
@@ -140,7 +140,7 @@ export default function KioskForm({
             label={
               <span className="inline-flex items-center gap-1">
                 Emplacement
-                <HintTooltip text="Zone physique optionnelle pour restreindre les employés éligibles au pointage sur cette borne (ex. entrée principale, entrepôt). Laissez vide pour tous les employés de la branche." />
+                <HintTooltip text="Zone physique optionnelle pour restreindre les employés éligibles au pointage sur cette borne (ex. entrée principale, entrepôt). Laissez vide pour tous les employés du site." />
               </span>
             }
           >
@@ -149,7 +149,7 @@ export default function KioskForm({
               options={locationOptions}
               value={findOption(locationOptions, form.shiftLocationId ?? '')}
               onChange={(opt) => setForm((f) => ({ ...f, shiftLocationId: opt?.value ?? '' }))}
-              placeholder={form.branchId ? 'Toute la branche' : 'Choisir une branche d’abord'}
+              placeholder={form.branchId ? 'Tout le site' : 'Choisir un site d’abord'}
               isClearable
               isDisabled={!form.branchId}
             />

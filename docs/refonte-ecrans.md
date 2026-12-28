@@ -23,13 +23,13 @@ Objectif : moins d'écrans, et des écrans qui disent quoi faire. Le menu est pa
 | Planning | Planning, Affectations, Horaires, Jours fériés |
 | Congés | Calendrier, Demandes, Types |
 | Employés | Employés, Contrats, Départements, Postes, Types de contrat |
-| Sites et bornes | Branches, Lieux de pointage, Bornes |
+| Sites et bornes | Sites, Bornes |
 | Accès | Utilisateurs, Téléphones employés, Journal d'audit |
 | Réglages | Entreprise, Pointage, Alertes, Consommation IA, Abonnement |
 
 - Le menu et les onglets viennent d'un seul fichier : `dashboard/lib/navigation.ts`. Ajouter un écran voisin, c'est ajouter une ligne dans `tabs`.
 - Les adresses n'ont pas changé. Les quatre écrans supprimés redirigent : `/manager/team`, `/manager/control`, `/timesheets`, `/anomalies` (`dashboard/next.config.js`).
-- Reste possible : réunir branches et lieux dans une seule liste, au lieu de deux onglets.
+- Fait : branches et lieux de pointage réunis dans une seule liste, « Sites ».
 
 ## Étape 3 : faite, planning en grille
 
@@ -56,5 +56,4 @@ Objectif : moins d'écrans, et des écrans qui disent quoi faire. Le menu est pa
 ## Idées pour plus tard
 
 - Mettre une seule personne en repos un jour donné, depuis le planning.
-- Réunir branches et lieux de pointage dans une seule liste.
 - Donner à l'assistant d'autres décisions à préparer : réclamations, pointages à vérifier.

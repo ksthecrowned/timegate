@@ -82,7 +82,7 @@ export class BranchesService {
       },
     });
     if (!branch) {
-      throw new NotFoundException('Branche introuvable');
+      throw new NotFoundException('Site introuvable');
     }
     if (user) {
       this.assertCompanyAccess(user, branch.companyId);
@@ -91,7 +91,12 @@ export class BranchesService {
   }
 
   async update(id: string, dto: UpdateBranchDto, user: JwtUser) {
-    await this.findOne(id, user);
+    const current = await this.findOne(id, user);
+    // Désactiver un site éteint aussi ses bornes et clôt ses affectations.
+    if (current.locationId && dto.isActive !== undefined) {
+      if (dto.isActive) await this.locations.restore(current.locationId, user);
+      else await this.locations.archive(current.locationId, { reason: 'Désactivé via modification' }, user);
+    }
     const updated = await this.prisma.branch.update({
       where: { id },
       data: this.buildUpdateData(dto),
@@ -110,7 +115,6 @@ export class BranchesService {
           ...(dto.latitude !== undefined ? { latitude: dto.latitude } : {}),
           ...(dto.longitude !== undefined ? { longitude: dto.longitude } : {}),
           ...(dto.checkinRadius !== undefined ? { checkinRadius: dto.checkinRadius } : {}),
-          ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
         },
       });
     }

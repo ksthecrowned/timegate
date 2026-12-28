@@ -132,7 +132,7 @@ export default function AdminUserForm({ onSuccess, onCancel }: AdminUserFormProp
           </FormField>
           {form.role === 'MANAGER' && scopedManagers && (
             <FormField
-              label="Lieux gérés"
+              label="Sites gérés"
               hint="Sites que ce responsable peut voir."
             >
               <MultiSelect
@@ -144,7 +144,7 @@ export default function AdminUserForm({ onSuccess, onCancel }: AdminUserFormProp
                     locationIds: opts.map((o) => o.value),
                   }))
                 }
-                placeholder="Sélectionner des lieux…"
+                placeholder="Sélectionner des sites…"
               />
             </FormField>
           )}

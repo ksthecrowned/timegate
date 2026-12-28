@@ -264,7 +264,7 @@ export class ClientMissionsService {
     if (branchId) {
       const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
       if (!branch || branch.companyId !== companyId) {
-        throw new NotFoundException('Branche introuvable');
+        throw new NotFoundException('Site introuvable');
       }
       return branch;
     }
@@ -276,7 +276,7 @@ export class ClientMissionsService {
       where: { companyId, isActive: true },
       orderBy: { createdAt: 'asc' },
     });
-    if (!any) throw new BadRequestException('Aucune branche disponible');
+    if (!any) throw new BadRequestException('Aucun site disponible');
     return any;
   }
 
@@ -286,7 +286,7 @@ export class ClientMissionsService {
         where: { id: dto.locationId },
       });
       if (!location || location.companyId !== companyId) {
-        throw new NotFoundException('Lieu introuvable');
+        throw new NotFoundException('Site introuvable');
       }
       if (
         location.type !== TimeGateLocationType.CLIENT_SITE &&

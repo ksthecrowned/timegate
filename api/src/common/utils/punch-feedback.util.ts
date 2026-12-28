@@ -26,9 +26,9 @@ export function punchReviewReasonLabel(
   }
   switch (code) {
     case 'LOCATION_ARCHIVED':
-      return 'Lieu archivé — pointage en validation';
+      return 'Site archivé — pointage en validation';
     case 'ASSIGNMENT_EXPIRED':
-      return 'Affectation expirée sur ce lieu';
+      return 'Affectation expirée sur ce site';
     case 'LATE_CHECKIN':
       return 'Arrivée en retard';
     case 'LOW_CONFIDENCE':
@@ -48,7 +48,7 @@ export function formatPunchFeedbackMessage(
 ): string {
   const parts = [baseMessage];
   if (params.locationName) {
-    parts.push(`Lieu : ${params.locationName}`);
+    parts.push(`Site : ${params.locationName}`);
   }
   if (params.status === 'REVIEW_REQUIRED') {
     if (params.reviewReasonLabel) {

@@ -63,7 +63,7 @@ export function buildAttendanceDaysPdf(rows: AttendancePdfRow[], meta: Attendanc
     }
     doc.moveDown();
 
-    const headers = ['Date', 'Employé', 'Branche', 'Statut', 'Arrivée', 'Départ', 'Heures', 'Retard'];
+    const headers = ['Date', 'Employé', 'Site', 'Statut', 'Arrivée', 'Départ', 'Heures', 'Retard'];
     const colWidths = [58, 122, 110, 62, 42, 42, 42, 37];
     let y = doc.y;
 

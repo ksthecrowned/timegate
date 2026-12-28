@@ -109,7 +109,7 @@ export default function KioskDetailPage() {
         <SkeletonDetailCard />
       ) : kiosk ? (
         <DetailCard title={kiosk.name}>
-          <DetailRow label="Branche" value={kiosk.branch?.name ?? '—'} />
+          <DetailRow label="Site" value={kiosk.branch?.name ?? '—'} />
           <DetailRow
             label="Emplacement"
             value={kiosk.shiftLocation?.name ?? kiosk.location ?? '—'}

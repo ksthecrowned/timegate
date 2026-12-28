@@ -7,7 +7,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 const sectionLabels: Record<keyof GlobalSearchResult['results'], string> = {
   employees: 'Employés',
-  branches: 'Branches',
+  branches: 'Sites',
+  otherSites: 'Sites client et temporaires',
   departments: 'Départements',
   designations: 'Postes',
   kiosks: 'Bornes',
@@ -73,7 +74,7 @@ export default function GlobalSearchBox() {
           {!loading && data
             ? (Object.keys(sectionLabels) as Array<keyof GlobalSearchResult['results']>).map((key) => {
                 const items = data.results[key]
-                if (!items.length) return null
+                if (!items?.length) return null
                 return (
                   <div key={key} className="mb-3 last:mb-0">
                     <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">

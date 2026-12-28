@@ -118,7 +118,7 @@ export class AiToolRegistry {
     const definitions: CopilotToolDefinition[] = [
       {
         name: 'resolve_branch',
-        description: 'Trouver une branche/site par nom ou adresse',
+        description: 'Trouver un site par nom ou adresse',
         parameters: {
           type: 'object',
           properties: { query: { type: 'string' } },
@@ -237,7 +237,7 @@ export class AiToolRegistry {
       },
       {
         name: 'search_entities',
-        description: 'Rechercher employé, branche, département, kiosk',
+        description: 'Rechercher employé, site, département, borne',
         parameters: {
           type: 'object',
           properties: { query: { type: 'string' } },
@@ -297,7 +297,7 @@ export class AiToolRegistry {
       {
         name: 'get_payroll_payment_status',
         description:
-          'Liste des employés non payés sur un cycle de paie (filtres branche, groupe de paie, échéance). ADMIN uniquement.',
+          'Liste des employés non payés sur un cycle de paie (filtres site, groupe de paie, échéance). ADMIN uniquement.',
         parameters: {
           type: 'object',
           properties: {
@@ -353,7 +353,7 @@ export class AiToolRegistry {
       {
         name: 'get_payroll_by_branch',
         description:
-          'Masse salariale et reste à payer par branche pour un cycle de paie. ADMIN uniquement.',
+          'Masse salariale et reste à payer par site pour un cycle de paie. ADMIN uniquement.',
         parameters: {
           type: 'object',
           properties: {
@@ -1273,7 +1273,7 @@ export class AiToolRegistry {
       });
       if (!branch || branch.companyId !== this.requireCompanyId(user)) {
         return {
-          data: { found: false, message: 'Branche introuvable pour cette organisation.' },
+          data: { found: false, message: 'Site introuvable pour cette organisation.' },
           sources: [{ label: 'Préparation de la paie', href: `/payroll-runs/${run.id}` }],
         };
       }

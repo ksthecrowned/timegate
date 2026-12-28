@@ -23,7 +23,7 @@ export class KiosksService {
   async create(dto: CreateKioskDto, user: JwtUser) {
     const branchId = dto.branchId;
     if (!branchId) {
-      throw new NotFoundException('Branche requise');
+      throw new NotFoundException('Site requis');
     }
     const branch = await this.ensureBranch(branchId);
     this.assertCompanyAccess(user, branch.companyId);
@@ -248,7 +248,7 @@ export class KiosksService {
   private async ensureBranch(branchId: string) {
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
     if (!branch) {
-      throw new NotFoundException('Branche introuvable');
+      throw new NotFoundException('Site introuvable');
     }
     return branch;
   }
@@ -260,7 +260,7 @@ export class KiosksService {
       throw new NotFoundException('Zone introuvable');
     }
     if (!row.branchId) {
-      throw new BadRequestException('Cette zone n’est rattachée à aucune branche');
+      throw new BadRequestException('Cette zone n’est rattachée à aucun site');
     }
     const branch = await this.prisma.branch.findUnique({
       where: { id: row.branchId },

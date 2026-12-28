@@ -936,7 +936,7 @@ export class AuthService {
   async setManagedLocations(actor: JwtUser, userId: string, locationIds: string[]) {
     const target = await this.requireOrgUser(actor, userId);
     if (target.timeGateRole !== TimeGateUserRole.MANAGER) {
-      throw new BadRequestException('Seuls les responsables peuvent avoir un périmètre de lieux');
+      throw new BadRequestException('Seuls les responsables peuvent avoir un périmètre de sites');
     }
     if (!actor.companyId) {
       throw new BadRequestException('Organisation requise');
@@ -977,7 +977,7 @@ export class AuthService {
         select: { id: true, name: true, type: true, branchId: true },
       });
       if (locations.length !== uniqueIds.length) {
-        throw new BadRequestException('Un ou plusieurs lieux sont invalides');
+        throw new BadRequestException('Un ou plusieurs sites sont invalides');
       }
 
       await this.prisma.$transaction(async (tx) => {
@@ -3002,12 +3002,12 @@ export class AuthService {
     deviceName: string | undefined,
   ) {
     if (!branchId) {
-      throw new BadRequestException('Choisissez une branche pour créer la borne.');
+      throw new BadRequestException('Choisissez un site pour créer la borne.');
     }
     const name = deviceName?.trim() || `Kiosk-${Date.now().toString().slice(-6)}`;
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
     if (!branch) {
-      throw new NotFoundException('Branche introuvable');
+      throw new NotFoundException('Site introuvable');
     }
     if (branch.companyId !== companyId) {
       throw new ForbiddenException('Ce site appartient à une autre organisation');

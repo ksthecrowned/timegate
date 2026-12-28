@@ -55,4 +55,8 @@ describe('navCrumbs', () => {
       ['À traiter', 'Réclamation'],
     )
   })
+
+  it('réunit branches et lieux sous « Sites »', () => {
+    assert.deepEqual(labels('/branches/1', [{ label: 'Sites', href: '/locations' }, { label: 'Dépôt' }]), ['Sites et bornes', 'Sites', 'Dépôt'])
+  })
 })

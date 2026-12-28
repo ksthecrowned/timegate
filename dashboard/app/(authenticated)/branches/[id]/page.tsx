@@ -2,21 +2,21 @@
 
 import { formatApiDateTime } from '@/lib/date-utils'
 import WriteLink from '@/components/timegate/WriteLink'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
 import { SkeletonDetailCard } from '@/components/ui/Skeleton'
-import ActionButtons from '@/components/ui/ActionButtons'
+import SiteArchiveButton from '@/components/timegate/SiteArchiveButton'
 import ResourceDetailSection from '@/components/timegate/ResourceDetailSection'
 import ResourceProfileHeader from '@/components/timegate/ResourceProfileHeader'
 import { ApiErrorBanner, primaryBtnClass } from '@/components/timegate/ui'
-import { deleteBranch, getBranch } from '@/lib/timegate/branches'
+import { getBranch } from '@/lib/timegate/branches'
 import type { Branch } from '@/lib/timegate/types'
+import { SITE_TYPES } from '@/lib/timegate/sites'
 import { HttpError } from '@/lib/http'
 
 export default function BranchDetailPage() {
   const params = useParams<{ id: string }>()
-  const router = useRouter()
   const id = params.id
   const [branch, setBranch] = useState<Branch | null>(null)
   const [loading, setLoading] = useState(true)
@@ -28,7 +28,7 @@ export default function BranchDetailPage() {
     try {
       setBranch(await getBranch(id))
     } catch (err) {
-      setError(err instanceof HttpError ? err.message : 'Branche introuvable.')
+      setError(err instanceof HttpError ? err.message : 'Site introuvable.')
     } finally {
       setLoading(false)
     }
@@ -42,7 +42,7 @@ export default function BranchDetailPage() {
     <div>
       <PageHeader
         breadcrumbs={[
-          { label: 'Branches', href: '/branches' },
+          { label: 'Sites', href: '/locations' },
           { label: branch?.name ?? 'Détail' },
         ]}
       />
@@ -62,13 +62,14 @@ export default function BranchDetailPage() {
               <WriteLink href={`/branches/${id}/edit`} className={primaryBtnClass}>
                 Modifier
               </WriteLink>
-              <ActionButtons
-                onDelete={async () => {
-                  await deleteBranch(id)
-                  router.push('/branches')
-                }}
-                deleteMessage="Cette branche sera définitivement supprimée."
-              />
+              {branch.locationId ? (
+                <SiteArchiveButton
+                  locationId={branch.locationId}
+                  isActive={branch.isActive ?? true}
+                  onDone={() => void load()}
+                  onError={setError}
+                />
+              ) : null}
             </div>
           </ResourceProfileHeader>
 
@@ -76,6 +77,7 @@ export default function BranchDetailPage() {
             <ResourceDetailSection
               title="Localisation"
               items={[
+                { label: 'Type', value: SITE_TYPES.BRANCH_SITE.label },
                 { label: 'Adresse', value: branch.address },
                 { label: 'Ville', value: branch.city?.name },
                 { label: 'Pays', value: branch.country?.name },
@@ -92,7 +94,7 @@ export default function BranchDetailPage() {
                 { label: 'E-mail', value: branch.email },
                 { label: 'Siège social', value: branch.isHeadOffice ? 'Oui' : 'Non' },
                 {
-                  label: 'Créée le',
+                  label: 'Créé le',
                   value: formatApiDateTime(branch.createdAt),
                 },
               ]}

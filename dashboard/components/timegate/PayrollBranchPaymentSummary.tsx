@@ -30,7 +30,7 @@ export default function PayrollBranchPaymentSummary({ runId, refreshKey, employe
       const res = await getPaymentSummaryByBranch(runId)
       setSummary(Array.isArray(res) ? res : [])
     } catch (err) {
-      setError(err instanceof HttpError ? err.message : 'Résumé par branche indisponible.')
+      setError(err instanceof HttpError ? err.message : 'Résumé par site indisponible.')
     } finally {
       setLoading(false)
     }
@@ -45,7 +45,7 @@ export default function PayrollBranchPaymentSummary({ runId, refreshKey, employe
   return (
     <div className="tg-card border-t-4 border-t-primary mb-4">
       <div className="border-b border-slate-200/80 px-4 py-4 md:px-5 dark:border-border-dark">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Paiements par branche</h2>
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Paiements par site</h2>
       </div>
 
       <div className="px-4 pt-4 md:px-5">
@@ -59,7 +59,7 @@ export default function PayrollBranchPaymentSummary({ runId, refreshKey, employe
           <table className="min-w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-left dark:border-slate-700">
-                <th className="py-2 pr-3 font-semibold">Branche</th>
+                <th className="py-2 pr-3 font-semibold">Site</th>
                 <th className="py-2 pr-3 font-semibold">Lignes</th>
                 <th className="py-2 pr-3 font-semibold">Payées</th>
                 <th className="py-2 pr-3 font-semibold">Non payées</th>
@@ -82,7 +82,7 @@ export default function PayrollBranchPaymentSummary({ runId, refreshKey, employe
                 return (
                   <Fragment key={key}>
                     <tr className="border-b border-slate-100 dark:border-slate-800">
-                      <td className="py-2 pr-3">{branch.branchName ?? 'Sans branche'}</td>
+                      <td className="py-2 pr-3">{branch.branchName ?? 'Sans site'}</td>
                       <td className="py-2 pr-3">{branch.total}</td>
                       <td className="py-2 pr-3 text-emerald-600 dark:text-emerald-400">{branch.paid}</td>
                       <td className="py-2 pr-3 text-amber-600 dark:text-amber-400">{branch.unpaid}</td>

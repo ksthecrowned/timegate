@@ -95,7 +95,7 @@ export default function BranchForm({ initial, submitLabel, onSubmit, onCancel }:
   return (
     <form onSubmit={handleSubmit}>
       <FormCard
-        title="Branche"
+        title="Site"
         footer={
           <>
             {onCancel && (
@@ -114,7 +114,7 @@ export default function BranchForm({ initial, submitLabel, onSubmit, onCancel }:
           <FormField label="Nom *">
             <Input required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
           </FormField>
-          <FormField label="Code branche">
+          <FormField label="Code du site">
             <Input
               value={form.branchCode ?? ''}
               onChange={(e) => setForm((f) => ({ ...f, branchCode: e.target.value }))}
@@ -223,7 +223,7 @@ export default function BranchForm({ initial, submitLabel, onSubmit, onCancel }:
             onCheckedChange={(checked) => setForm((f) => ({ ...f, isHeadOffice: checked }))}
           />
           <SwitcherField
-            label="Branche active"
+            label="Site actif"
             checked={form.isActive ?? true}
             onCheckedChange={(checked) => setForm((f) => ({ ...f, isActive: checked }))}
           />

@@ -333,9 +333,9 @@ export class AiCopilotService {
             paid: number;
             unpaid: number;
           }>) ?? [];
-        if (!branches.length) return 'Aucune branche avec des lignes de paie sur ce cycle.';
+        if (!branches.length) return 'Aucun site avec des lignes de paie sur ce cycle.';
         return branches
-          .map((b) => `• ${b.branchName ?? 'Sans branche'}: ${b.paid} payé(s), ${b.unpaid} non payé(s)`)
+          .map((b) => `• ${b.branchName ?? 'Sans site'}: ${b.paid} payé(s), ${b.unpaid} non payé(s)`)
           .join('\n');
       }
       case 'get_pay_groups': {

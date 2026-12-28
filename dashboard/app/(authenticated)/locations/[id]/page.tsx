@@ -1,112 +1,65 @@
 'use client'
 
-import { useViewOnly } from '@/components/providers/SubscriptionAccessProvider'
-import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import { useCallback, useEffect, useState } from 'react'
+import SiteArchiveButton from '@/components/timegate/SiteArchiveButton'
+import WriteLink from '@/components/timegate/WriteLink'
 import { useParams, useRouter } from 'next/navigation'
 import PageHeader from '@/components/ui/PageHeader'
 import {
-  archiveLocation,
   getLocation,
-  restoreLocation,
   type TimeGateLocation,
 } from '@/lib/timegate/locations'
 import { HttpError } from '@/lib/http'
 import StatusBadge from '@/components/ui/StatusBadge'
-import { ApiErrorBanner, DetailCard, DetailRow, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
+import { ApiErrorBanner, DetailCard, DetailRow, primaryBtnClass } from '@/components/timegate/ui'
+import { SITE_TYPES, siteHref } from '@/lib/timegate/sites'
 import { formatApiDateTime } from '@/lib/date-utils'
-
-const TYPE_LABELS: Record<string, string> = {
-  BRANCH_SITE: 'Branche',
-  CLIENT_SITE: 'Client',
-  TEMPORARY: 'Temporaire',
-}
 
 export default function LocationDetailPage() {
   const params = useParams<{ id: string }>()
   const router = useRouter()
   const [location, setLocation] = useState<TimeGateLocation | null>(null)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(() => {
+    void getLocation(params.id)
+      .then((found) => {
+        // Un site de l'entreprise a sa fiche complète ailleurs.
+        const href = siteHref(found)
+        if (href !== `/locations/${found.id}`) router.replace(href)
+        else setLocation(found)
+      })
+      .catch((err) => setError(err instanceof HttpError ? err.message : 'Site introuvable.'))
+  }, [params.id, router])
 
   useEffect(() => {
-    void getLocation(params.id)
-      .then(setLocation)
-      .catch((err) =>
-        setError(err instanceof HttpError ? err.message : 'Lieu introuvable'),
-      )
-  }, [params.id])
-
-  const viewOnly = useViewOnly()
-  async function handleArchive() {
-    if (!location?.isActive) return
-    if (
-      !window.confirm(
-        'Archiver ce lieu ? Les bornes seront désactivées et les affectations ouvertes clôturées. L’historique est conservé.',
-      )
-    ) {
-      return
-    }
-    setBusy(true)
-    setError('')
-    try {
-      const updated = await archiveLocation(params.id)
-      setLocation(updated)
-    } catch (err) {
-      setError(err instanceof HttpError ? err.message : 'Archivage impossible')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleRestore() {
-    if (location?.isActive) return
-    setBusy(true)
-    setError('')
-    try {
-      const updated = await restoreLocation(params.id)
-      setLocation(updated)
-      router.refresh()
-    } catch (err) {
-      setError(err instanceof HttpError ? err.message : 'Réactivation impossible')
-    } finally {
-      setBusy(false)
-    }
-  }
+    load()
+  }, [load])
 
   return (
     <div>
       <PageHeader
         breadcrumbs={[
-          { label: 'Lieux de pointage', href: '/locations' },
+          { label: 'Sites', href: '/locations' },
           { label: location?.name ?? 'Détail' },
         ]}
         action={
           <div className="flex flex-wrap gap-2">
-            {viewOnly ? null : location?.isActive ? (
+            {location ? (
               <>
-                <Link href={`/locations/${params.id}/edit`} className={primaryBtnClass}>
-                  Modifier
-                </Link>
-                <button
-                  type="button"
-                  className={secondaryBtnClass}
-                  disabled={busy}
-                  onClick={() => void handleArchive()}
-                >
-                  Archiver
-                </button>
+                {location.isActive ? (
+                  <WriteLink href={`/locations/${params.id}/edit`} className={primaryBtnClass}>
+                    Modifier
+                  </WriteLink>
+                ) : null}
+                <SiteArchiveButton
+                  locationId={location.id}
+                  isActive={location.isActive}
+                  onDone={load}
+                  onError={setError}
+                />
               </>
-            ) : (
-              <button
-                type="button"
-                className={primaryBtnClass}
-                disabled={busy}
-                onClick={() => void handleRestore()}
-              >
-                Réactiver
-              </button>
-            )}
+            ) : null}
           </div>
         }
       />
@@ -115,7 +68,7 @@ export default function LocationDetailPage() {
 
       {location && (
         <DetailCard title={location.name}>
-          <DetailRow label="Type" value={TYPE_LABELS[location.type] ?? location.type} />
+          <DetailRow label="Type" value={SITE_TYPES[location.type].label} />
           <DetailRow
             label="Statut"
             value={<StatusBadge status={location.isActive ? 'active' : 'Archivé'} />}
@@ -140,7 +93,7 @@ export default function LocationDetailPage() {
       )}
       {location && !location.isActive ? (
         <p className="text-sm text-amber-700 dark:text-amber-400">
-          Lieu archivé : ses bornes restent désactivées jusqu’à ce que vous le réactiviez.
+          Site archivé. Si vous le réactivez, pensez à réactiver aussi ses bornes.
         </p>
       ) : null}
     </div>

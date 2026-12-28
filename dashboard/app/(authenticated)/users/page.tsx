@@ -21,7 +21,7 @@ const columns: Column<AdminUser>[] = [
   },
   {
     key: 'managedLocations',
-    label: 'Lieux',
+    label: 'Sites',
     render: (_v, row) => {
       if (row.role !== 'MANAGER') {
         return <span className="text-slate-400 dark:text-slate-500">—</span>

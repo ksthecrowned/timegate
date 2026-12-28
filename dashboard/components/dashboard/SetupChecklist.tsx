@@ -6,7 +6,7 @@ import Link from 'next/link'
 type StepKey = keyof DashboardSetup
 
 const STEPS: Array<{ key: StepKey; title: string; text: string; href: string; action: string }> = [
-  { key: 'site', title: 'Un site', text: 'Le lieu où vos employés pointent.', href: '/branches/new', action: 'Ajouter un site' },
+  { key: 'site', title: 'Un site', text: 'Le lieu où vos employés pointent.', href: '/locations/new', action: 'Ajouter un site' },
   { key: 'shift', title: 'Un horaire', text: 'Les jours, l’heure d’arrivée, de départ et la pause.', href: '/shift-types/new', action: 'Créer un horaire' },
   { key: 'employees', title: 'Vos employés', text: 'Un par un, ou d’un coup avec un fichier CSV.', href: '/employees', action: 'Ajouter des employés' },
   { key: 'scheduled', title: 'Un horaire pour chacun', text: 'Sans horaire, pas de retard ni d’absence calculés.', href: '/planning', action: 'Ouvrir le planning' },

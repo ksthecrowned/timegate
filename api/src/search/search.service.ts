@@ -29,7 +29,7 @@ export class SearchService {
       ],
     };
 
-    const [employees, branches, departments, designations, kiosks] = await Promise.all([
+    const [employees, branches, departments, designations, kiosks, otherSites] = await Promise.all([
       this.prisma.employee.findMany({
         where: employeeWhere,
         take: limit,
@@ -72,6 +72,17 @@ export class SearchService {
         orderBy: { kioskName: 'asc' },
         select: { id: true, kioskName: true, branch: { select: { branchName: true } } },
       }),
+      // Sites client et temporaires : ceux de l'entreprise sont déjà dans `branches`.
+      this.prisma.timeGateLocation.findMany({
+        where: {
+          ...(companyId ? { companyId } : {}),
+          branchId: null,
+          OR: [{ name: contains }, { address: contains }, { clientLabel: contains }],
+        },
+        take: limit,
+        orderBy: { name: 'asc' },
+        select: { id: true, name: true, clientLabel: true, address: true },
+      }),
     ]);
 
     return {
@@ -88,6 +99,12 @@ export class SearchService {
           label: row.branchName,
           href: `/branches/${row.id}`,
           meta: row.address,
+        })),
+        otherSites: otherSites.map((row) => ({
+          id: row.id,
+          label: row.name,
+          href: `/locations/${row.id}`,
+          meta: row.clientLabel ?? row.address,
         })),
         departments: departments.map((row) => ({
           id: row.id,

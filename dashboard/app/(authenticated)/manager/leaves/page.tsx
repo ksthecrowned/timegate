@@ -158,7 +158,7 @@ export default function ManagerLeavesCalendarPage() {
               options={branchOptions}
               value={findOption(branchOptions, branchId)}
               onChange={(opt) => setBranchId(opt?.value ?? '')}
-              placeholder="Toutes les branches"
+              placeholder="Tous les sites"
               isClearable={Boolean(branchId)}
             />
           </div>

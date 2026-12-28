@@ -24,6 +24,8 @@ import { DashboardService } from '../../dist/dashboard/dashboard.service.js'
 import { AiToolRegistry } from '../../dist/ai/ai-tool.registry.js'
 import { PlanningService } from '../../dist/planning/planning.service.js'
 import { PayrollRunsService } from '../../dist/payroll-runs/payroll-runs.service.js'
+import { BranchesService } from '../../dist/branches/branches.service.js'
+import { LocationsService } from '../../dist/locations/locations.service.js'
 import { AuthService } from '../../dist/auth/auth.service.js'
 import { JwtStrategy } from '../../dist/auth/strategies/jwt.strategy.js'
 import { KioskQrPunchService } from '../../dist/attendance/kiosk-qr-punch.service.js'
@@ -588,6 +590,27 @@ await group('Connexion', async () => {
   await status(lost.refresh_token)
   await db.timeGateRefreshToken.updateMany({ where: { subjectId: admin.id, revokedAt: { not: null } }, data: { revokedAt: new Date(Date.now() - 3600_000) } })
   check('Réponse perdue au renouvellement : la session continue', Boolean(await status(lost.refresh_token)), true)
+})
+
+await group('Sites', async () => {
+  const branches = app.get(BranchesService)
+  const locations = app.get(LocationsService)
+  await db.timeGateSubscription.updateMany({ where: { companyId: company.id }, data: { maxLocations: 50 } })
+  const site = await branches.create({ name: 'Dépôt test', address: 'Rue 1' } as never, company.id)
+  const read = async () => {
+    const b = await db.branch.findUniqueOrThrow({ where: { id: site.id }, include: { punchLocation: true } })
+    return [b.isActive, b.punchLocation!.isActive]
+  }
+  const borne = await db.timeGateKiosk.create({ data: { id: `T-KSK-${uid()}`, kioskName: 'Borne dépôt', companyId: company.id, branchId: site.id, locationId: site.locationId } as never })
+  await branches.update(site.id, { isActive: false } as never, user)
+  check('Site désactivé depuis sa fiche : archivé partout, bornes éteintes', [...(await read()), (await db.timeGateKiosk.findUniqueOrThrow({ where: { id: borne.id } })).isActive], [false, false, false])
+  await locations.restore(site.locationId!, user)
+  check('Site réactivé : partout aussi', await read(), [true, true])
+  await locations.archive(site.locationId!, {}, user)
+  check('Site archivé : partout aussi', await read(), [false, false])
+  await locations.update(site.locationId!, { name: 'Dépôt nord', address: 'Rue 2' } as never, user)
+  const b = await db.branch.findUniqueOrThrow({ where: { id: site.id } })
+  check('Nom et adresse d’un site : une seule valeur', [b.branchName, b.address], ['Dépôt nord', 'Rue 2'])
 })
 
 console.log(failed ? `\n${failed} écart(s)` : '\nToutes les règles sont respectées')

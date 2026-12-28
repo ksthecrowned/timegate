@@ -128,7 +128,7 @@ export default function ShiftAssignmentDetailPage() {
           <DetailRow label="Employé" value={employeeLabel(row.employee)} />
           <DetailRow label="Horaire" value={row.shiftType?.name ?? '—'} />
           <DetailRow
-            label="Lieu"
+            label="Site"
             value={row.location?.name ?? row.shiftLocation?.name ?? '—'}
           />
           <DetailRow label="Du" value={formatApiDate(row.startDate)} />

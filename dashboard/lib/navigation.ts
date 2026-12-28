@@ -104,8 +104,7 @@ export const timegateNavSections: NavSection[] = [
         label: 'Sites et bornes',
         faIcon: 'fa-solid fa-location-dot',
         tabs: [
-          { label: 'Branches', href: '/branches' },
-          { label: 'Lieux de pointage', href: '/locations' },
+          { label: 'Sites', href: '/locations' },
           { label: 'Bornes', href: '/kiosks' },
           { label: 'Missions client', href: '/client-missions' },
         ],
@@ -146,6 +145,7 @@ export const timegateNavSections: NavSection[] = [
 
 /** Écrans absents du menu, rattachés à une entrée pour le titre et la mise en évidence. */
 const RELATED: Record<string, string> = {
+  '/branches': '/locations',
   '/timesheets': '/attendance/days',
   '/punch-claims': '/manager/inbox',
   '/anomalies': '/manager/inbox',
@@ -208,6 +208,6 @@ export function navCrumbs(pathname: string, own: Crumb[]): Crumb[] {
     { label: tab.label, href: tab.href },
   ]
   if (tab.href === pathname) return base
-  const known = new Set(['/', ...timegateNavSections.flatMap((s) => s.items.flatMap((i) => i.tabs.map((t) => t.href)))])
+  const known = new Set(['/', ...Object.keys(RELATED), ...timegateNavSections.flatMap((s) => s.items.flatMap((i) => i.tabs.map((t) => t.href)))])
   return [...base, ...own.filter((crumb, i) => i === own.length - 1 || (crumb.href && !known.has(crumb.href)))]
 }

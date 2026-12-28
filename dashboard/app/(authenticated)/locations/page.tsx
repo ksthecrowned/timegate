@@ -9,32 +9,21 @@ import ActionButtons from '@/components/ui/ActionButtons'
 import AddPageLink from '@/components/timegate/AddPageLink'
 import { listLocations, type TimeGateLocation } from '@/lib/timegate/locations'
 import { HttpError } from '@/lib/http'
-import { formatApiDate } from '@/lib/date-utils'
-
-const TYPE_LABELS: Record<string, string> = {
-  BRANCH_SITE: 'Branche',
-  CLIENT_SITE: 'Client',
-  TEMPORARY: 'Temporaire',
-}
+import { SITE_TYPES, siteHref } from '@/lib/timegate/sites'
 
 const columns: Column<TimeGateLocation>[] = [
   { key: 'name', label: 'Nom', sortable: true },
   {
     key: 'type',
     label: 'Type',
-    render: (v) => TYPE_LABELS[String(v)] ?? String(v),
+    render: (v) => SITE_TYPES[v as TimeGateLocation['type']]?.label ?? String(v),
   },
   { key: 'address', label: 'Adresse' },
   { key: 'clientLabel', label: 'Client' },
   {
     key: 'isActive',
     label: 'Statut',
-    render: (v) => <StatusBadge status={v ? 'active' : 'inactive'} />,
-  },
-  {
-    key: 'createdAt',
-    label: 'Créé le',
-    render: (v) => formatApiDate(v == null ? null : String(v)),
+    render: (v) => <StatusBadge status={v ? 'active' : 'Archivé'} />,
   },
 ]
 
@@ -63,11 +52,11 @@ export default function LocationsPage() {
   return (
     <div data-tour="locations-list">
       <PageHeader
-        breadcrumbs={[{ label: 'Lieux de pointage' }]}
+        breadcrumbs={[{ label: 'Sites' }]}
         action={
           <AddPageLink
             href="/locations/new"
-            label="Ajouter un lieu"
+            label="Ajouter un site"
             tourAction="locations-new"
           />
         }
@@ -83,13 +72,13 @@ export default function LocationsPage() {
         loading={loading}
         data={data}
         columns={columns}
-        entityLabel="lieux"
+        entityLabel="sites"
         tableId="hs-locations-table"
-        emptyMessage="Aucun lieu de pointage."
+        emptyMessage="Aucun site."
         actions={(row) => (
           <ActionButtons
-            viewHref={`/locations/${row.id}`}
-            editHref={`/locations/${row.id}/edit`}
+            viewHref={siteHref(row)}
+            editHref={`${siteHref(row)}/edit`}
           />
         )}
       />

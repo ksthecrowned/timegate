@@ -12,6 +12,7 @@ export type GlobalSearchResult = {
   results: {
     employees: SearchResultItem[]
     branches: SearchResultItem[]
+    otherSites: SearchResultItem[]
     departments: SearchResultItem[]
     designations: SearchResultItem[]
     kiosks: SearchResultItem[]

@@ -78,6 +78,8 @@ export type SignupResponse = {
 
 export type Branch = {
   id: string
+  /** Le même site, côté pointage (bornes, archivage). */
+  locationId?: string | null
   name: string
   branchCode?: string | null
   address?: string | null

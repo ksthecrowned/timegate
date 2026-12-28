@@ -447,7 +447,7 @@ export class PayrollRunsService {
     const columns: [string, number, (line: (typeof lines)[number], x: LineExplain) => XlsxCell][] = [
       ['Matricule', 18, (l) => l.employeeId],
       ['Nom', 26, (l) => `${l.employee?.firstName ?? ''} ${l.employee?.lastName ?? ''}`.trim()],
-      ['Branche', 20, (l) => employees.get(l.employeeId)?.branch?.branchName],
+      ['Site', 20, (l) => employees.get(l.employeeId)?.branch?.branchName],
       ['Poste', 20, (l) => employees.get(l.employeeId)?.designation?.designationName],
       ['Jours prévus', 10, (_, x) => x.scheduledWorkDays],
       ['Jours payés', 10, (_, x) => x.paidWorkDays],

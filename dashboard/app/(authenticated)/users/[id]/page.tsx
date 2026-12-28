@@ -107,7 +107,7 @@ export default function UserDetailPage() {
           <DetailCard title={user.email}>
             <DetailRow label="Rôle" value={<AdminRoleBadge role={user.role} />} />
             <DetailRow
-              label="Lieux"
+              label="Sites"
               value={
                 user.managedLocations?.length
                   ? user.managedLocations.map((l) => l.name).join(', ')
@@ -118,7 +118,7 @@ export default function UserDetailPage() {
 
           {user.role === 'MANAGER' && (
             <FormCard
-              title="Périmètre de lieux"
+              title="Sites gérés"
               footer={
                 scopedManagers ? (
                   <button
@@ -135,18 +135,18 @@ export default function UserDetailPage() {
               {!scopedManagers ? (
                 <p className="text-sm text-slate-500">
                   Activez la capacité <code>scoped_managers</code> sur le plan pour limiter ce
-                  manager à des lieux (pas au département).
+                  responsable à des sites (pas au département).
                 </p>
               ) : (
                 <FormField
-                  label="Lieux gérés"
-                  hint="Le responsable ne voit que l’équipe et les anomalies de ces lieux."
+                  label="Sites gérés"
+                  hint="Le responsable ne voit que l’équipe et les anomalies de ces sites."
                 >
                   <MultiSelect
                     options={locationOptions}
                     value={selected}
                     onChange={(opts) => setSelected([...opts])}
-                    placeholder="Sélectionner des lieux…"
+                    placeholder="Sélectionner des sites…"
                   />
                 </FormField>
               )}

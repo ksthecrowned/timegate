@@ -1,27 +1,16 @@
 'use client'
 
-import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { ApiErrorBanner, FormCard, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
 import { FormField, Input, SelectSearch, SwitcherField } from '@/components/ui/FormField'
-import type { SelectOption } from '@/components/ui/select-search-types'
 import { HttpError } from '@/lib/http'
-import { findOption } from '@/lib/select-options'
-import { listBranches } from '@/lib/timegate/branches'
-import type { LocationPayload, TimeGateLocationType } from '@/lib/timegate/locations'
+import type { LocationPayload } from '@/lib/timegate/locations'
 import { siteTimezoneOptions } from '@/lib/timezones'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useOrganization } from '@/components/providers/OrganizationProvider'
-
-const TYPE_OPTIONS: SelectOption[] = [
-  { value: 'CLIENT_SITE', label: 'Client' },
-  { value: 'BRANCH_SITE', label: 'Branche' },
-  { value: 'TEMPORARY', label: 'Temporaire' },
-]
 
 type LocationFormProps = {
   initial?: Partial<LocationPayload>
   submitLabel: string
-  lockType?: boolean
   onSubmit: (values: LocationPayload) => Promise<void>
   onCancel?: () => void
 }
@@ -29,7 +18,6 @@ type LocationFormProps = {
 export default function LocationForm({
   initial,
   submitLabel,
-  lockType,
   onSubmit,
   onCancel,
 }: LocationFormProps) {
@@ -38,7 +26,6 @@ export default function LocationForm({
   const [form, setForm] = useState<LocationPayload>({
     name: initial?.name ?? '',
     type: initial?.type ?? 'CLIENT_SITE',
-    branchId: initial?.branchId ?? '',
     timeZone: initial?.timeZone ?? '',
     address: initial?.address ?? '',
     clientLabel: initial?.clientLabel ?? '',
@@ -47,15 +34,8 @@ export default function LocationForm({
     checkinRadius: initial?.checkinRadius ?? undefined,
     isActive: initial?.isActive ?? true,
   })
-  const [branchOptions, setBranchOptions] = useState<SelectOption[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    void fetchAllPages(listBranches, {}).then((res) =>
-      setBranchOptions(res.data.map((b) => ({ value: b.id, label: b.name }))),
-    )
-  }, [])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -65,7 +45,6 @@ export default function LocationForm({
       await onSubmit({
         name: form.name.trim(),
         type: form.type,
-        branchId: form.type === 'BRANCH_SITE' ? form.branchId || undefined : undefined,
         timeZone: form.timeZone ?? '',
         address: form.address?.trim() || undefined,
         clientLabel: form.clientLabel?.trim() || undefined,
@@ -82,7 +61,7 @@ export default function LocationForm({
   }
 
   return (
-    <FormCard title="Lieu de pointage">
+    <FormCard title="Site">
       {error && <ApiErrorBanner message={error} />}
       <form onSubmit={handleSubmit} className="space-y-4">
         <FormField label="Nom" required>
@@ -93,34 +72,8 @@ export default function LocationForm({
           />
         </FormField>
 
-        <FormField label="Type">
-          <SelectSearch
-            instanceId="location-type"
-            options={TYPE_OPTIONS}
-            isDisabled={lockType}
-            value={findOption(TYPE_OPTIONS, form.type ?? 'CLIENT_SITE')}
-            onChange={(opt) =>
-              setForm((f) => ({
-                ...f,
-                type: (opt?.value as TimeGateLocationType) ?? 'CLIENT_SITE',
-              }))
-            }
-          />
-        </FormField>
-
-        {form.type === 'BRANCH_SITE' && (
-          <FormField label="Branche liée" required>
-            <SelectSearch
-              instanceId="location-branch"
-              options={branchOptions}
-              value={findOption(branchOptions, form.branchId ?? '')}
-              onChange={(opt) => setForm((f) => ({ ...f, branchId: opt?.value ?? '' }))}
-            />
-          </FormField>
-        )}
-
         {form.type === 'CLIENT_SITE' && (
-          <FormField label="Libellé client">
+          <FormField label="Client">
             <Input
               value={form.clientLabel ?? ''}
               onChange={(e) => setForm((f) => ({ ...f, clientLabel: e.target.value }))}
@@ -177,7 +130,7 @@ export default function LocationForm({
               }
             />
           </FormField>
-          <FormField label="Rayon (m)">
+          <FormField label="Rayon de pointage (m)">
             <Input
               type="number"
               value={form.checkinRadius ?? ''}
@@ -192,7 +145,7 @@ export default function LocationForm({
         </div>
 
         <SwitcherField
-          label="Actif"
+          label="Site actif"
           checked={form.isActive ?? true}
           onCheckedChange={(checked) => setForm((f) => ({ ...f, isActive: checked }))}
         />

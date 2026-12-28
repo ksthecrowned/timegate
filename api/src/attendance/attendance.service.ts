@@ -74,7 +74,7 @@ export class AttendanceService {
       throw new BadRequestException('L’employé et la borne appartiennent à des organisations différentes');
     }
     if (!employee.branchId) {
-      throw new BadRequestException('Cet employé n’est rattaché à aucune branche');
+      throw new BadRequestException('Cet employé n’est rattaché à aucun site');
     }
 
     const at = dto.timestamp ? new Date(dto.timestamp) : new Date();

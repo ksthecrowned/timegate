@@ -11,7 +11,7 @@ Valider que TimeGate répond au besoin **pointage de confiance + RH de terrain**
 | Paramètre | Valeur suggérée |
 |-----------|-----------------|
 | Durée | **2 à 4 semaines** |
-| Sites | **1** (éventuellement 2 branches en lecture) |
+| Sites | **1** (éventuellement 2 sites en lecture) |
 | Utilisateurs | **5–20 employés**, 1–2 managers, 1 admin |
 | Données | Org démo seed **ou** org dédiée isolée (préférable) |
 | Support | Canal dédié (WhatsApp / email) + créneau hebdo 30–45 min |
@@ -20,7 +20,7 @@ Valider que TimeGate répond au besoin **pointage de confiance + RH de terrain**
 ## Inclus dans le pilote
 
 - Connexion dashboard (ADMIN / MANAGER)
-- Structure : branches, employés, horaires, affectations
+- Structure : sites, employés, horaires, affectations
 - Pointage kiosk (au moins **une** méthode : PIN et/ou visage et/ou QR)
 - Écran **Aujourd’hui** et liste **À traiter** (congés, réclamations, pointages à vérifier)
 - App employé : congés, historique, (optionnel) QR / reprise pause

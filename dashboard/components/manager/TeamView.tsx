@@ -306,7 +306,7 @@ export default function TeamView({ aside, refreshKey = 0 }: { aside?: ReactNode;
 
           <div className="min-w-48 flex-1 sm:max-w-xs">
             <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
-              Branche
+              Site
             </label>
             <SelectSearch
               instanceId="manager-team-branch"
@@ -314,7 +314,7 @@ export default function TeamView({ aside, refreshKey = 0 }: { aside?: ReactNode;
               options={branchOptions}
               value={findOption(branchOptions, branchId)}
               onChange={(opt) => setBranchId(opt?.value ?? '')}
-              placeholder="Toutes"
+              placeholder="Tous"
               isClearable={Boolean(branchId)}
             />
           </div>
@@ -329,7 +329,7 @@ export default function TeamView({ aside, refreshKey = 0 }: { aside?: ReactNode;
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Nom, branche, statut…"
+                placeholder="Nom, site, statut…"
                 className="block w-full rounded-lg border border-slate-200/80 bg-surface py-2 pl-9 pr-3 text-sm focus:border-primary focus:ring-primary dark:border-border-dark dark:bg-surface-dark dark:text-slate-200"
               />
             </div>
@@ -384,7 +384,7 @@ export default function TeamView({ aside, refreshKey = 0 }: { aside?: ReactNode;
                 Aucun employé
               </p>
               <p className="max-w-sm text-sm text-slate-500 dark:text-slate-400">
-                Aucun résultat pour ce filtre ou cette branche.
+                Aucun résultat pour ce filtre ou ce site.
               </p>
               {statusFilter !== 'ALL' || query ? (
                 <button

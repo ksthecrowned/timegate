@@ -5,7 +5,7 @@ import type { ControlCenterResponse, ControlCenterSite } from '@/lib/timegate/ma
 import Link from 'next/link'
 
 const SITE_TYPES: Record<string, string> = {
-  BRANCH_SITE: 'Branche',
+  BRANCH_SITE: 'Site de l’entreprise',
   CLIENT_SITE: 'Site client',
   TEMPORARY: 'Site temporaire',
 }
@@ -29,7 +29,7 @@ function SiteRow({ site, asOf }: { site: ControlCenterSite; asOf: string }) {
           ) : null}
         </p>
         <p className="text-xs text-slate-500">
-          {[site.type ? (SITE_TYPES[site.type] ?? site.type) : null, site.clientLabel].filter(Boolean).join(' · ') || 'Lieu de pointage'}
+          {[site.type ? (SITE_TYPES[site.type] ?? site.type) : null, site.clientLabel].filter(Boolean).join(' · ') || 'Site'}
           {' · '}
           {site.total} personne{site.total === 1 ? '' : 's'}
         </p>

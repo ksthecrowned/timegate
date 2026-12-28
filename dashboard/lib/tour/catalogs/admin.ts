@@ -44,7 +44,7 @@ export const adminTourSteps: TourStep[] = [
     element: '[data-tour="employees-list"]',
     title: 'Votre équipe, centralisée',
     description:
-      'La liste des employés est le cœur RH : identité, branche, poste, statut. Filtrez, cherchez et ouvrez une fiche en un clic. C’est ici que vous construisez l’annuaire vivant de TimeGate — sans tableur parallèle.',
+      'La liste des employés est le cœur RH : identité, site, poste, statut. Filtrez, cherchez et ouvrez une fiche en un clic. C’est ici que vous construisez l’annuaire vivant de TimeGate — sans tableur parallèle.',
     side: 'bottom',
     align: 'start',
   },
@@ -64,25 +64,25 @@ export const adminTourSteps: TourStep[] = [
   {
     id: 'branches-nav',
     type: 'navigate',
-    module: 'Branches',
-    path: '/branches',
-    element: '[data-tour="branches-list"]',
+    module: 'Sites',
+    path: '/locations',
+    element: '[data-tour="locations-list"]',
     title: 'Multi-sites sans friction',
     description:
-      'Les branches représentent vos sites ou entités. Elles structurent bornes, équipes et reporting. Même avec un seul site aujourd’hui, créez la branche siège pour poser le décor géographique de TimeGate.',
+      'Tous vos sites sont ici : ceux de l’entreprise, ceux de vos clients et les chantiers temporaires. Chaque borne et chaque employé dépend d’un site.',
     side: 'bottom',
     align: 'start',
   },
   {
-    id: 'branches-new',
+    id: 'locations-new',
     type: 'awaitAction',
-    module: 'Branches',
-    path: '/branches',
-    element: '[data-tour-action="branches-new"]',
-    actionSelector: '[data-tour-action="branches-new"]',
+    module: 'Sites',
+    path: '/locations',
+    element: '[data-tour-action="locations-new"]',
+    actionSelector: '[data-tour-action="locations-new"]',
     title: 'Posez le décor',
     description:
-      'Cliquez sur « Ajouter une branche » pour ouvrir le formulaire (ville, fuseau, etc.). Vous n’êtes pas obligé de sauvegarder pendant la visite — l’essentiel est de savoir où naissent vos sites.',
+      'Cliquez sur « Ajouter un site » pour ouvrir le formulaire (ville, fuseau, etc.). Vous n’êtes pas obligé de sauvegarder pendant la visite — l’essentiel est de savoir où naissent vos sites.',
     side: 'left',
     align: 'start',
   },
@@ -128,6 +128,6 @@ export const adminTourSteps: TourStep[] = [
     module: 'Fin',
     title: 'Vous êtes opérationnel',
     description:
-      'Vous savez lire l’accueil, soigner la fiche org, ouvrir employés, branches, bornes, pointage et validations. Relancez « Visite guidée » quand vous voulez — et passez à l’action réelle : invitez votre équipe et branchez la première borne.',
+      'Vous savez lire l’accueil, soigner la fiche org, ouvrir employés, sites, bornes, pointage et validations. Relancez « Visite guidée » quand vous voulez — et passez à l’action réelle : invitez votre équipe et branchez la première borne.',
   },
 ]

@@ -110,7 +110,7 @@ export default function AttendanceEventDetailPage() {
             <DetailRow label="Source" value={attendanceSourceLabel(event.source)} />
             <DetailRow label="Méthode" value={authMethodLabel(event.authMethod)} />
             <DetailRow label="Borne" value={event.kiosk?.name ?? '—'} />
-            <DetailRow label="Branche" value={event.branch?.name} />
+            <DetailRow label="Site" value={event.branch?.name} />
             <DetailRow
               label="Date et heure"
               value={formatApiDateTime(event.occurredAt, event.timeZone)}
@@ -137,7 +137,7 @@ export default function AttendanceEventDetailPage() {
           {event.verificationContext && (
             <DetailCard title="Registre vérifiable">
               <DetailRow
-                label="Lieu"
+                label="Site"
                 value={
                   event.verificationContext.location
                     ? `${event.verificationContext.location.name}${

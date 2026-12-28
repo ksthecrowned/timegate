@@ -19,7 +19,7 @@ import {
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 
-const ALL_BRANCHES_OPTION: SelectOption = { value: '', label: 'Toutes les branches' }
+const ALL_BRANCHES_OPTION: SelectOption = { value: '', label: 'Tous les sites' }
 const PAGE_SIZE = 20
 
 type TabKey = InboxItemType | 'ALL'
@@ -263,7 +263,7 @@ export default function InboxApprovalsPanel() {
             options={branchOptions}
             value={findOption(branchOptions, branchId) ?? ALL_BRANCHES_OPTION}
             onChange={(opt) => changeBranch(opt?.value ?? '')}
-            placeholder="Toutes les branches"
+            placeholder="Tous les sites"
             isClearable={Boolean(branchId)}
           />
         </div>

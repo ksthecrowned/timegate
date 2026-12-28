@@ -122,7 +122,7 @@ export default function EmployeeDetailPage() {
                 bare
                 title="Affectation RH"
                 items={[
-                  { label: 'Branche', value: employee.branch?.name },
+                  { label: 'Site', value: employee.branch?.name },
                   { label: 'Département', value: employee.department },
                   { label: 'Poste', value: employee.designation },
                   { label: 'Type d’emploi', value: employee.employmentType },

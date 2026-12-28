@@ -26,18 +26,18 @@ export class LocationsService {
   async create(dto: CreateLocationDto, companyId: string) {
     await this.quotas.assertCanAddLocation(companyId);
     if (dto.type === TimeGateLocationType.BRANCH_SITE && !dto.branchId) {
-      throw new BadRequestException('Une branche est requise pour ce type de lieu');
+      throw new BadRequestException('Choisissez le site de l’entreprise concerné');
     }
     if (dto.branchId) {
       const branch = await this.prisma.branch.findUnique({ where: { id: dto.branchId } });
       if (!branch || branch.companyId !== companyId) {
-        throw new NotFoundException('Branche introuvable');
+        throw new NotFoundException('Site introuvable');
       }
       const existing = await this.prisma.timeGateLocation.findUnique({
         where: { branchId: dto.branchId },
       });
       if (existing) {
-        throw new BadRequestException('Cette branche a déjà un lieu de pointage');
+        throw new BadRequestException('Ce site existe déjà');
       }
     }
 
@@ -120,18 +120,20 @@ export class LocationsService {
 
   async findOne(id: string, user: JwtUser) {
     const row = await this.prisma.timeGateLocation.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Lieu introuvable');
+    if (!row) throw new NotFoundException('Site introuvable');
     this.assertCompanyAccess(user, row.companyId);
     return this.toApiShape(row);
   }
 
   async update(id: string, dto: UpdateLocationDto, user: JwtUser) {
     const row = await this.prisma.timeGateLocation.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Lieu introuvable');
+    if (!row) throw new NotFoundException('Site introuvable');
     this.assertCompanyAccess(user, row.companyId);
 
     if (dto.isActive === false && row.isActive) {
-      return this.archive(id, { reason: 'Désactivé via modification' }, user);
+      await this.archive(id, { reason: 'Désactivé via modification' }, user);
+    } else if (dto.isActive && !row.isActive) {
+      await this.restore(id, user);
     }
 
     const updated = await this.prisma.timeGateLocation.update({
@@ -144,14 +146,20 @@ export class LocationsService {
         ...(dto.latitude !== undefined ? { latitude: dto.latitude } : {}),
         ...(dto.longitude !== undefined ? { longitude: dto.longitude } : {}),
         ...(dto.checkinRadius !== undefined ? { checkinRadius: dto.checkinRadius } : {}),
-        ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
       },
     });
-    // Le lieu d'une branche et sa branche ne font qu'un site : un seul fuseau.
-    if (dto.timeZone !== undefined && updated.branchId) {
+    // Le site et sa fiche employeur ne font qu'un : mêmes nom, adresse et position des deux côtés.
+    if (updated.branchId) {
       await this.prisma.branch.update({
         where: { id: updated.branchId },
-        data: { timeZone: dto.timeZone || null },
+        data: {
+          ...(dto.name !== undefined ? { branchName: updated.name } : {}),
+          ...(dto.timeZone !== undefined ? { timeZone: updated.timeZone } : {}),
+          ...(dto.address !== undefined ? { address: updated.address } : {}),
+          ...(dto.latitude !== undefined ? { latitude: updated.latitude } : {}),
+          ...(dto.longitude !== undefined ? { longitude: updated.longitude } : {}),
+          ...(dto.checkinRadius !== undefined ? { checkinRadius: updated.checkinRadius } : {}),
+        },
       });
     }
     return this.toApiShape(updated);
@@ -167,7 +175,7 @@ export class LocationsService {
     user: JwtUser,
   ) {
     const row = await this.prisma.timeGateLocation.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Lieu introuvable');
+    if (!row) throw new NotFoundException('Site introuvable');
     this.assertCompanyAccess(user, row.companyId);
     if (!row.isActive) {
       return this.toApiShape(row);
@@ -183,6 +191,9 @@ export class LocationsService {
         where: { id },
         data: { isActive: false },
       });
+      if (row.branchId) {
+        await tx.branch.update({ where: { id: row.branchId }, data: { isActive: false } });
+      }
 
       const kiosks = await tx.timeGateKiosk.updateMany({
         where: { locationId: id, isActive: true },
@@ -233,7 +244,7 @@ export class LocationsService {
   /** Restore archived location (kiosks stay off — reactivate explicitly). */
   async restore(id: string, user: JwtUser) {
     const row = await this.prisma.timeGateLocation.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Lieu introuvable');
+    if (!row) throw new NotFoundException('Site introuvable');
     this.assertCompanyAccess(user, row.companyId);
     if (row.isActive) {
       return this.toApiShape(row);
@@ -245,6 +256,9 @@ export class LocationsService {
       where: { id },
       data: { isActive: true },
     });
+    if (row.branchId) {
+      await this.prisma.branch.update({ where: { id: row.branchId }, data: { isActive: true } });
+    }
 
     await this.audit.record({
       userId: user.sub,

@@ -466,7 +466,7 @@ export class ManagerService {
         : null;
       const bucket = {
         locationId,
-        name: loc?.name ?? 'Sans lieu',
+        name: loc?.name ?? 'Sans site',
         type: loc?.type ?? null,
         clientLabel: loc?.clientLabel ?? null,
         timeZone: employeeTimeZone({ homeLocation: loc, company }),

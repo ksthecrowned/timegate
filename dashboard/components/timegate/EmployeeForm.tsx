@@ -187,7 +187,7 @@ export default function EmployeeForm({
     }
     if (!form.branchId) {
       setTab('assignment')
-      setError('La branche est obligatoire.')
+      setError('Le site est obligatoire.')
       return
     }
     setLoading(true)
@@ -381,7 +381,7 @@ export default function EmployeeForm({
       label: 'Affectation RH',
       content: () => (
         <div className="grid gap-4 md:grid-cols-2">
-          <FormField label="Branche *">
+          <FormField label="Site *">
             <SelectSearch
               instanceId="employee-branch"
               options={branchOptions}
@@ -389,7 +389,7 @@ export default function EmployeeForm({
               onChange={(opt) => {
                 set('branchId', opt?.value ?? '')
               }}
-              placeholder="Sélectionner une branche…"
+              placeholder="Sélectionner un site…"
             />
           </FormField>
           <FormField label="Date d’embauche">

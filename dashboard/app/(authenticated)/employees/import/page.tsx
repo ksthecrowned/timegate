@@ -45,7 +45,7 @@ export default function ImportEmployeesPage() {
           employmentTypeId: employmentTypes.data,
         }),
       )
-      .catch(() => setParseError('Impossible de charger les branches et les postes.'))
+      .catch(() => setParseError('Impossible de charger les sites et les postes.'))
   }, [])
 
   const preview = useMemo(() => rows.slice(0, 5), [rows])
@@ -114,7 +114,7 @@ export default function ImportEmployeesPage() {
       <FormCard title="Importer des employés">
         <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">
           Téléchargez le modèle, remplissez une ligne par employé, puis choisissez votre fichier. Seuls le
-          prénom, le nom et la branche sont obligatoires. Écrivez la branche, le département, le poste et
+          prénom, le nom et le site sont obligatoires. Écrivez le site, le département, le poste et
           le type de contrat comme ils apparaissent dans TimeGate.
         </p>
 
@@ -152,7 +152,7 @@ export default function ImportEmployeesPage() {
                 <tr className="border-b border-slate-200/80 dark:border-border-dark">
                   <th className="p-2 text-start text-slate-500">Prénom</th>
                   <th className="p-2 text-start text-slate-500">Nom</th>
-                  <th className="p-2 text-start text-slate-500">Branche</th>
+                  <th className="p-2 text-start text-slate-500">Site</th>
                   <th className="p-2 text-start text-slate-500">E-mail</th>
                 </tr>
               </thead>

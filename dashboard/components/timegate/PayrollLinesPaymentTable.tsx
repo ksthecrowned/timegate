@@ -21,7 +21,7 @@ import {
 } from '@/lib/timegate/payroll-runs'
 import type { PayrollLine, PayrollLinePaymentStatus, PayrollRunStatus } from '@/lib/timegate/types'
 
-const ALL_BRANCH_OPTION: SelectOption = { value: '', label: 'Toutes les branches' }
+const ALL_BRANCH_OPTION: SelectOption = { value: '', label: 'Tous les sites' }
 const ALL_PAY_GROUP_OPTION: SelectOption = { value: '', label: 'Tous les groupes' }
 const PAYMENT_STATUS_OPTIONS: SelectOption[] = [
   { value: '', label: 'Tous statuts' },
@@ -204,7 +204,7 @@ export default function PayrollLinesPaymentTable({
 
       <div className="flex flex-wrap items-end gap-3 px-4 pb-4 md:px-5">
         <div className="min-w-40 flex-1 sm:max-w-56">
-          <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Branche</label>
+          <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Site</label>
           <SelectSearch
             instanceId="payment-table-branch"
             variant="toolbar"

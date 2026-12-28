@@ -89,12 +89,12 @@ export default function ClientMissionDetailPage() {
             <DetailRow label="Titre" value={mission.title} />
             <DetailRow label="Statut" value={mission.status} />
             <DetailRow
-              label="Lieu"
+              label="Site"
               value={
                 mission.location?.clientLabel ?? mission.location?.name ?? '—'
               }
             />
-            <DetailRow label="Branche admin" value={mission.branch?.name ?? '—'} />
+            <DetailRow label="Site de rattachement" value={mission.branch?.name ?? '—'} />
             <DetailRow
               label="Créée"
               value={formatApiDateTime(mission.createdAt)}

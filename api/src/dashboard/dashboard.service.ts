@@ -487,7 +487,7 @@ export class DashboardService {
       select: { id: true, companyId: true },
     });
     if (!branch || branch.companyId !== companyId) {
-      throw new NotFoundException('Branche introuvable');
+      throw new NotFoundException('Site introuvable');
     }
     return branch;
   }

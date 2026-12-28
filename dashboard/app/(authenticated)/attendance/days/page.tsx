@@ -197,7 +197,7 @@ export default function AttendanceDaysPage() {
           </div>
           <div className="min-w-48 flex-1 sm:max-w-xs">
             <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
-              Branche
+              Site
             </label>
             <SelectSearch
               instanceId="attendance-days-branch"
@@ -205,7 +205,7 @@ export default function AttendanceDaysPage() {
               options={branchOptions}
               value={findOption(branchOptions, branchId)}
               onChange={(opt) => setBranchId(opt?.value ?? '')}
-              placeholder="Toutes"
+              placeholder="Tous"
               isClearable={Boolean(branchId)}
             />
           </div>

@@ -19,7 +19,7 @@ export class ShiftLocationsService {
   async create(dto: CreateShiftLocationDto, user: JwtUser) {
     const branchId = dto.branchId;
     if (!branchId && user.role !== PLATFORM_ADMIN) {
-      throw new BadRequestException('Branche requise');
+      throw new BadRequestException('Site requis');
     }
 
     let resolvedBranchId: string | null = null;
@@ -99,7 +99,7 @@ export class ShiftLocationsService {
     if (branchId !== undefined) {
       if (!branchId) {
         if (user.role !== PLATFORM_ADMIN) {
-          throw new BadRequestException('Branche requise');
+          throw new BadRequestException('Site requis');
         }
       } else {
         const branch = await this.ensureBranch(branchId);
@@ -162,7 +162,7 @@ export class ShiftLocationsService {
 
   private async ensureBranch(branchId: string) {
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
-    if (!branch) throw new NotFoundException('Branche introuvable');
+    if (!branch) throw new NotFoundException('Site introuvable');
     return branch;
   }
 

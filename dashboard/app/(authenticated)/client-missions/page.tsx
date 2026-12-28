@@ -17,7 +17,7 @@ const columns: Column<ClientMission>[] = [
   { key: 'title', label: 'Mission', sortable: true },
   {
     key: 'location',
-    label: 'Lieu',
+    label: 'Site',
     render: (_, row) => row.location?.clientLabel ?? row.location?.name ?? '—',
   },
   { key: 'status', label: 'Statut' },

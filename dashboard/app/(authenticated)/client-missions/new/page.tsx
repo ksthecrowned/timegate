@@ -71,7 +71,7 @@ export default function NewClientMissionPage() {
             <Input value={address} onChange={(e) => setAddress(e.target.value)} />
           </FormField>
           <p className="text-xs text-slate-500">
-            Crée un lieu client, une borne QR virtuelle et un lien public rotatif.
+            Crée un site client, une borne QR virtuelle et un lien public rotatif.
           </p>
           <div className="flex justify-end">
             <button type="submit" disabled={loading} className={primaryBtnClass}>

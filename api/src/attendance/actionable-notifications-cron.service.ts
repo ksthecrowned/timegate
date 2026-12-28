@@ -203,7 +203,7 @@ export class ActionableNotificationsCronService {
           branchId: mission.branchId,
           missionId: mission.id,
           missionTitle: mission.title,
-          locationName: mission.location?.name ?? 'Lieu',
+          locationName: mission.location?.name ?? 'Site',
           workDate: dateKey,
         });
         sent += 1;

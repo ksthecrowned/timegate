@@ -86,7 +86,7 @@ export class SubscriptionQuotaService {
     const resolved = await this.subscriptionState.resolveForCompany(companyId);
     if (!resolved?.isOperational) {
       throw new ForbiddenException(
-        'Abonnement inactif. Activez votre abonnement pour ajouter des lieux.',
+        'Abonnement inactif. Activez votre abonnement pour ajouter des sites.',
       );
     }
 
@@ -100,7 +100,7 @@ export class SubscriptionQuotaService {
     const maxLocations = resolved.subscription.maxLocations ?? 1;
     if (next > maxLocations) {
       throw new ForbiddenException(
-        `Nombre de lieux maximum atteint (${maxLocations}). Passez à une offre supérieure ou activez une clé.`,
+        `Nombre de sites maximum atteint (${maxLocations}). Passez à une offre supérieure ou activez une clé.`,
       );
     }
   }

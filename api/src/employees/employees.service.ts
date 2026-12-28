@@ -85,7 +85,7 @@ export class EmployeesService {
   private async createOne(dto: CreateEmployeeDto, user: JwtUser) {
     const branchId = dto.branchId;
     if (!branchId) {
-      throw new BadRequestException('Branche requise');
+      throw new BadRequestException('Site requis');
     }
 
     const branch = await this.ensureBranch(branchId);
@@ -835,7 +835,7 @@ export class EmployeesService {
   private async ensureBranch(branchId: string) {
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
     if (!branch) {
-      throw new NotFoundException('Branche introuvable');
+      throw new NotFoundException('Site introuvable');
     }
     return branch;
   }
@@ -906,7 +906,7 @@ export class EmployeesService {
       throw new BadRequestException('Cet horaire appartient à une autre organisation');
     }
     if (branchId && shift.branchId && shift.branchId !== branchId) {
-      throw new BadRequestException('Cet horaire appartient à une autre branche');
+      throw new BadRequestException('Cet horaire appartient à un autre site');
     }
     return shift;
   }

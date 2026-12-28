@@ -48,7 +48,7 @@ export class ShiftAssignmentsService {
         select: { id: true, companyId: true },
       });
       if (!loc || loc.companyId !== employee.companyId) {
-        throw new NotFoundException('Lieu introuvable');
+        throw new NotFoundException('Site introuvable');
       }
     }
 
@@ -293,7 +293,7 @@ export class ShiftAssignmentsService {
       throw new NotFoundException('Zone introuvable');
     }
     if (!row.branchId) {
-      throw new BadRequestException('Cette zone n’est rattachée à aucune branche');
+      throw new BadRequestException('Cette zone n’est rattachée à aucun site');
     }
     const branch = await this.prisma.branch.findUnique({
       where: { id: row.branchId },

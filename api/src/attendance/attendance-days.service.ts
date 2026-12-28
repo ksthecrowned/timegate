@@ -363,7 +363,7 @@ export class AttendanceDaysService {
 
   private toCsvResponse(rows: AttendancePdfRow[], query: ExportAttendanceDaysQueryDto) {
     const header = [
-      'Date', 'Employé', 'Branche', 'Statut', 'Arrivée', 'Départ', 'Heures', 'Retard', 'Horaire', 'Congé',
+      'Date', 'Employé', 'Site', 'Statut', 'Arrivée', 'Départ', 'Heures', 'Retard', 'Horaire', 'Congé',
     ];
     const lines = rows.map((r) => [
       r.date, r.employeeName, r.branch, r.status, r.arrival, r.departure, r.worked, r.late, r.shift, r.leaveType,

@@ -9,6 +9,7 @@ import {
   updateLocation,
   type TimeGateLocation,
 } from '@/lib/timegate/locations'
+import { siteHref } from '@/lib/timegate/sites'
 import { HttpError } from '@/lib/http'
 
 export default function EditLocationPage() {
@@ -19,17 +20,21 @@ export default function EditLocationPage() {
 
   useEffect(() => {
     void getLocation(params.id)
-      .then(setLocation)
+      .then((found) => {
+        const href = siteHref(found)
+        if (href !== `/locations/${found.id}`) router.replace(`${href}/edit`)
+        else setLocation(found)
+      })
       .catch((err) =>
-        setError(err instanceof HttpError ? err.message : 'Lieu introuvable'),
+        setError(err instanceof HttpError ? err.message : 'Site introuvable.'),
       )
-  }, [params.id])
+  }, [params.id, router])
 
   return (
     <div>
       <PageHeader
         breadcrumbs={[
-          { label: 'Lieux de pointage', href: '/locations' },
+          { label: 'Sites', href: '/locations' },
           { label: location?.name ?? '…', href: `/locations/${params.id}` },
           { label: 'Modifier' },
         ]}
@@ -43,11 +48,9 @@ export default function EditLocationPage() {
 
       {location && (
         <LocationForm
-          lockType
           initial={{
             name: location.name,
             type: location.type,
-            branchId: location.branchId ?? undefined,
             timeZone: location.timeZone ?? undefined,
             address: location.address ?? undefined,
             clientLabel: location.clientLabel ?? undefined,

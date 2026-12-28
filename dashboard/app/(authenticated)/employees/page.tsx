@@ -24,7 +24,7 @@ const columns: Column<Employee>[] = [
   { key: 'email', label: 'E-mail', sortable: true },
   {
     key: 'branch',
-    label: 'Branche',
+    label: 'Site',
     render: (_, row) => row.branch?.name ?? '—',
   },
   {

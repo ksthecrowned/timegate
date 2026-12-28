@@ -97,7 +97,7 @@ export default function ShiftTypeDetailPage() {
         <SkeletonDetailCard />
       ) : row ? (
         <DetailCard title={row.name}>
-          <DetailRow label="Branche" value={row.branch?.name ?? '—'} />
+          <DetailRow label="Site" value={row.branch?.name ?? '—'} />
           <DetailRow
             label="Horaires"
             value={`${formatTime(row.startTime)} — ${formatTime(row.endTime)}`}

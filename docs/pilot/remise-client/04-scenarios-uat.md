@@ -26,7 +26,7 @@ Légende résultats : `OK` · `KO` · `N/A` · `Partiel`
 | | |
 |--|--|
 | Rôle | ADMIN |
-| Étapes | 1. Ouvrir Branches<br>2. Ouvrir un employé (Patrick ou employé client)<br>3. Vérifier fiche identité / méthodes de pointage<br>4. (Optionnel) créer un employé test |
+| Étapes | 1. Ouvrir Sites et bornes<br>2. Ouvrir un employé (Patrick ou employé client)<br>3. Vérifier fiche identité / méthodes de pointage<br>4. (Optionnel) créer un employé test |
 | Attendu | Libellés lisibles (pas d’UUID bruts) ; fiche complète |
 | Résultat | ☐ |
 
@@ -58,7 +58,7 @@ Légende résultats : `OK` · `KO` · `N/A` · `Partiel`
 |--|--|
 | Rôle | ADMIN |
 | Matériel | Tablette kiosk |
-| Étapes | 1. Bootstrap + provision branche<br>2. Dashboard → kiosk ONLINE |
+| Étapes | 1. Bootstrap + provision du site<br>2. Dashboard → kiosk ONLINE |
 | Attendu | Appareil lié ; heartbeat OK |
 | Résultat | ☐ |
 

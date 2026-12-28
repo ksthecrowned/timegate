@@ -1,5 +1,6 @@
 'use client'
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 
 interface ConfirmModalProps {
   open: boolean
@@ -21,7 +22,8 @@ export default function ConfirmModal({ open, title, message, confirmLabel = 'Oui
 
   if (!open) return null
 
-  return (
+  // Hors de la page : un parent animé couperait le voile.
+  return createPortal(
     <div className="fixed inset-0 z-80 flex h-screen items-center justify-center">
       {/* Backdrop */}
       <div className="fixed inset-0 bg-slate-900/50 dark:bg-slate-950/80" onClick={onCancel} />
@@ -57,6 +59,7 @@ export default function ConfirmModal({ open, title, message, confirmLabel = 'Oui
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

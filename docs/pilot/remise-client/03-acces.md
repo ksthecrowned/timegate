@@ -29,7 +29,7 @@ Utilisés si TimeGate a chargé les données de démonstration **SOTRAFER** (`SO
 **Mot de passe (démo) :** communiqué séparément par TimeGate (canal sécurisé).  
 Valeur seed par défaut côté démo : `ChangeMe123!` — **à changer** si l’environnement n’est plus strictement interne.
 
-| Rôle | Email | Code de l’entreprise | Où |
+| Rôle | Email | Organisation (SKU) | Où |
 |------|-------|--------------------|-----|
 | Administrateur | `admin@sotrafer.cg` | `SOTR` | Dashboard |
 | Manager | `manager@sotrafer.cg` | `SOTR` | Dashboard |
@@ -40,7 +40,7 @@ Valeur seed par défaut côté démo : `ChangeMe123!` — **à changer** si l’
 | | |
 |--|--|
 | Organisation | SOTRAFER Congo (`SOTR`) |
-| Branches | Siège Poto-Poto (Brazzaville), Antenne Pointe-Noire |
+| Sites | Siège Poto-Poto (Brazzaville), Antenne Pointe-Noire |
 | PIN kiosk (Patrick Mukendi) | `1234` |
 
 Si votre entreprise a une **organisation dédiée**, TimeGate vous enverra d’autres emails — ignorez alors le tableau seed.
