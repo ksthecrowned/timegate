@@ -1,6 +1,5 @@
 'use client'
 
-import { HintTooltip } from '@/components/ui/HintTooltip'
 import type { ReactNode } from 'react'
 
 export type FormTabItem = {
@@ -51,15 +50,15 @@ export default function FormTabs({ tabs, activeTab, onTabChange, flush = true }:
               onClick={() => onTabChange(tab.id)}
               className={tabButtonClass(activeTab === tab.id)}
             >
-              <span className="inline-flex items-center gap-1.5">
-                {tab.label}
-                {tab.hint ? <HintTooltip text={tab.hint} /> : null}
-              </span>
+              {tab.label}
             </button>
           ))}
         </nav>
       </div>
       <div className="pt-5 overflow-visible" role="tabpanel">
+        {active?.hint ? (
+          <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">{active.hint}</p>
+        ) : null}
         {active ? renderTabContent(active.content) : null}
       </div>
     </div>

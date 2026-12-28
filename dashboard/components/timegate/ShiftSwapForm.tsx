@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import {
   ApiErrorBanner,
   FormCard,
@@ -49,7 +50,7 @@ export default function ShiftSwapForm({
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
-    void listEmployees({ page: 1, limit: 100 }).then((res) =>
+    void fetchAllPages(listEmployees, {}).then((res) =>
       setEmployees(
         res.data.map((e) => ({
           value: e.id,
@@ -57,7 +58,7 @@ export default function ShiftSwapForm({
         })),
       ),
     )
-    void listShiftAssignments({ page: 1, limit: 100 }).then((res) =>
+    void fetchAllPages(listShiftAssignments, {}).then((res) =>
       setAssignments(
         res.data.map((a) => ({
           value: a.id,

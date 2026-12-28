@@ -1,5 +1,6 @@
 'use client'
 
+import { attendanceSourceLabel, attendanceTypeLabel, authMethodLabel } from '@/lib/timegate/attendance-labels'
 import { formatApiDateTime } from '@/lib/date-utils'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
@@ -107,17 +108,17 @@ export default function AttendanceEventDetailPage() {
                   : '—'
               }
             />
-            <DetailRow label="Type" value={event.type} />
+            <DetailRow label="Type" value={attendanceTypeLabel(event.type)} />
             <DetailRow
               label="Statut"
               value={<StatusBadge status={findOption(STATUS_OPTIONS, event.status)?.label || ""} />}
             />
-            <DetailRow label="Source" value={event.source} />
-            <DetailRow label="Méthode" value={event.authMethod ?? '—'} />
+            <DetailRow label="Source" value={attendanceSourceLabel(event.source)} />
+            <DetailRow label="Méthode" value={authMethodLabel(event.authMethod)} />
             <DetailRow label="Borne" value={event.kiosk?.name ?? '—'} />
             <DetailRow label="Branche" value={event.branch?.name} />
             <DetailRow
-              label="Horodatage"
+              label="Date et heure"
               value={formatApiDateTime(event.occurredAt)}
             />
             {event.receivedAt && (
@@ -165,10 +166,9 @@ export default function AttendanceEventDetailPage() {
                     : '—'
                 }
               />
-              <DetailRow
-                label="Mission"
-                value={event.verificationContext.mission?.title ?? '—'}
-              />
+              {event.verificationContext.mission ? (
+                <DetailRow label="Mission" value={event.verificationContext.mission.title} />
+              ) : null}
               <DetailRow
                 label="Affectation"
                 value={
@@ -183,7 +183,7 @@ export default function AttendanceEventDetailPage() {
               />
               <DetailRow
                 label="Méthode (contexte)"
-                value={event.verificationContext.authMethod ?? '—'}
+                value={authMethodLabel(event.verificationContext.authMethod)}
               />
               <DetailRow
                 label="Appareil"
@@ -202,7 +202,7 @@ export default function AttendanceEventDetailPage() {
               {(event.verificationContext.flags.wrongSite ||
                 event.verificationContext.flags.lateAbsent) && (
                 <DetailRow
-                  label="Flags"
+                  label="À vérifier"
                   value={[
                     event.verificationContext.flags.wrongSite
                       ? 'Mauvais site'

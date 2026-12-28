@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY, type AppRole } from '../decorators/roles.decorator';
 import type { JwtUser } from '../decorators/current-user.decorator';
@@ -16,6 +16,9 @@ export class RolesGuard implements CanActivate {
       return true;
     }
     const { user } = context.switchToHttp().getRequest<{ user?: JwtUser }>();
-    return requiredRoles.includes(user?.role as AppRole);
+    if (!requiredRoles.includes(user?.role as AppRole)) {
+      throw new ForbiddenException('Votre compte n’a pas accès à cette page.');
+    }
+    return true;
   }
 }

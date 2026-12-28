@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { FormField, Input, SelectSearch, Textarea } from '@/components/ui/FormField'
 import { useClickOutside } from '@/lib/hooks/use-click-outside'
 import { HttpError } from '@/lib/http'
@@ -415,7 +416,7 @@ function TopbarMessagesPane({
 
   useEffect(() => {
     void loadList()
-    void listEmployees({ page: 1, limit: 100 }).then((res) =>
+    void fetchAllPages(listEmployees, {}).then((res) =>
       setEmployees(
         res.data.map((e) => ({
           value: e.id,

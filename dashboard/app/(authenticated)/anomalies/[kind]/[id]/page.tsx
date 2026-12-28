@@ -89,7 +89,6 @@ export default function AnomalyDetailPage() {
         <>
           <DetailCard title="Anomalie">
             <DetailRow label="Titre" value={item.title} />
-            <DetailRow label="Type" value={item.type} />
             <DetailRow
               label="Employé"
               value={

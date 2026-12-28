@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useEffect, useState } from 'react'
 import { FormField, SelectSearch, DateField } from '@/components/ui/FormField'
 import FormTabs from '@/components/ui/FormTabs'
@@ -38,7 +39,7 @@ export default function ShiftAssignmentForm({
   const [error, setError] = useState('')
 
   useEffect(() => {
-    void Promise.all([listEmployees({ limit: 100 }), listShiftTypes({ limit: 100 })]).then(
+    void Promise.all([fetchAllPages(listEmployees, {}), listShiftTypes({ limit: 100 })]).then(
       ([employees, shifts]) => {
       setEmployeeOptions(
         toSelectOptions(

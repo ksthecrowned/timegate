@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { ApiErrorBanner, FormCard, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
 import { FormField, Input, SelectSearch, SwitcherField } from '@/components/ui/FormField'
 import type { SelectOption } from '@/components/ui/select-search-types'
@@ -50,7 +51,7 @@ export default function LocationForm({
   const [error, setError] = useState('')
 
   useEffect(() => {
-    void listBranches({ page: 1, limit: 100 }).then((res) =>
+    void fetchAllPages(listBranches, {}).then((res) =>
       setBranchOptions(res.data.map((b) => ({ value: b.id, label: b.name }))),
     )
   }, [])

@@ -133,7 +133,7 @@ export default function PrivacyPage() {
             <ul className="list-disc space-y-2 pl-5">
               <li>
                 <strong>Identité et compte</strong> : nom, prénom, e-mail, identifiants
-                de connexion, rôle, organisation, éventuel SKU / code organisation.
+                de connexion, rôle, organisation, code de l’entreprise.
               </li>
               <li>
                 <strong>Données RH et présence</strong> : affectations, planning,

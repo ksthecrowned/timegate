@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useEffect, useState } from 'react'
 import { FormField, SelectSearch, Textarea, DateField } from '@/components/ui/FormField'
 import FormTabs from '@/components/ui/FormTabs'
@@ -43,7 +44,7 @@ export default function LeaveForm({ initial, submitLabel, onSubmit, onCancel }: 
   const [error, setError] = useState('')
 
   useEffect(() => {
-    void Promise.all([listEmployees({ limit: 100 }), listLeaveTypes()]).then(
+    void Promise.all([fetchAllPages(listEmployees, {}), listLeaveTypes()]).then(
       ([employees, leaveTypes]) => {
         setEmployeeOptions(
           toSelectOptions(

@@ -66,7 +66,7 @@ export default function ShiftAssignmentDetailPage() {
     try {
       const updated = await closeShiftAssignment(id, {
         endCurrentContract: endContract,
-        reason: endContract ? 'Fin de mission' : 'Clôture d’affectation',
+        reason: endContract ? 'Fin de contrat' : 'Clôture d’affectation',
       })
       setRow(updated)
     } catch (err) {
@@ -102,7 +102,7 @@ export default function ShiftAssignmentDetailPage() {
                     disabled={closing}
                     onClick={() => void handleClose(true)}
                   >
-                    Fin de mission
+                    Clôturer et finir le contrat
                   </button>
                 </>
               )}

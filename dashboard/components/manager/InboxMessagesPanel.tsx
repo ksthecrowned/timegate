@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { FormField, Input, SelectSearch, Textarea } from '@/components/ui/FormField'
 import { ListPagination } from '@/components/ui/ListPagination'
 import { HttpError } from '@/lib/http'
@@ -100,7 +101,7 @@ export default function InboxMessagesPanel() {
   }, [loadList])
 
   useEffect(() => {
-    void listEmployees({ page: 1, limit: 100 }).then((res) =>
+    void fetchAllPages(listEmployees, {}).then((res) =>
       setEmployees(
         res.data.map((e) => ({
           value: e.id,

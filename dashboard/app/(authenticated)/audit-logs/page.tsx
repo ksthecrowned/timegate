@@ -1,9 +1,11 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import DataTable, { Column } from '@/components/ui/DataTable'
 import PageHeader from '@/components/ui/PageHeader'
 import { formatApiDateTime } from '@/lib/date-utils'
 import { HttpError } from '@/lib/http'
+import { auditActionLabel, auditEntityLabel } from '@/lib/timegate/audit-labels'
 import { listAuditLogs } from '@/lib/timegate/admin-saas'
 import type { AuditLog } from '@/lib/timegate/types'
 import { useCallback, useEffect, useState } from 'react'
@@ -15,11 +17,11 @@ const columns: Column<AuditLog>[] = [
     sortable: true,
     render: (v) => formatApiDateTime(v == null ? null : String(v)),
   },
-  { key: 'action', label: 'Action', sortable: true },
-  { key: 'entity', label: 'Entité' },
+  { key: 'action', label: 'Action', sortable: true, render: (v) => auditActionLabel(String(v)) },
+  { key: 'entity', label: 'Objet', render: (v) => auditEntityLabel(String(v)) },
   {
     key: 'entityId',
-    label: 'Cible',
+    label: 'Référence',
     render: (v) => (v ? String(v) : '—'),
   },
   {
@@ -46,7 +48,7 @@ export default function AuditLogsPage() {
     setLoading(true)
     setError('')
     try {
-      setData((await listAuditLogs({ page: 1, limit: 100 })).data)
+      setData((await fetchAllPages(listAuditLogs, {})).data)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {

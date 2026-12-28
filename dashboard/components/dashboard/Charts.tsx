@@ -51,7 +51,10 @@ function chartTheme(isDark: boolean): ApexOptions {
       axisTicks: { color: border },
     },
     yaxis: {
-      labels: { style: { colors: muted } },
+      labels: {
+        style: { colors: muted },
+        formatter: (value: number) => value?.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) ?? '',
+      },
     },
     theme: {
       mode: isDark ? 'dark' : 'light',
@@ -150,10 +153,13 @@ export function BarChart({
   series,
   categories,
   stacked,
+  colors,
 }: {
   series: LineSeries[]
   categories: string[]
   stacked?: boolean
+  /** Corail réservé aux retards et absences. */
+  colors?: string[]
 }) {
   const isDark = useIsDarkMode()
   const theme = chartTheme(isDark)
@@ -166,7 +172,7 @@ export function BarChart({
       series={series}
       options={{
         ...theme,
-        colors: ['#1273eb', '#ff5a3c', '#93c3ff'],
+        colors: colors ?? ['#1273eb', '#ff5a3c', '#93c3ff'],
         chart: {
           ...theme.chart,
           stacked: Boolean(stacked),

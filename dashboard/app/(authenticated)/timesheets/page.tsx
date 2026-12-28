@@ -12,6 +12,7 @@ import type { SelectOption } from '@/components/ui/select-search-types'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { STATUS_OPTIONS } from '@/constants'
 import { formatApiDate, parseApiDate } from '@/lib/date-utils'
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { HttpError } from '@/lib/http'
 import { findOption, toSelectOptions } from '@/lib/select-options'
 import { listBranches } from '@/lib/timegate/branches'
@@ -79,8 +80,6 @@ export default function TimesheetsPage() {
 
   const queryParams = useMemo(
     () => ({
-      page: 1,
-      limit: 100,
       from,
       to,
       ...(branchId ? { branchId } : {}),
@@ -92,7 +91,7 @@ export default function TimesheetsPage() {
     setLoading(true)
     setError('')
     try {
-      setData((await listTimesheets(queryParams)).data)
+      setData((await fetchAllPages(listTimesheets, queryParams)).data)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {
@@ -135,7 +134,7 @@ export default function TimesheetsPage() {
   return (
     <div className="space-y-4" data-tour="timesheets">
       <PageHeader
-        breadcrumbs={[{ label: 'Présence' }, { label: 'Temps travaillé' }]}
+        breadcrumbs={[{ label: 'Présence' }, { label: 'Feuilles de temps' }]}
         action={
           <button
             type="button"

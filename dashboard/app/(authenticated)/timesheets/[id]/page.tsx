@@ -95,7 +95,7 @@ export default function TimesheetDetailPage() {
       <PageHeader
         breadcrumbs={[
           { label: 'Présence', href: '/timesheets' },
-          { label: 'Temps travaillé', href: '/timesheets' },
+          { label: 'Feuilles de temps', href: '/timesheets' },
           { label: row ? formatApiDate(row.date) : 'Détail' },
         ]}
       />

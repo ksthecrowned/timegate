@@ -13,7 +13,19 @@ const roleRules: Array<{ prefix: string; roles: TimeGateRole[] }> = [
   { prefix: '/employment-types', roles: ['ADMIN'] },
   { prefix: '/users', roles: ['ADMIN'] },
   { prefix: '/organization', roles: ['ADMIN'] },
+  { prefix: '/contracts', roles: ['ADMIN'] },
+  { prefix: '/leave-types', roles: ['ADMIN'] },
+  { prefix: '/shift-types', roles: ['ADMIN'] },
+  { prefix: '/audit-logs', roles: ['ADMIN'] },
+  { prefix: '/face-recognition-logs', roles: ['ADMIN'] },
 ]
+
+/** Un responsable consulte ces fiches ; seul un administrateur les crée, modifie ou supprime (règle de l’API). */
+const ADMIN_WRITE = /^\/(employees|branches|kiosks|locations|leaves)(\/|$)/
+
+export function isAdminOnlyWrite(pathname: string, role?: TimeGateRole | null): boolean {
+  return role === 'MANAGER' && ADMIN_WRITE.test(pathname)
+}
 
 export const publicPaths = new Set(['/login', '/signup', '/activate', '/privacy'])
 
@@ -21,6 +33,7 @@ export const publicPaths = new Set(['/login', '/signup', '/activate', '/privacy'
 export const protectedPathPrefixes = [
   '/manager',
   '/employees',
+  '/contracts',
   '/branches',
   '/locations',
   '/kiosks',
@@ -71,6 +84,7 @@ export function isRoleAllowedForPathname(
   pathname: string,
   role?: TimeGateRole | null,
 ): boolean {
+  if (/\/(new|import|edit)$/.test(pathname) && isAdminOnlyWrite(pathname, role)) return false
   const rule = roleRules.find((entry) => pathname.startsWith(entry.prefix))
   if (!rule) return true
   if (!role) return false

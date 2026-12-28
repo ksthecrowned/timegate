@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { ApiErrorBanner, DetailCard, DetailRow, primaryBtnClass } from '@/components/timegate/ui'
 import ScheduleDayExceptionForm from '@/components/timegate/ScheduleDayExceptionForm'
 import ActionButtons from '@/components/ui/ActionButtons'
@@ -43,7 +44,7 @@ export default function ShiftTypeDetailPage() {
     setExceptionsLoading(true)
     setExceptionError('')
     try {
-      const res = await listScheduleDayExceptions({ page: 1, limit: 100, shiftTypeId: id })
+      const res = await fetchAllPages(listScheduleDayExceptions, { shiftTypeId: id })
       setExceptions(res.data)
     } catch (err) {
       setExceptionError(err instanceof HttpError ? err.message : 'Impossible de charger les exceptions.')

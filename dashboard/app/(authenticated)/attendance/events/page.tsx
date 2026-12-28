@@ -1,5 +1,7 @@
 "use client";
 
+import { attendanceSourceLabel, attendanceTypeLabel } from "@/lib/timegate/attendance-labels";
+import { fetchAllPages } from "@/lib/fetch-all-pages";
 import { employeeTableColumn } from "@/components/timegate/employee-table-column";
 import { ApiErrorBanner } from "@/components/timegate/ui";
 import ActionButtons from "@/components/ui/ActionButtons";
@@ -21,7 +23,7 @@ const columns: Column<AttendanceEvent>[] = [
     filterable: true,
     filterPlaceholder: "type",
     render: (v) =>
-      v === "CHECK_IN" ? "Arrivée" : v === "CHECK_OUT" ? "Départ" : "-",
+      attendanceTypeLabel(v as string),
   },
   {
     key: "status",
@@ -40,7 +42,7 @@ const columns: Column<AttendanceEvent>[] = [
     filterable: true,
     filterPlaceholder: "source",
     render: (v) =>
-      v === "KIOSK_ONLINE" ? "Borne active" : v === "MANUAL" ? "Manuel" : "-",
+      attendanceSourceLabel(v as string),
   },
   {
     key: "kiosk",
@@ -49,7 +51,7 @@ const columns: Column<AttendanceEvent>[] = [
   },
   {
     key: "occurredAt",
-    label: "Horodatage",
+    label: "Date et heure",
     sortable: true,
     render: (v) => (v ? new Date(String(v)).toLocaleString("fr-FR") : "—"),
   },
@@ -69,7 +71,7 @@ export default function AttendanceEventsPage() {
     setLoading(true);
     setError("");
     try {
-      const res = await listAttendanceEvents({ page: 1, limit: 100 });
+      const res = await fetchAllPages(listAttendanceEvents, {});
       setData(res.data);
     } catch (err) {
       setError(err instanceof HttpError ? err.message : "Erreur de chargement");

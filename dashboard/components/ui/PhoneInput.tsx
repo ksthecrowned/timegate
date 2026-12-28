@@ -4,6 +4,7 @@ import type { CountryCode } from 'libphonenumber-js'
 import { isValidPhoneNumber, parsePhoneNumberFromString } from 'libphonenumber-js'
 import { useMemo } from 'react'
 import ReactPhoneInput from 'react-phone-number-input'
+import frenchLabels from 'react-phone-number-input/locale/fr.json'
 
 const FALLBACK_COUNTRY: CountryCode = 'CG'
 
@@ -60,6 +61,7 @@ export default function PhoneInput({
     <div className="space-y-1">
       <ReactPhoneInput
         {...props}
+        labels={frenchLabels}
         className={`tg-phone-input ${className}`.trim()}
         defaultCountry={resolvedCountry}
         international={false}
@@ -81,7 +83,7 @@ export default function PhoneInput({
       <p className="text-xs text-slate-500 dark:text-slate-400">
         {phoneValue && !isValidPhoneNumber(phoneValue)
           ? 'Numéro invalide (format international requis).'
-          : `Pays par défaut: ${resolvedCountry}`}
+          : `Pays par défaut : ${(frenchLabels as Record<string, string>)[resolvedCountry] ?? resolvedCountry}`}
       </p>
     </div>
   )

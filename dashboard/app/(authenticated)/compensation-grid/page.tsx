@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import AddPageLink from '@/components/timegate/AddPageLink'
 import { dateTableColumn } from '@/components/timegate/date-table-column'
 import { ApiErrorBanner } from '@/components/timegate/ui'
@@ -25,7 +26,7 @@ export default function CompensationGridPage() {
     setError('')
     try {
       const [entries, designations, employmentTypes] = await Promise.all([
-        listCompensationGrid({ page: 1, limit: 100 }),
+        fetchAllPages(listCompensationGrid, {}),
         listDesignations(),
         listEmploymentTypes(),
       ])

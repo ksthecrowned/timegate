@@ -76,19 +76,19 @@ export default function DashboardPage() {
     ? [
         { href: '/employees', label: 'Employés', icon: 'fa-users' },
         { href: '/manager/inbox', label: 'À traiter', icon: 'fa-inbox' },
-        { href: '/attendance/days', label: 'Registre présence', icon: 'fa-calendar-day' },
-        { href: '/timesheets', label: 'Temps travaillé', icon: 'fa-file-lines' },
+        { href: '/attendance/days', label: 'Registre de présence', icon: 'fa-calendar-day' },
+        { href: '/timesheets', label: 'Feuilles de temps', icon: 'fa-file-lines' },
         { href: '/payroll-runs', label: 'Cycles de paie', icon: 'fa-money-bill-wave' },
-        { href: '/leaves', label: 'Demandes congé', icon: 'fa-plane-departure' },
+        { href: '/leaves', label: 'Demandes de congé', icon: 'fa-plane-departure' },
         { href: '/branches', label: 'Branches', icon: 'fa-building' },
         { href: '/kiosks', label: 'Bornes', icon: 'fa-tablet-screen-button' },
       ]
     : [
         { href: '/manager/team', label: 'Équipe du jour', icon: 'fa-users' },
         { href: '/manager/inbox', label: 'À traiter', icon: 'fa-inbox' },
-        { href: '/manager/leaves', label: 'Absences équipe', icon: 'fa-calendar-days' },
+        { href: '/manager/leaves', label: 'Calendrier des congés', icon: 'fa-calendar-days' },
         { href: '/attendance/events', label: 'Pointages', icon: 'fa-clock' },
-        { href: '/timesheets', label: 'Temps travaillé', icon: 'fa-file-lines' },
+        { href: '/timesheets', label: 'Feuilles de temps', icon: 'fa-file-lines' },
         { href: '/planning', label: 'Planning prévu', icon: 'fa-calendar-week' },
         { href: '/late-records', label: 'Retards', icon: 'fa-clock' },
         { href: '/trusted-devices', label: 'Téléphones', icon: 'fa-mobile-screen' },
@@ -211,7 +211,7 @@ export default function DashboardPage() {
                 />
                 <DashboardStatCard
                   label="Couverture (30 j)"
-                  value={home.kpis.coveragePercent ?? 0}
+                  value={home.kpis.coveragePercent == null ? '—' : `${home.kpis.coveragePercent.toLocaleString('fr-FR')} %`}
                   href="/planning"
                   icon="fa-solid fa-chart-pie"
                   hint={
@@ -257,7 +257,7 @@ export default function DashboardPage() {
               sparklineColor={DASH_SPARK_COLORS.sky}
             />
             <DashboardStatCard
-              label="Temps travaillé (30 j)"
+              label="Feuilles de temps (30 j)"
               value={home.kpis.timesheets30}
               href="/timesheets"
               icon="fa-solid fa-file-lines"

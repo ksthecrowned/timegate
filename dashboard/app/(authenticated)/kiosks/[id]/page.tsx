@@ -1,5 +1,6 @@
 'use client'
 
+import { useViewOnly } from '@/components/providers/SubscriptionAccessProvider'
 import { formatApiDateTime } from '@/lib/date-utils'
 import { ApiErrorBanner, DetailCard, DetailRow, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
 import WriteLink from '@/components/timegate/WriteLink'
@@ -21,6 +22,7 @@ export default function KioskDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
+  const viewOnly = useViewOnly()
   const [resetting, setResetting] = useState(false)
 
   const load = useCallback(async () => {
@@ -52,7 +54,7 @@ export default function KioskDetailPage() {
               <WriteLink href={`/kiosks/${id}/edit`} className={primaryBtnClass}>
                 Modifier
               </WriteLink>
-              <button
+              {viewOnly ? null : <button
                 type="button"
                 disabled={resetting}
                 className={secondaryBtnClass}
@@ -85,7 +87,7 @@ export default function KioskDetailPage() {
                 }}
               >
                 {resetting ? 'Réinitialisation…' : 'Réinitialiser les accès'}
-              </button>
+              </button>}
               <ActionButtons
                 onDelete={async () => {
                   await deleteKiosk(id)

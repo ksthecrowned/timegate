@@ -7,9 +7,12 @@ export type AttendancePdfRow = {
   employeeName: string;
   branch: string;
   status: string;
+  arrival: string;
+  departure: string;
+  worked: string;
+  late: string;
   shift: string;
   leaveType: string;
-  checkinsCount: number;
 };
 
 export type AttendancePdfMeta = {
@@ -20,13 +23,16 @@ export type AttendancePdfMeta = {
   generatedByEmail?: string | null;
   legalDigestSha256?: string;
   rowCount?: number;
+  timeZone?: string;
 };
+
+const frDate = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
 
 const MAX_ROWS = 10_000;
 
 export function buildAttendanceDaysPdf(rows: AttendancePdfRow[], meta: AttendancePdfMeta): Promise<Buffer> {
   if (rows.length > MAX_ROWS) {
-    return Promise.reject(new Error(`Export limit exceeded (${MAX_ROWS} rows max)`));
+    return Promise.reject(new Error(`Période trop longue : ${MAX_ROWS} lignes au plus`));
   }
 
   return new Promise((resolve, reject) => {
@@ -37,16 +43,17 @@ export function buildAttendanceDaysPdf(rows: AttendancePdfRow[], meta: Attendanc
     doc.on('error', reject);
 
     const generatedAtIso = meta.generatedAtIso ?? new Date().toISOString();
-    const generatedAtLabel = generatedAtIso.replace('T', ' ').replace('Z', ' UTC');
+    const generatedAtLabel = new Date(generatedAtIso)
+      .toLocaleString('fr-FR', { timeZone: meta.timeZone ?? 'UTC', dateStyle: 'short', timeStyle: 'short' });
 
-    doc.fontSize(16).text('Export legal de presence', { align: 'center' });
+    doc.fontSize(16).text('Registre de présence', { align: 'center' });
     doc.moveDown(0.5);
     if (meta.companyName) {
       doc.fontSize(11).text(meta.companyName, { align: 'center' });
     }
-    doc.fontSize(10).text(`Période : ${meta.from} → ${meta.to}`, { align: 'center' });
-    doc.text(`Horodatage UTC : ${generatedAtLabel}`, { align: 'center' });
-    doc.text(`Généré par : ${meta.generatedByEmail ?? 'system'}`, { align: 'center' });
+    doc.fontSize(10).text(`Du ${frDate(meta.from)} au ${frDate(meta.to)}`, { align: 'center' });
+    doc.text(`Édité le ${generatedAtLabel}`, { align: 'center' });
+    doc.text(`Généré par : ${meta.generatedByEmail ?? 'TimeGate'}`, { align: 'center' });
     doc.text(`Lignes : ${meta.rowCount ?? rows.length}`, { align: 'center' });
     if (meta.legalDigestSha256) {
       doc.fontSize(8).text(`Empreinte SHA-256 : ${meta.legalDigestSha256}`, {
@@ -56,8 +63,8 @@ export function buildAttendanceDaysPdf(rows: AttendancePdfRow[], meta: Attendanc
     }
     doc.moveDown();
 
-    const headers = ['Date', 'Employé', 'Branche', 'Statut', 'Horaire', 'Congé', 'Check-ins'];
-    const colWidths = [62, 95, 70, 55, 70, 70, 45];
+    const headers = ['Date', 'Employé', 'Branche', 'Statut', 'Arrivée', 'Départ', 'Heures', 'Retard'];
+    const colWidths = [58, 122, 110, 62, 42, 42, 42, 37];
     let y = doc.y;
 
     doc.fontSize(8).font('Helvetica-Bold');
@@ -80,12 +87,13 @@ export function buildAttendanceDaysPdf(rows: AttendancePdfRow[], meta: Attendanc
         row.employeeName,
         row.branch,
         row.status,
-        row.shift,
-        row.leaveType,
-        String(row.checkinsCount),
+        row.arrival,
+        row.departure,
+        row.worked,
+        row.late,
       ];
       values.forEach((value, i) => {
-        doc.text(value, x, y, { width: colWidths[i], lineBreak: false });
+        doc.text(value, x, y, { width: colWidths[i] - 4, height: 10, ellipsis: true, lineBreak: false });
         x += colWidths[i];
       });
       y += 12;

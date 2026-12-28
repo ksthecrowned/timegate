@@ -137,6 +137,7 @@ export class ManagerService {
         lastName: true,
         employeeName: true,
         branchId: true,
+        homeLocationId: true,
         holidayListId: true,
         branch: { select: { id: true, branchName: true } },
         department: { select: { id: true, departmentName: true } },
@@ -298,6 +299,7 @@ export class ManagerService {
         employeeId: employee.id,
         employeeName: employeeDisplayName(employee),
         employee: toEmployeeSummary(employee),
+        homeLocationId: employee.homeLocationId ?? null,
         branch: employee.branch
           ? { id: employee.branch.id, name: employee.branch.branchName }
           : null,
@@ -351,7 +353,7 @@ export class ManagerService {
       await Promise.all([
         this.prisma.timeGateLocation.findMany({
           where: locationWhere,
-          select: { id: true, name: true, type: true, clientLabel: true },
+          select: { id: true, name: true, type: true, clientLabel: true, branchId: true },
           orderBy: { name: 'asc' },
         }),
         this.prisma.shiftAssignment.findMany({
@@ -429,7 +431,7 @@ export class ManagerService {
         : null;
       const bucket = {
         locationId,
-        name: loc?.name ?? (locationId ? 'Lieu inconnu' : 'Sans lieu'),
+        name: loc?.name ?? 'Sans lieu',
         type: loc?.type ?? null,
         clientLabel: loc?.clientLabel ?? null,
         present: 0,
@@ -445,13 +447,26 @@ export class ManagerService {
       return bucket;
     };
 
+    // Lieu du jour : affectation, sinon lieu habituel, sinon la branche de l'employé.
+    // Un lieu archivé ne compte pas : on passe au suivant.
+    const activeIds = new Set(locations.map((l) => l.id));
+    const locationByBranch = new Map(
+      locations.filter((l) => l.branchId).map((l) => [l.branchId as string, l.id]),
+    );
+    const locationOf = (member: (typeof team.members)[number]): string | null =>
+      [
+        locationByEmployee.get(member.employeeId),
+        member.homeLocationId,
+        member.branch ? locationByBranch.get(member.branch.id) : null,
+      ].find((id): id is string => Boolean(id) && activeIds.has(id as string)) ?? null;
+
     for (const loc of locations) {
       ensureBucket(loc.id);
     }
     ensureBucket(null);
 
     for (const member of team.members) {
-      const locationId = locationByEmployee.get(member.employeeId) ?? null;
+      const locationId = locationOf(member);
       const bucket = ensureBucket(locationId);
       bucket.total += 1;
       switch (member.status) {
@@ -498,7 +513,7 @@ export class ManagerService {
         employeeId: m.employeeId,
         employeeName: m.employeeName,
         status: m.status,
-        locationId: locationByEmployee.get(m.employeeId) ?? null,
+        locationId: locationOf(m),
         pendingReviewEvents: m.pendingReviewEvents,
         lastEventAt: m.lastEventAt,
       }));

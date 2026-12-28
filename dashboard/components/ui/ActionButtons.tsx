@@ -1,5 +1,5 @@
 'use client'
-import { useSubscriptionAccess } from '@/components/providers/SubscriptionAccessProvider'
+import { useSubscriptionAccess, useViewOnly } from '@/components/providers/SubscriptionAccessProvider'
 import { REVIEW_STATUS } from '@/constants'
 import { Tooltip } from '@/components/ui/HintTooltip'
 import Link from 'next/link'
@@ -65,7 +65,9 @@ export default function ActionButtons({
   deleteMessage,
   toggleMessage,
 }: ActionButtonsProps) {
-  const { canWrite } = useSubscriptionAccess()
+  const { canWrite: subscribed } = useSubscriptionAccess()
+  const viewOnly = useViewOnly(editHref ?? viewHref)
+  const canWrite = subscribed && !viewOnly
   const [open, setOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirmType, setConfirmType] = useState<'delete' | 'toggle' | 'review'>('delete')

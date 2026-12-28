@@ -1,5 +1,6 @@
 'use client'
 
+import { getRoleLabel } from '@/lib/timegate/roles'
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import PageHeader from '@/components/ui/PageHeader'
@@ -175,7 +176,7 @@ export default function ProfilePage() {
             <h1 className="text-lg font-bold text-gray-900 dark:text-white">{displayEmail}</h1>
             <p className="text-sm text-gray-500 dark:text-neutral-400">{orgLabel}</p>
             <span className="inline-flex items-center px-2.5 py-0.5 mt-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400">
-              {profile?.role ?? session?.user?.role ?? 'ADMIN'}
+              {getRoleLabel(profile?.role ?? session?.user?.role)}
             </span>
           </div>
         </div>

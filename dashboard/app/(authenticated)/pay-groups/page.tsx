@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import AddPageLink from '@/components/timegate/AddPageLink'
 import ActionButtons from '@/components/ui/ActionButtons'
 import DataTable, { Column } from '@/components/ui/DataTable'
@@ -18,7 +19,7 @@ export default function PayGroupsPage() {
     setLoading(true)
     setError('')
     try {
-      const entries = await listPayGroups({ page: 1, limit: 100 })
+      const entries = await fetchAllPages(listPayGroups, {})
       setData(entries.data)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')

@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
 import DataTable, { Column } from '@/components/ui/DataTable'
@@ -36,7 +37,7 @@ export default function ShiftAssignmentsPage() {
     setLoading(true)
     setError('')
     try {
-      setData((await listShiftAssignments({ page: 1, limit: 100 })).data)
+      setData((await fetchAllPages(listShiftAssignments, {})).data)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {

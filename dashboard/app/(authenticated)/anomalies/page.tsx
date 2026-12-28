@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import PageHeader from '@/components/ui/PageHeader'
@@ -61,7 +62,7 @@ export default function AnomaliesPage() {
     setLoading(true)
     setError('')
     try {
-      const res = await listAnomalies({ page: 1, limit: 100, status })
+      const res = await fetchAllPages(listAnomalies, { status })
       setData(res.data)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')

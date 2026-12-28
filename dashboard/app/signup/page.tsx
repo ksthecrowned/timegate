@@ -1,6 +1,6 @@
 'use client'
 
-import BrandLogo from '@/components/brand/BrandLogo'
+import AuthShell from '@/components/landing/AuthShell'
 import { signupTimeGate } from '@/lib/auth/timegate-auth'
 import { HttpError } from '@/lib/http'
 import { signIn } from 'next-auth/react'
@@ -77,25 +77,17 @@ export default function SignupPage() {
       router.replace('/')
       router.refresh()
     } catch (err) {
-      setError(err instanceof HttpError ? err.message : "Impossible de créer l'organisation.")
+      setError(err instanceof HttpError ? err.message : "Impossible de créer votre espace.")
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="w-full min-h-screen overflow-auto bg-surface flex items-center justify-center dark:bg-surface-dark py-10 px-4">
-      <div className="w-full max-w-md bg-surface-card dark:bg-surface-card-dark border border-slate-200/80 dark:border-border-dark rounded-xl shadow-xl p-6">
-        <div className="flex justify-center mb-4">
-          <BrandLogo variant="icon" tone="on-light" className="h-14 w-14" />
-        </div>
-        <h1 className="text-xl font-semibold text-center text-gray-900 dark:text-white">
-          Créer mon organisation
-        </h1>
-        <p className="mt-2 text-sm text-center text-gray-500 dark:text-neutral-400">
-          Essai gratuit — configurez TimeGate en quelques minutes.
-        </p>
-
+    <AuthShell
+      title="Créer votre espace"
+      intro="30 jours pour essayer, jusqu’à 20 employés."
+    >
         {error && (
           <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400">
             {error}
@@ -154,7 +146,7 @@ export default function SignupPage() {
               htmlFor="organizationName"
               className="block text-sm font-medium mb-2 dark:text-white"
             >
-              Nom de l&apos;organisation
+              Nom de l’entreprise
             </label>
             <input
               id="organizationName"
@@ -194,7 +186,7 @@ export default function SignupPage() {
               htmlFor="organizationSize"
               className="block text-sm font-medium mb-2 dark:text-white"
             >
-              Taille de l&apos;organisation
+              Taille de l’entreprise
             </label>
             <select
               id="organizationSize"
@@ -241,7 +233,7 @@ export default function SignupPage() {
               htmlFor="schedulePattern"
               className="block text-sm font-medium mb-2 dark:text-white"
             >
-              Rythme horaire <span className="text-slate-400 font-normal">(optionnel)</span>
+              Rythme de travail <span className="text-slate-400 font-normal">(optionnel)</span>
             </label>
             <select
               id="schedulePattern"
@@ -257,7 +249,7 @@ export default function SignupPage() {
               ))}
             </select>
             <p className="mt-1 text-xs text-gray-500 dark:text-neutral-400">
-              Prépare départements et horaires de départ — modifiables ensuite.
+              Prépare vos horaires de départ. Tout se change ensuite.
             </p>
           </div>
 
@@ -279,16 +271,16 @@ export default function SignupPage() {
               minLength={8}
             />
             <p className="mt-1 text-xs text-gray-500 dark:text-neutral-400">
-              Au moins 8 caractères — pour accéder à votre espace.
+              Au moins 8 caractères.
             </p>
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 px-4 font-semibold text-white rounded-md bg-linear-to-r from-primary to-secondary text-sm hover:from-secondary hover:to-primary disabled:opacity-70"
+            className="flex w-full items-center justify-center gap-x-2 rounded-full bg-primary px-4 py-3.5 text-base font-bold text-white transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-70"
           >
-            {loading ? 'Création…' : "Démarrer l'essai"}
+            {loading ? 'Création…' : 'Commencer l’essai'}
           </button>
         </form>
 
@@ -298,7 +290,6 @@ export default function SignupPage() {
             Se connecter
           </Link>
         </p>
-      </div>
-    </div>
+    </AuthShell>
   )
 }

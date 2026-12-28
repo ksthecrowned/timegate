@@ -20,10 +20,13 @@ L'application employé est comprise partout.
 
 | Offre | Tablette du client | Tablette compacte | Tablette renforcée |
 | --- | ---: | ---: | ---: |
+| Essentiel | 0, à installer soi-même | Non proposé | Non proposé |
 | Pro | 50 000 | 110 000 | 200 000 |
 | Entreprise | Non proposé | 260 000 | 350 000 |
 
-Le prix comprend une tablette (60 000 la compacte, 150 000 la renforcée), l'installation et la formation sur place.
+Pour Pro et Entreprise, le prix comprend l'installation et la formation sur place, plus la tablette choisie (60 000 la compacte, 150 000 la renforcée).
+
+Essentiel comprend une borne, sur la tablette Android du client. S'il n'en a pas, il peut acheter une tablette seule (voir « Services en plus »).
 
 ## Un site de plus
 
@@ -42,7 +45,7 @@ La tablette compacte est comprise. Tablette renforcée : 90 000 de plus par site
 | Feuilles de temps, retards, absences | Oui | Oui | Oui |
 | Application employé et notifications | Oui | Oui | Oui |
 | Export du registre en PDF et CSV | Oui | Oui | Oui |
-| Borne : visage, PIN, QR code, badge NFC | À décider | Oui | Oui |
+| Borne : visage, PIN, QR code, badge NFC | 1 borne | Jusqu'à 4 | Selon le devis |
 | Assistant IA | Non | Oui | Oui |
 | Plusieurs sites | Non | Oui | Oui |
 | Aide par e-mail | Sous 48 h ouvrées | Sous 24 h ouvrées | Sous 24 h ouvrées |
@@ -66,6 +69,8 @@ La tablette compacte est comprise. Tablette renforcée : 90 000 de plus par site
 | 30 employés, 1 site, sa propre tablette (Pro) | 50 000 | 50 000 | **650 000** |
 | 250 employés, 5 sites, tablettes renforcées (Entreprise) | 350 000 + 2 × 170 000 = 690 000 | 270 000 | **3 930 000** |
 
+Essentiel a changé : l'ancienne grille prévoyait un pointage saisi à la main, sans borne, mais cet écran n'existe pas.
+
 Le premier et le troisième cas étaient surévalués dans l'ancienne grille : la tablette des sites ajoutés y était comptée deux fois.
 
 ## À ne pas promettre
@@ -84,7 +89,6 @@ La paie est construite mais masquée : ne pas la vendre avant de l'avoir éprouv
 
 ## À décider
 
-1. **Essentiel** : l'ancienne grille prévoyait un pointage saisi par le responsable, sans borne. Cet écran n'existe pas. Le plus simple est d'inclure la borne sur la tablette du client, ce que le logiciel autorise déjà.
-2. **Entreprise** : trois sites compris, mais le prix d'installation ne couvre qu'une tablette. Préciser qui paie les deux autres.
-3. **Premiers clients** : frais d'installation maintenus ou offerts après l'essai ?
-4. **Assistant IA** : l'ancienne grille annonçait 5 000 tokens par mois, le logiciel en accorde 500 000 par entreprise. Fixer la limite et le prix du dépassement après avoir mesuré l'usage réel.
+1. **Entreprise** : trois sites compris, mais le prix d'installation ne couvre qu'une tablette. Préciser qui paie les deux autres.
+2. **Premiers clients** : frais d'installation maintenus ou offerts après l'essai ?
+3. **Assistant IA** : l'ancienne grille annonçait 5 000 tokens par mois, le logiciel en accorde 500 000 par entreprise. Fixer la limite et le prix du dépassement après avoir mesuré l'usage réel.

@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import AddPageLink from '@/components/timegate/AddPageLink'
 import { dateTimeTableColumn } from '@/components/timegate/date-table-column'
 import { ApiErrorBanner } from '@/components/timegate/ui'
@@ -93,7 +94,7 @@ export default function PayrollRunsPage() {
     setLoading(true)
     setError('')
     try {
-      setData((await listPayrollRuns({ page: 1, limit: 100 })).data)
+      setData((await fetchAllPages(listPayrollRuns, {})).data)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {

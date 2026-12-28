@@ -11,7 +11,7 @@ export default function NewAdminPage() {
     <div>
       <PageHeader
         breadcrumbs={[
-          { label: 'Administration', href: '/admins' },
+          { label: 'Utilisateurs', href: '/users' },
           { label: 'Utilisateurs', href: '/users' },
           { label: 'Ajouter' },
         ]}

@@ -14,7 +14,7 @@ import { FaceRecognitionLogsService } from './face-recognition-logs.service';
 export class FaceRecognitionLogsController {
   constructor(private logs: FaceRecognitionLogsService) {}
 
-  @Roles(TimeGateUserRole.ADMIN, TimeGateUserRole.MANAGER, PLATFORM_ADMIN)
+  @Roles(TimeGateUserRole.ADMIN, PLATFORM_ADMIN)
   @Get()
   findAll(@CurrentUser() user: JwtUser, @Query() query: FaceRecognitionLogQueryDto) {
     const companyId =
@@ -22,7 +22,7 @@ export class FaceRecognitionLogsController {
     return this.logs.findAll(query, companyId);
   }
 
-  @Roles(TimeGateUserRole.ADMIN, TimeGateUserRole.MANAGER, PLATFORM_ADMIN)
+  @Roles(TimeGateUserRole.ADMIN, PLATFORM_ADMIN)
   @Get('offline-sync')
   findOfflineSync(@CurrentUser() user: JwtUser, @Query() query: FaceRecognitionLogQueryDto) {
     return this.logs.findOfflineSync(user, query);

@@ -1,6 +1,6 @@
 'use client'
 
-import { useSubscriptionAccess } from '@/components/providers/SubscriptionAccessProvider'
+import { useSubscriptionAccess, useViewOnly } from '@/components/providers/SubscriptionAccessProvider'
 import Link, { type LinkProps } from 'next/link'
 import type { ReactNode } from 'react'
 
@@ -19,6 +19,9 @@ export default function WriteLink({
   ...props
 }: WriteLinkProps) {
   const { canWrite } = useSubscriptionAccess()
+  const viewOnly = useViewOnly(typeof href === 'string' ? href : (href.pathname ?? undefined))
+
+  if (viewOnly) return null
 
   if (!canWrite) {
     return (

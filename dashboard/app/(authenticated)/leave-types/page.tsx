@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
 import DataTable, { Column } from '@/components/ui/DataTable'
@@ -32,7 +33,7 @@ export default function LeaveTypesPage() {
     setLoading(true)
     setError('')
     try {
-      setData((await listLeaveTypes({ page: 1, limit: 100 })).data)
+      setData((await fetchAllPages(listLeaveTypes, {})).data)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {

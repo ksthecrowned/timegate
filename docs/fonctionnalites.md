@@ -26,7 +26,7 @@ Le PIN et le QR code ont besoin du réseau.
 
 ## Le tableau de bord (`dashboard`)
 
-Administrateur (A) et responsable (R).
+Administrateur (A) et responsable (R). Un compte employé n'y entre pas : il utilise l'application.
 
 | Fonction | Accès | État |
 | --- | --- | --- |
@@ -34,9 +34,10 @@ Administrateur (A) et responsable (R).
 | Centre de contrôle par site | A, R | Disponible |
 | Équipe du jour | A, R | Disponible |
 | Boîte de réception : congés, réclamations, pointages à vérifier | A, R | Disponible |
-| Calendrier des absences | A, R | Disponible |
+| Calendrier des congés | A, R | Disponible |
 | Assistant IA, en lecture seule | A, R | À confirmer avec les vraies clés Cloudflare |
-| Registre de présence, export CSV et PDF | A, R | Disponible |
+| Registre de présence : arrivée, départ, heures, retard. Export CSV et PDF | A, R | Disponible |
+| Export CSV de chaque tableau, tel qu'il est affiché | A, R | Disponible |
 | Événements de pointage | A, R | Disponible |
 | Feuilles de temps, avec recalcul | A, R | Disponible |
 | Anomalies | A, R | Disponible |
@@ -45,9 +46,9 @@ Administrateur (A) et responsable (R).
 | Affectations, planning prévu | A, R | Disponible |
 | Jours fériés | A | Disponible |
 | Demandes et types de congé, soldes | A | Disponible |
-| Employés, import CSV | A, R | Disponible |
+| Employés, import CSV avec les noms des branches et des postes | A (R en lecture) | Disponible |
 | Contrats, alertes d'échéance | A | Disponible |
-| Branches, lieux de pointage, bornes | A, R | Disponible |
+| Branches, lieux de pointage, bornes | A (R en lecture) | Disponible |
 | Départements, postes, types de contrat | A | Disponible |
 | Journal des reconnaissances | A | Disponible |
 | Règles de pointage et d'alertes | A | Disponible |
@@ -66,6 +67,10 @@ Administrateur (A) et responsable (R).
 | Fin de pause, avec contrôle de position | Disponible |
 | Réclamation en cas d'oubli | Disponible |
 | Notifications, mode sombre | Disponible |
+
+## Le site public (`dashboard`, page d'accueil)
+
+L'adresse du site ouvre la page de présentation pour un visiteur, et le tableau de bord pour une personne connectée. Contenu : `dashboard/app/bienvenue/page.tsx`. Elle reprend le dépliant : si l'offre change, modifier les deux.
 
 ## La console (`console`), réservée à TimeGate
 
@@ -90,6 +95,7 @@ Prix : [`metier/grille-tarifaire.md`](metier/grille-tarifaire.md). Une entrepris
 | Missions client | QR code propre à un site client | `client_missions` |
 | Échanges de poste | Demande, approbation, mise à jour du planning | `shift_swaps` |
 | Messagerie | Échanges entre l'employé et les RH | `messages` |
+| Statistiques d'usage | Connexions, pointages QR et demandes de congé depuis l'application. Utile à TimeGate, pas au client | `usage_stats` |
 
 Réactivation : `NEXT_PUBLIC_TIMEGATE_MODULES` (dashboard), `EXPO_PUBLIC_TIMEGATE_MODULES` (app employé), `TIMEGATE_MODULES` (assistant IA). Voir [`env-vars.md`](ecosystem/reference/env-vars.md).
 
@@ -107,7 +113,7 @@ Il sait répondre sur : l'équipe à une date, les validations en attente, les a
 ## Limites connues
 
 - Le moteur de visage repose sur `face_recognition`, peu maintenu. Son remplacement demandera sans doute de réenregistrer les visages.
-- Les grandes listes du tableau de bord chargent 100 lignes au plus : à revoir avant un client de plus de 100 employés.
+- Un tableau charge 3 000 lignes au plus. L'export du registre, lui, est complet. À revoir pour un client de plus de 100 employés.
 - Une vidéo du visage pourrait tromper le clignement.
-- Il n'y a pas d'écran pour saisir un pointage à la main : l'employé signale un oubli et le responsable valide. L'offre Essentiel, décrite sans borne, n'est donc pas vendable telle quelle.
+- Il n'y a pas d'écran pour saisir un pointage à la main : l'employé signale un oubli et le responsable valide.
 - Webhooks : une seule adresse par entreprise, un seul événement (`notification.emitted`).

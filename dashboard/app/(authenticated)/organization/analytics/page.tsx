@@ -26,17 +26,17 @@ const CONVERSIONS: {
 }[] = [
   {
     key: 'loginToQr',
-    label: 'Login → QR',
+    label: 'Connexion → pointage QR',
     hint: 'Part des utilisateurs connectés qui ont aussi pointé en QR sur la période.',
   },
   {
     key: 'loginToLeave',
-    label: 'Login → Congé',
+    label: 'Connexion → congé',
     hint: 'Part des utilisateurs connectés qui ont soumis une demande de congé.',
   },
   {
     key: 'qrToLeave',
-    label: 'QR → Congé',
+    label: 'Pointage QR → congé',
     hint: 'Part des utilisateurs ayant pointé en QR qui ont aussi demandé un congé.',
   },
 ]
@@ -169,7 +169,7 @@ export default function ProductAnalyticsPage() {
                 stacked
                 categories={chartDays.map((row) => formatApiDateShort(row.date))}
                 series={[
-                  { name: 'Login', data: chartDays.map((row) => row.login) },
+                  { name: 'Connexions', data: chartDays.map((row) => row.login) },
                   { name: 'QR', data: chartDays.map((row) => row.qr) },
                   { name: 'Congé', data: chartDays.map((row) => row.leave) },
                 ]}

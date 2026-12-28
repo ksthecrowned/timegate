@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
 import DataTable, { Column } from '@/components/ui/DataTable'
@@ -28,7 +29,7 @@ export default function DesignationsPage() {
     setLoading(true)
     setError('')
     try {
-      const res = await listDesignations({ page: 1, limit: 100 })
+      const res = await fetchAllPages(listDesignations, {})
       setData(res.data)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')

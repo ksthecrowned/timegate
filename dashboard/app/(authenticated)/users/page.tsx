@@ -90,7 +90,7 @@ export default function AdminsPage() {
             href="/users/new"
             className="py-2 px-3 inline-flex items-center gap-x-2 text-sm font-medium rounded-lg border border-transparent bg-primary text-white hover:bg-secondary"
           >
-            Ajouter admin / manager
+            Ajouter un utilisateur
           </Link>
         }
       />

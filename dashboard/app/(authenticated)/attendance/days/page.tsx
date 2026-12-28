@@ -12,6 +12,7 @@ import type { SelectOption } from '@/components/ui/select-search-types'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { attendanceStatusLabel } from '@/constants'
 import { formatApiDate, parseApiDate } from '@/lib/date-utils'
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { HttpError } from '@/lib/http'
 import { findOption, toSelectOptions } from '@/lib/select-options'
 import {
@@ -70,8 +71,6 @@ export default function AttendanceDaysPage() {
 
   const queryParams = useMemo(
     () => ({
-      page: 1,
-      limit: 100,
       from,
       to,
       ...(branchId ? { branchId } : {}),
@@ -83,7 +82,7 @@ export default function AttendanceDaysPage() {
     setLoading(true)
     setError('')
     try {
-      const res = await listAttendanceDays(queryParams)
+      const res = await fetchAllPages(listAttendanceDays, queryParams)
       setData(res.data)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
@@ -188,7 +187,7 @@ export default function AttendanceDaysPage() {
               {formatPeriodLabel(from, to)}
             </span>
             <span className="text-slate-400"> · </span>
-            {data.length} jour{data.length === 1 ? '' : 's'}
+            {data.length} journée{data.length === 1 ? '' : 's'}
             {loading ? <span className="text-slate-400"> · Chargement…</span> : null}
           </p>
           <Link href="/attendance/events" className="text-sm text-primary hover:underline">
@@ -201,10 +200,10 @@ export default function AttendanceDaysPage() {
         loading={loading}
         data={data}
         columns={columns}
-        entityLabel="jours"
+        entityLabel="journées"
         tableId="hs-attendance-days-table"
         apiBaseUrl="/attendance/days"
-        periodeRange={{ from, to }}
+        exportParams={{ from, to, branchId: branchId || undefined }}
         emptyMessage="Aucun jour de présence."
         actions={(row) => <ActionButtons viewHref={`/attendance/days/${row.id}`} />}
       />

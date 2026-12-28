@@ -13,7 +13,7 @@ import { AdminSaasService } from './admin-saas.service';
 export class AuditLogsController {
   constructor(private readonly service: AdminSaasService) {}
 
-  @Roles(PLATFORM_ADMIN, TimeGateUserRole.ADMIN, TimeGateUserRole.MANAGER)
+  @Roles(PLATFORM_ADMIN, TimeGateUserRole.ADMIN)
   @Get()
   findAll(@Query() query: PaginationQueryDto, @CurrentUser() user: JwtUser) {
     return this.service.findAuditLogs(query, user);

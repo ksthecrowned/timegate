@@ -1,6 +1,6 @@
 'use client'
 
-import { useSubscriptionAccess } from '@/components/providers/SubscriptionAccessProvider'
+import { useSubscriptionAccess, useViewOnly } from '@/components/providers/SubscriptionAccessProvider'
 import Link from 'next/link'
 
 const addBtnClass =
@@ -16,6 +16,9 @@ export default function AddPageLink({
   tourAction?: string
 }) {
   const { canWrite } = useSubscriptionAccess()
+  const viewOnly = useViewOnly(href)
+
+  if (viewOnly) return null
 
   if (!canWrite) {
     return (

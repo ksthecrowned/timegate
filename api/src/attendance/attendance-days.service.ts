@@ -27,7 +27,20 @@ import { RecalculateAttendanceDaysDto } from './dto/recalculate-attendance-days.
 import { UpdateAttendanceDayDto } from './dto/update-attendance-day.dto';
 import { HolidayCalendarService } from '../holidays/holiday-calendar.service';
 import { isEmployeeHoliday } from '../common/utils/holiday-calendar.util';
-import { buildAttendanceDaysPdf } from './attendance-pdf.util';
+import { dateKeyInTimeZone, resolveOrgTimeZone } from '../common/utils/punch-time.util';
+import { buildAttendanceDaysPdf, type AttendancePdfRow } from './attendance-pdf.util';
+
+const ATTENDANCE_STATUS_LABELS: Record<string, string> = {
+  PRESENT: 'Présent',
+  WORK_FROM_HOME: 'Présent',
+  ABSENT: 'Absent',
+  HALF_DAY: 'Demi-journée',
+  ON_LEAVE: 'En congé',
+  ON_HOLIDAY: 'Jour férié',
+};
+
+const minutesLabel = (total: number) =>
+  `${Math.floor(total / 60)}h${String(total % 60).padStart(2, '0')}`;
 import { createHash } from 'crypto';
 import { PunchWindowService } from './punch-window.service';
 
@@ -97,18 +110,10 @@ export class AttendanceDaysService {
       const company = companyId
         ? await this.prisma.company.findUnique({
             where: { id: companyId },
-            select: { name: true },
+            select: { name: true, timeZone: true },
           })
         : null;
-      const pdfRows = items.map((row) => ({
-        date: row.attendanceDate.toISOString().slice(0, 10),
-        employeeName: [row.employee?.firstName, row.employee?.lastName].filter(Boolean).join(' '),
-        branch: row.employee?.branch?.branchName ?? '',
-        status: row.status,
-        shift: row.shift?.shiftName ?? '',
-        leaveType: row.leaveType?.leaveTypeName ?? '',
-        checkinsCount: row._count.checkins,
-      }));
+      const pdfRows = await this.toRegisterRows(items, companyId);
       const generatedAtIso = new Date().toISOString();
       const legalDigestSha256 = createHash('sha256')
         .update(
@@ -125,6 +130,7 @@ export class AttendanceDaysService {
         from: query.from!,
         to: query.to!,
         companyName: company?.name,
+        timeZone: resolveOrgTimeZone(company?.timeZone),
         generatedAtIso,
         generatedByEmail: user?.email ?? null,
         legalDigestSha256,
@@ -144,7 +150,7 @@ export class AttendanceDaysService {
         });
       }
       return {
-        filename: `attendance-days-legal-${query.from}_${query.to}-${stamp}.pdf`,
+        filename: `registre-presence-${query.from}_${query.to}-${stamp}.pdf`,
         contentBase64: pdfBuffer.toString('base64'),
         mimeType: 'application/pdf',
         stampedAt: generatedAtIso,
@@ -152,7 +158,10 @@ export class AttendanceDaysService {
       };
     }
 
-    return this.toCsvResponse(items, query);
+    return this.toCsvResponse(
+      await this.toRegisterRows(items, this.resolveCompanyFilter(user)),
+      query,
+    );
   }
 
   async exportCsv(query: ExportAttendanceDaysQueryDto, user?: JwtUser) {
@@ -194,41 +203,93 @@ export class AttendanceDaysService {
         },
         leaveType: { select: { leaveTypeName: true } },
         shift: { select: { shiftName: true } },
-        _count: { select: { checkins: true } },
+        checkins: { select: { logType: true, time: true }, orderBy: { time: 'asc' } },
       },
     });
   }
 
-  private toCsvResponse(
+  /** Lignes du registre : arrivée, départ et heures, à l'heure locale de l'entreprise. */
+  private async toRegisterRows(
     items: Awaited<ReturnType<AttendanceDaysService['fetchExportRows']>>,
-    query: ExportAttendanceDaysQueryDto,
-  ) {
-    const header =
-      'date,employeeId,firstName,lastName,branch,status,shift,leaveType,checkinsCount';
-    const body = items
-      .map((row) => {
-        const first = row.employee?.firstName ?? '';
-        const last = row.employee?.lastName ?? '';
-        const branch = row.employee?.branch?.branchName ?? '';
-        return [
-          row.attendanceDate.toISOString().slice(0, 10),
-          row.employeeId,
-          first,
-          last,
-          branch,
-          row.status,
-          row.shift?.shiftName ?? '',
-          row.leaveType?.leaveTypeName ?? '',
-          row._count.checkins,
-        ]
-          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
-          .join(',');
-      })
-      .join('\n');
+    companyId?: string,
+  ): Promise<AttendancePdfRow[]> {
+    if (items.length === 0) return [];
+    const employeeIds = [...new Set(items.map((row) => row.employeeId))];
+    const first = items[0].attendanceDate;
+    const last = items[items.length - 1].attendanceDate;
+    const day = 24 * 60 * 60 * 1000;
+    const [company, events, timesheets] = await Promise.all([
+      companyId
+        ? this.prisma.company.findUnique({ where: { id: companyId }, select: { timeZone: true } })
+        : null,
+      this.prisma.timeGateAttendanceEvent.findMany({
+        where: {
+          employeeId: { in: employeeIds },
+          status: TimeGateAttendanceEventStatus.ACCEPTED,
+          type: { in: ['CHECK_IN', 'CHECK_OUT'] },
+          occurredAt: { gte: new Date(first.getTime() - day), lt: new Date(last.getTime() + 2 * day) },
+        },
+        select: { employeeId: true, type: true, occurredAt: true },
+        orderBy: { occurredAt: 'asc' },
+      }),
+      this.prisma.timeGateTimesheetDay.findMany({
+        where: { employeeId: { in: employeeIds }, workDate: { gte: first, lte: last } },
+        select: { employeeId: true, workDate: true, workedMinutes: true, lateMinutes: true },
+      }),
+    ]);
+    const timeZone = resolveOrgTimeZone(company?.timeZone);
+    const clock = new Intl.DateTimeFormat('fr-FR', { timeZone, hour: '2-digit', minute: '2-digit' });
+    const time = (date?: Date) => (date ? clock.format(date) : '');
+    const key = (employeeId: string | null, date: string) => `${employeeId}|${date}`;
 
+    const eventsByDay = new Map<string, typeof events>();
+    for (const event of events) {
+      const k = key(event.employeeId, dateKeyInTimeZone(event.occurredAt, timeZone));
+      eventsByDay.set(k, [...(eventsByDay.get(k) ?? []), event]);
+    }
+    const sheetByDay = new Map(
+      timesheets.map((sheet) => [key(sheet.employeeId, sheet.workDate.toISOString().slice(0, 10)), sheet]),
+    );
+
+    return items.map((row) => {
+      const date = row.attendanceDate.toISOString().slice(0, 10);
+      const k = key(row.employeeId, date);
+      // Les passages déjà rattachés à la journée couvrent aussi les postes de nuit.
+      const punches = row.checkins.length
+        ? row.checkins.map((c) => ({ entry: c.logType === 'IN', at: c.time }))
+        : (eventsByDay.get(k) ?? []).map((e) => ({ entry: e.type === 'CHECK_IN', at: e.occurredAt }));
+      const sheet = sheetByDay.get(k);
+      return {
+        date: date.split('-').reverse().join('/'),
+        employeeName: [row.employee?.firstName, row.employee?.lastName].filter(Boolean).join(' '),
+        branch: row.employee?.branch?.branchName ?? '',
+        status: ATTENDANCE_STATUS_LABELS[row.status] ?? row.status,
+        arrival: time(punches.find((p) => p.entry)?.at),
+        departure: time(punches.filter((p) => !p.entry).at(-1)?.at),
+        worked: sheet?.workedMinutes ? minutesLabel(sheet.workedMinutes) : '',
+        late: sheet?.lateMinutes ? minutesLabel(sheet.lateMinutes) : '',
+        shift: row.shift?.shiftName ?? '',
+        leaveType: row.leaveType?.leaveTypeName ?? '',
+      };
+    });
+  }
+
+  private toCsvResponse(rows: AttendancePdfRow[], query: ExportAttendanceDaysQueryDto) {
+    const header = [
+      'Date', 'Employé', 'Branche', 'Statut', 'Arrivée', 'Départ', 'Heures', 'Retard', 'Horaire', 'Congé',
+    ];
+    const lines = rows.map((r) => [
+      r.date, r.employeeName, r.branch, r.status, r.arrival, r.departure, r.worked, r.late, r.shift, r.leaveType,
+    ]);
+    // Point-virgule et marque UTF-8 : le fichier s'ouvre directement dans Excel en français.
+    const csv = [header, ...lines]
+      .map((cells) =>
+        cells.map((c) => `"${(/^[=@]/.test(c) ? `'${c}` : c).replace(/"/g, '""')}"`).join(';'),
+      )
+      .join('\r\n');
     return {
-      filename: `attendance-days-${query.from}_${query.to}.csv`,
-      csv: `${header}\n${body}\n`,
+      filename: `registre-presence-${query.from}_${query.to}.csv`,
+      csv: `\uFEFF${csv}\r\n`,
     };
   }
 

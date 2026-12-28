@@ -874,7 +874,7 @@ async function main() {
   const kioskHq = await prisma.timeGateKiosk.create({
     data: {
       id: generateDocId('KSK'),
-      kioskName: 'Kiosque Brazzaville',
+      kioskName: 'Borne Brazzaville',
       companyId: company.id,
       branchId: hq.id,
       locationId: locHq.id,
@@ -886,7 +886,7 @@ async function main() {
   const kioskWest = await prisma.timeGateKiosk.create({
     data: {
       id: generateDocId('KSK'),
-      kioskName: 'Kiosque Pointe-Noire',
+      kioskName: 'Borne Pointe-Noire',
       companyId: company.id,
       branchId: west.id,
       locationId: locWest.id,

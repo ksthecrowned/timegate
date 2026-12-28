@@ -55,6 +55,11 @@ export function middleware(request: NextRequest) {
     return NextResponse.next()
   }
 
+  // Visiteur : l’adresse du site ouvre la page d’accueil publique.
+  if (!isLoggedIn && pathname === '/') {
+    return NextResponse.rewrite(new URL('/bienvenue', request.url))
+  }
+
   if (!isLoggedIn) {
     const returnTo = `${pathname}${request.nextUrl.search}`
     return loginRedirect(request, returnTo)
@@ -79,10 +84,16 @@ export function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     '/',
+    '/locations',
+    '/locations/:path*',
+    '/anomalies',
+    '/anomalies/:path*',
     '/manager',
     '/manager/:path*',
     '/employees',
     '/employees/:path*',
+    '/contracts',
+    '/contracts/:path*',
     '/branches',
     '/branches/:path*',
     '/kiosks',

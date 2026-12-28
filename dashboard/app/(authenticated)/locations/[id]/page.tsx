@@ -1,5 +1,6 @@
 'use client'
 
+import { useViewOnly } from '@/components/providers/SubscriptionAccessProvider'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
@@ -35,6 +36,7 @@ export default function LocationDetailPage() {
       )
   }, [params.id])
 
+  const viewOnly = useViewOnly()
   async function handleArchive() {
     if (!location?.isActive) return
     if (
@@ -83,7 +85,7 @@ export default function LocationDetailPage() {
             <Link href="/locations" className={secondaryBtnClass}>
               Retour
             </Link>
-            {location?.isActive ? (
+            {viewOnly ? null : location?.isActive ? (
               <>
                 <Link href={`/locations/${params.id}/edit`} className={primaryBtnClass}>
                   Modifier

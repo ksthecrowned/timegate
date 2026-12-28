@@ -28,7 +28,7 @@ export function stripLegacyTimegatePrefix(pathname: string): string {
 
 /**
  * Navigation dashboard — sections regroupées :
- * Menu · Manager · Structure & planning · RH · Présence · Paie · Administration
+ * Menu · Équipe · Structure & planning · RH · Présence · Paie · Administration
  */
 export const timegateNavSections: NavSection[] = [
   {
@@ -42,7 +42,7 @@ export const timegateNavSections: NavSection[] = [
       { label: 'Centre de contrôle', href: '/manager/control', faIcon: 'fa-solid fa-tower-broadcast' },
       { label: 'Équipe du jour', href: '/manager/team', faIcon: 'fa-solid fa-people-group' },
       { label: 'Boîte de réception', href: '/manager/inbox', faIcon: 'fa-solid fa-inbox' },
-      { label: 'Absences équipe', href: '/manager/leaves', faIcon: 'fa-solid fa-umbrella-beach' },
+      { label: 'Calendrier des congés', href: '/manager/leaves', faIcon: 'fa-solid fa-umbrella-beach' },
     ],
   },
   {
@@ -194,14 +194,14 @@ export const timegateNavSections: NavSection[] = [
             faIcon: 'fa-solid fa-triangle-exclamation',
           },
           {
-            label: 'Temps travaillé',
+            label: 'Feuilles de temps',
             href: '/timesheets',
             faIcon: 'fa-solid fa-file-lines',
           },
         ],
       },
       {
-        label: 'Logs biométriques',
+        label: 'Journal des reconnaissances',
         href: '/face-recognition-logs',
         faIcon: 'fa-solid fa-face-smile',
         roles: ['ADMIN'],

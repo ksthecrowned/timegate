@@ -127,6 +127,13 @@ export async function runUc20(ctx) {
   } else {
     fail(ctx, 'UC-20 control-center', detail(control.json))
   }
+  const placed = (control.json?.sites ?? []).filter((s) => s.locationId)
+  const lost = (control.json?.sites ?? []).filter((s) => !s.locationId || s.name === 'Lieu inconnu')
+  if (placed.some((s) => s.total > 0) && lost.every((s) => s.total === 0)) {
+    pass(ctx, 'UC-20 N — chaque employé est compté dans le lieu de sa branche')
+  } else {
+    fail(ctx, 'UC-20 N — employés sans lieu', JSON.stringify(lost))
+  }
 
   const anomalies = await request('/anomalies?page=1&limit=5&status=OPEN', { headers: auth })
   if (anomalies.res.status === 200) pass(ctx, 'UC-20 securite — anomalies accessibles')

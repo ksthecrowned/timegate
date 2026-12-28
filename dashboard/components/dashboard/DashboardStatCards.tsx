@@ -12,7 +12,7 @@ export function DashboardStatCard({
   sparklineColor,
 }: {
   label: string
-  value: number
+  value: number | string
   href: string
   icon: string
   accent?: string

@@ -102,9 +102,10 @@ export default function DashboardAnalytics({ data }: DashboardAnalyticsProps) {
         )}
       </ChartCard>
 
-      <ChartCard title="Prévu vs réalisé" subtitle="Minutes planifiées vs travaillées (30 jours)">
+      <ChartCard title="Prévu vs réalisé" subtitle="Heures par semaine (30 jours)">
         {hasPlanning && data.planningVsActual ? (
           <BarChart
+            colors={['#93c3ff', '#1273eb']}
             categories={data.planningVsActual.byWeek.map((w) => w.label)}
             series={[
               {

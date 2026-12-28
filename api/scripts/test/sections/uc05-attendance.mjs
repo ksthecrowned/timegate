@@ -19,8 +19,8 @@ export async function runUc05(ctx) {
     headers: auth,
   })
   if (
-    exportRes.json?.filename?.includes('attendance-days-2026-01-01_2026-01-31.csv') &&
-    exportRes.json?.csv?.includes('date,employeeId')
+    exportRes.json?.filename?.includes('registre-presence-2026-01-01_2026-01-31.csv') &&
+    exportRes.json?.csv?.includes('"Arrivée";"Départ";"Heures"')
   ) {
     pass(ctx, 'UC-05 Export CSV présences')
   } else {

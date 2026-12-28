@@ -29,7 +29,7 @@ Utilisés si TimeGate a chargé les données de démonstration **SOTRAFER** (`SO
 **Mot de passe (démo) :** communiqué séparément par TimeGate (canal sécurisé).  
 Valeur seed par défaut côté démo : `ChangeMe123!` — **à changer** si l’environnement n’est plus strictement interne.
 
-| Rôle | Email | Organisation (SKU) | Où |
+| Rôle | Email | Code de l’entreprise | Où |
 |------|-------|--------------------|-----|
 | Administrateur | `admin@sotrafer.cg` | `SOTR` | Dashboard |
 | Manager | `manager@sotrafer.cg` | `SOTR` | Dashboard |

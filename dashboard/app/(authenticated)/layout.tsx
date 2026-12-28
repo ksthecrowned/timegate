@@ -20,7 +20,20 @@ export default async function AuthenticatedLayout({
   }
 
   if (!isDashboardRole(session.user.role)) {
-    redirect('/login')
+    return (
+      <main className="mx-auto max-w-md px-6 py-24 text-center">
+        <h1 className="text-xl font-semibold text-slate-900 dark:text-white">
+          Votre espace est dans l’application TimeGate
+        </h1>
+        <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+          Ce site est réservé aux administrateurs et aux responsables. Vos heures, votre planning et vos
+          congés sont sur votre téléphone.
+        </p>
+        <a href="/api/auth/signout" className="mt-6 inline-block text-sm text-primary hover:underline">
+          Se déconnecter
+        </a>
+      </main>
+    )
   }
 
   if (session.user.subscriptionActive === false) {

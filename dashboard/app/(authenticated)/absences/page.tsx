@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import AddPageLink from '@/components/timegate/AddPageLink'
 import { dateTableColumn } from '@/components/timegate/date-table-column'
 import { employeeTableColumn } from '@/components/timegate/employee-table-column'
@@ -56,7 +57,7 @@ export default function AbsencesPage() {
     setLoading(true)
     setError('')
     try {
-      setData((await listAbsences({ page: 1, limit: 100 })).data)
+      setData((await fetchAllPages(listAbsences, {})).data)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {

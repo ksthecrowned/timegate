@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
 import DataTable, { Column } from '@/components/ui/DataTable'
@@ -52,7 +53,7 @@ export default function FaceRecognitionLogsPage() {
     setLoading(true)
     setError('')
     try {
-      setData((await listFaceRecognitionLogs({ page: 1, limit: 100 })).data)
+      setData((await fetchAllPages(listFaceRecognitionLogs, {})).data)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {
@@ -67,7 +68,7 @@ export default function FaceRecognitionLogsPage() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={[{ label: 'Présence' }, { label: 'Logs biométriques' }]}
+        breadcrumbs={[{ label: 'Présence' }, { label: 'Journal des reconnaissances' }]}
       />
       <ApiErrorBanner message={error} />
       <DataTable

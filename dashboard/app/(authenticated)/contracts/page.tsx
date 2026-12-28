@@ -8,6 +8,7 @@ import DataTable, { type Column } from '@/components/ui/DataTable'
 import PageHeader from '@/components/ui/PageHeader'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { parseApiDate } from '@/lib/date-utils'
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { HttpError } from '@/lib/http'
 import { deleteEmployeeContract, listEmployeeContracts } from '@/lib/timegate/contracts'
 import type { EmployeeContract } from '@/lib/timegate/types'
@@ -132,11 +133,7 @@ export default function ContractsPage() {
     setLoading(true)
     setError('')
     try {
-      const res = await listEmployeeContracts({
-        page: 1,
-        limit: 100,
-        ...(status ? { status } : {}),
-      })
+      const res = await fetchAllPages(listEmployeeContracts, status ? { status } : {})
       setData(res.data)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')

@@ -9,7 +9,7 @@
 
 ## Listes dashboard — pagination serveur (UI)
 
-L’API renvoie déjà `meta` sur la plupart des listes, mais plusieurs pages dashboard chargent `page:1, limit:100` et paginent seulement côté client (`DataTable`) ou pas du tout.
+Les listes enchaînent les pages de l’API jusqu’à 3 000 lignes (`dashboard/lib/fetch-all-pages.ts`), puis paginent côté client. Suffisant pour les pilotes ; à passer en pagination serveur au-delà de 100 employés.
 
 **Fait :** `/manager/inbox` (approbations + messages) — pagination serveur branchée.
 
@@ -47,6 +47,8 @@ Pattern cible : passer `page`/`limit` à l’API, utiliser `ListPagination` (ou 
 - [ ] Environnement de démonstration stable, puis remplir `docs/pilot/remise-client/03-acces.md`
 - [ ] Visite guidée du dashboard : bouton désactivé (`StartTourButton`). La réactiver ou supprimer le code
 - [x] Aligner les offres de la console sur `docs/metier/grille-tarifaire.md` (migration `20261228060000_align_offers_and_trial`)
-- [ ] Offre Essentiel : décider si elle comprend une borne, ou créer un écran de saisie manuelle des pointages
+- [x] Offre Essentiel : une borne comprise, sur la tablette du client
 - [ ] Page de confidentialité : raison sociale, adresse, région d’hébergement
 - [ ] Essai sur la vraie tablette : clignement, photo refusée, hors ligne
+- [ ] Import CSV des employés : proposer aussi l’horaire de travail
+- [x] Statistiques d’usage masquées (module `usage_stats`)

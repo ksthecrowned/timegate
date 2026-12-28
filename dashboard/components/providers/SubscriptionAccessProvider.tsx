@@ -11,6 +11,8 @@ import {
   type ReactNode,
 } from 'react'
 import { useSession } from 'next-auth/react'
+import { usePathname } from 'next/navigation'
+import { isAdminOnlyWrite } from '@/lib/auth/route-guard'
 import { fetchSubscriptionStatus } from '@/lib/auth/timegate-auth'
 import { mapSubscriptionSessionFields } from '@/lib/auth/subscription-session'
 import type { SubscriptionStatus } from '@/lib/timegate/types'
@@ -99,6 +101,13 @@ export function SubscriptionAccessProvider({ children }: { children: ReactNode }
       {children}
     </SubscriptionAccessContext.Provider>
   )
+}
+
+/** Vrai si l’utilisateur ne peut que consulter cette fiche (responsable sur une fiche d’administration). */
+export function useViewOnly(href?: string): boolean {
+  const pathname = usePathname()
+  const { data: session } = useSession()
+  return isAdminOnlyWrite(href ?? pathname, session?.user?.role)
 }
 
 export function useSubscriptionAccess() {

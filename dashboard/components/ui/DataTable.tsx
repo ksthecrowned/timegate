@@ -4,6 +4,8 @@ import { SkeletonBlock, SkeletonDataTableBody } from '@/components/ui/Skeleton'
 import { http, HttpError } from '@/lib/http'
 import { ApiErrorBanner } from '../timegate/ui'
 import { downloadBase64File } from '@/lib/timegate/attendance'
+import { formatApiDate } from '@/lib/date-utils'
+import { compareCells, nodeText, toCsv, valueText } from '@/lib/table-text'
 
 export interface Column<T> {
   id?: string
@@ -35,8 +37,9 @@ interface DataTableProps<T> {
   actions?: (row: T) => React.ReactNode
   entityLabel?: string
   tableId?: string
+  /** Export produit par l’API (CSV et PDF). Sans lui, le CSV reprend le tableau affiché. */
   apiBaseUrl?: string
-  periodeRange?: { from: string, to: string }
+  exportParams?: Record<string, string | undefined>
   loading?: boolean
   onRowClick?: (row: T) => void
   selectedRowId?: string
@@ -76,10 +79,22 @@ const FilterSVG = () => (
   </svg>
 )
 
+/** Texte d'une cellule tel qu'affiché. Pour l'export, les dates sont au format 31/12/2026. */
+function cellText<T extends Record<string, unknown>>(col: Column<T>, row: T, forExport = false): string {
+  const value = row[col.key as keyof T]
+  if (forExport && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(T|$)/.test(value) && col.render) {
+    const shown = nodeText(col.render(value, row))
+    return shown === formatApiDate(value)
+      ? value.slice(0, 10).split('-').reverse().join('/')
+      : new Date(value).toLocaleString('fr-FR').replace(',', '')
+  }
+  return (col.render ? nodeText(col.render(value, row)) : '') || valueText(value)
+}
+
 export default function DataTable<T extends Record<string, unknown>>({
   data, columns, searchPlaceholder = 'Recherche...', pageSize: defaultPageSize = 20,
   emptyMessage = 'Aucune donnée disponible.', actions, entityLabel = 'entrées', tableId = 'table',
-  apiBaseUrl, periodeRange, loading = false, onRowClick, selectedRowId, rowIdKey = 'id' as keyof T,
+  apiBaseUrl, exportParams, loading = false, onRowClick, selectedRowId, rowIdKey = 'id' as keyof T,
   expandedRowId = null, renderExpandedRow, serverPagination,
 }: DataTableProps<T>) {
   const safeData = data ?? []
@@ -101,18 +116,24 @@ export default function DataTable<T extends Record<string, unknown>>({
 
   const filtered = useMemo(() => {
     let rows = safeData
-    if (search) { const q = search.toLowerCase(); rows = rows.filter(r => Object.values(r).some(v => String(v??''). toLowerCase().includes(q))) }
-    Object.entries(colFilters).forEach(([k,v]) => { if(v) rows = rows.filter(r => String(r[k]??''). toLowerCase().includes(v.toLowerCase())) })
+    if (search) {
+      const q = search.trim().toLowerCase()
+      rows = rows.filter((r) =>
+        `${columns.map((c) => cellText(c, r)).join(' ')} ${valueText(r)}`.toLowerCase().includes(q),
+      )
+    }
+    Object.entries(colFilters).forEach(([k, v]) => {
+      const col = columns.find((c) => String(c.key) === k)
+      if (v && col) rows = rows.filter((r) => cellText(col, r).toLowerCase().includes(v.toLowerCase()))
+    })
     return rows
-  }, [safeData, search, colFilters])
+  }, [safeData, search, colFilters, columns])
 
   const sorted = useMemo(() => {
     if(!sortKey) return filtered
     return [...filtered].sort((a,b) => {
-      const av=String(a[sortKey]??''). trim(), bv=String(b[sortKey]??''). trim()
-      const an=parseFloat(av), bn=parseFloat(bv)
-      if(!isNaN(an)&&!isNaN(bn)) return sortDir==='asc'?an-bn:bn-an
-      return sortDir==='asc'?av.localeCompare(bv,'fr'):bv.localeCompare(av,'fr')
+      const order = compareCells(a[sortKey], b[sortKey])
+      return sortDir === 'asc' ? order : -order
     })
   }, [filtered, sortKey, sortDir])
 
@@ -159,10 +180,17 @@ export default function DataTable<T extends Record<string, unknown>>({
     setExportingCSV(true)
     setError('')
     try {
-      const params = { ...periodeRange, page: 1, limit: 100 }
-      const res = await http.get<{ filename: string; csv: string }>(apiBaseUrl + '/export', {
-        params: { ...params, format: 'csv' },
-      })
+      const res = apiBaseUrl
+        ? await http.get<{ filename: string; csv: string }>(apiBaseUrl + '/export', {
+            params: { ...exportParams, format: 'csv' },
+          })
+        : {
+            filename: `${entityLabel.replace(/[^\p{L}\d]+/gu, '-')}.csv`,
+            csv: toCsv([
+              columns.map((c) => c.label),
+              ...sorted.map((row) => columns.map((c) => cellText(c, row, true))),
+            ]),
+          }
       const blob = new Blob([res.csv], { type: 'text/csv;charset=utf-8' })
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
@@ -181,10 +209,9 @@ export default function DataTable<T extends Record<string, unknown>>({
     setExportingPDF(true)
     setError('')
     try {
-      const params = { ...periodeRange, page: 1, limit: 100 }
       const res = await http.get<{ filename: string; contentBase64: string; mimeType: string }>
         (apiBaseUrl + '/export', {
-          params: { ...params, format: 'pdf' },
+          params: { ...exportParams, format: 'pdf' },
         })
       downloadBase64File(res.contentBase64, res.filename, res.mimeType)
     } catch (err) {
@@ -201,7 +228,7 @@ export default function DataTable<T extends Record<string, unknown>>({
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
             <div className="relative sm:max-w-xs">
-              <label className="sr-only">Search</label>
+              <label className="sr-only">Recherche</label>
               <input type="text" value={search} onChange={e=>{setSearch(e.target.value);if(!serverMode) setPage(1)}}
                 className={`ps-9 ${toolbarInputClass}`}
                 placeholder={searchPlaceholder} />
@@ -240,9 +267,10 @@ export default function DataTable<T extends Record<string, unknown>>({
               <svg className="shrink-0 size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
               </svg>
-              {exportingCSV ? "Export..." : "Exporter CSV"}
+              {exportingCSV ? "Export…" : "Exporter CSV"}
             </button>
             {/* Export PDF */}
+            {apiBaseUrl ? (
             <button
               type="button"
               onClick={() => exportPDF()}
@@ -252,13 +280,14 @@ export default function DataTable<T extends Record<string, unknown>>({
               <svg className="shrink-0 size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
               </svg>
-              {exportingPDF ? "Export..." : "Exporter PDF"}
+              {exportingPDF ? "Export…" : "Exporter PDF"}
             </button>
+            ) : null}
           </div>
         </div>
 
         {/* Table */}
-        <div className="overflow-x-auto min-h-[480px]">
+        <div className="relative overflow-x-auto min-h-[480px]">
           <div className="min-w-full inline-block align-middle">
             <div className="overflow-hidden min-h-[480px]">
               <table className="min-w-full">

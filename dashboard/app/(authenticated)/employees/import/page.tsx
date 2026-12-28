@@ -2,14 +2,20 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
 import { FormCard, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
-import { bulkCreateEmployees, type EmployeePayload } from '@/lib/timegate/employees'
+import { fetchAllPages } from '@/lib/fetch-all-pages'
+import { listBranches } from '@/lib/timegate/branches'
+import { listDepartments } from '@/lib/timegate/departments'
+import { listDesignations } from '@/lib/timegate/designations'
+import { bulkCreateEmployees } from '@/lib/timegate/employees'
+import { listEmploymentTypes } from '@/lib/timegate/employment-types'
 import {
   csvRowsToEmployeePayloads,
   employeeCsvTemplate,
   parseEmployeeCsv,
+  type ImportReferences,
   type ParsedEmployeeCsvRow,
 } from '@/lib/timegate/csv-import'
 import { HttpError } from '@/lib/http'
@@ -22,6 +28,26 @@ export default function ImportEmployeesPage() {
   const [submitError, setSubmitError] = useState('')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<Awaited<ReturnType<typeof bulkCreateEmployees>> | null>(null)
+
+  const [references, setReferences] = useState<ImportReferences | null>(null)
+
+  useEffect(() => {
+    void Promise.all([
+      fetchAllPages(listBranches, {}),
+      fetchAllPages(listDepartments, {}),
+      fetchAllPages(listDesignations, {}),
+      fetchAllPages(listEmploymentTypes, {}),
+    ])
+      .then(([branches, departments, designations, employmentTypes]) =>
+        setReferences({
+          branchId: branches.data,
+          departmentId: departments.data,
+          designationId: designations.data,
+          employmentTypeId: employmentTypes.data,
+        }),
+      )
+      .catch(() => setParseError('Impossible de charger les branches et les postes.'))
+  }, [])
 
   const preview = useMemo(() => rows.slice(0, 5), [rows])
 
@@ -50,7 +76,7 @@ export default function ImportEmployeesPage() {
   }
 
   const downloadTemplate = () => {
-    const blob = new Blob([employeeCsvTemplate()], { type: 'text/csv;charset=utf-8' })
+    const blob = new Blob([employeeCsvTemplate(references?.branchId?.[0]?.name)], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
@@ -64,14 +90,14 @@ export default function ImportEmployeesPage() {
     setResult(null)
     setLoading(true)
     try {
-      const payloads = csvRowsToEmployeePayloads(rows) as EmployeePayload[]
+      const payloads = csvRowsToEmployeePayloads(rows, references ?? {})
       const response = await bulkCreateEmployees(payloads)
       setResult(response)
       if (response.created > 0 && response.failed === 0) {
         setTimeout(() => router.push('/employees'), 1500)
       }
     } catch (err) {
-      setSubmitError(err instanceof HttpError ? err.message : 'Import impossible')
+      setSubmitError(err instanceof HttpError || err instanceof Error ? err.message : 'Import impossible')
     } finally {
       setLoading(false)
     }
@@ -93,10 +119,9 @@ export default function ImportEmployeesPage() {
 
       <FormCard title="Importer des employés">
         <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">
-          Colonnes minimales : <code className="text-primary">firstName</code>,{' '}
-          <code className="text-primary">lastName</code>,{' '}
-          <code className="text-primary">branchId</code>. Les identifiants de branche,
-          département, poste, etc. doivent exister dans TimeGate.
+          Téléchargez le modèle, remplissez une ligne par employé, puis choisissez votre fichier. Seuls le
+          prénom, le nom et la branche sont obligatoires. Écrivez la branche, le département, le poste et
+          le type de contrat comme ils apparaissent dans TimeGate.
         </p>
 
         <div className="flex flex-wrap gap-3 mb-6">
@@ -179,7 +204,7 @@ export default function ImportEmployeesPage() {
 
         <button
           type="button"
-          disabled={rows.length === 0 || loading}
+          disabled={rows.length === 0 || loading || !references}
           onClick={() => void onImport()}
           className={primaryBtnClass}
         >

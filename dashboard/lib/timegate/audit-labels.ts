@@ -1,0 +1,30 @@
+const ACTIONS: Record<string, string> = {
+  ANOMALY_TIMESHEET_APPROVED: 'Anomalie approuvée',
+  ANOMALY_TIMESHEET_NOTED: 'Anomalie rejetée',
+  ATTENDANCE_DAYS_EXPORT_PDF_LEGAL: 'Registre exporté en PDF',
+  CONTRACT_SOFT_END: 'Contrat terminé',
+  FACE_LOG_PHOTO_PURGED: 'Photo de borne effacée',
+  LOCATION_ARCHIVE: 'Lieu archivé',
+  LOCATION_RESTORE: 'Lieu rétabli',
+  OFFLINE_SYNC_VERIFY: 'Pointage hors ligne reçu',
+  PASSWORD_CHANGED: 'Mot de passe changé',
+  PASSWORD_RESET: 'Mot de passe réinitialisé',
+  SHIFT_ASSIGNMENT_CLOSE: 'Affectation clôturée',
+  TIMESHEET_DAY_OVERRIDE: 'Feuille de temps corrigée',
+}
+
+const ENTITIES: Record<string, string> = {
+  Attendance: 'Registre',
+  Employee: 'Employé',
+  TimeGateEmployeeContract: 'Contrat',
+  ShiftAssignment: 'Affectation',
+  TimeGateAttendanceEvent: 'Pointage',
+  FaceRecognitionLog: 'Reconnaissance',
+  TimeGatePunchClaim: 'Réclamation',
+  TimeGateLocation: 'Lieu de pointage',
+  TimeGateTimesheetDay: 'Feuille de temps',
+  User: 'Utilisateur',
+}
+
+export const auditActionLabel = (action: string) => ACTIONS[action] ?? action
+export const auditEntityLabel = (entity: string) => ENTITIES[entity] ?? entity

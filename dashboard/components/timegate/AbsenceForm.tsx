@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useEffect, useState } from 'react'
 import { FormField, Input, SelectSearch, SwitcherField, Textarea, DateField } from '@/components/ui/FormField'
 import FormTabs from '@/components/ui/FormTabs'
@@ -32,7 +33,7 @@ export default function AbsenceForm({ initial, submitLabel, onSubmit, onCancel }
   const [error, setError] = useState('')
 
   useEffect(() => {
-    void listEmployees({ limit: 100 }).then((res) => {
+    void fetchAllPages(listEmployees, {}).then((res) => {
       setEmployeeOptions(
         toSelectOptions(
           res.data.map((e) => ({

@@ -1,11 +1,12 @@
 'use client'
 
+import WriteLink from '@/components/timegate/WriteLink'
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
 import DataTable, { Column } from '@/components/ui/DataTable'
 import StatusBadge from '@/components/ui/StatusBadge'
 import ActionButtons from '@/components/ui/ActionButtons'
-import Link from 'next/link'
 import AddPageLink from '@/components/timegate/AddPageLink'
 import { secondaryBtnClass } from '@/components/timegate/ui'
 import EmployeeTableCell from '@/components/timegate/EmployeeTableCell'
@@ -55,7 +56,7 @@ export default function EmployeesPage() {
     setLoading(true)
     setError('')
     try {
-      const res = await listEmployees({ page: 1, limit: 100 })
+      const res = await fetchAllPages(listEmployees, {})
       setData(res.data)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
@@ -74,9 +75,9 @@ export default function EmployeesPage() {
         breadcrumbs={[{ label: 'Employés' }]}
         action={
           <div className="flex flex-wrap gap-2">
-            <Link href="/employees/import" className={secondaryBtnClass}>
+            <WriteLink href="/employees/import" className={secondaryBtnClass}>
               Importer CSV
-            </Link>
+            </WriteLink>
             <AddPageLink
               href="/employees/new"
               label="Ajouter un employé"

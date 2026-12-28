@@ -32,7 +32,7 @@ const TABS: Array<{
 }> = [
   { key: 'ALL', label: 'Tout', countKey: 'total', icon: 'fa-inbox' },
   { key: 'ATTENDANCE_EVENT', label: 'Pointages', countKey: 'attendanceEvents', icon: 'fa-fingerprint' },
-  { key: 'TIMESHEET_DAY', label: 'Temps travaillé', countKey: 'timesheetDays', icon: 'fa-calendar-day' },
+  { key: 'TIMESHEET_DAY', label: 'Feuilles de temps', countKey: 'timesheetDays', icon: 'fa-calendar-day' },
   { key: 'LEAVE', label: 'Congés', countKey: 'leaves', icon: 'fa-umbrella-beach' },
   ...(isModuleEnabled('shift_swaps')
     ? [

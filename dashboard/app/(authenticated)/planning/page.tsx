@@ -1,5 +1,6 @@
 'use client'
 
+import { formatApiDate } from '@/lib/date-utils'
 import { ApiErrorBanner, secondaryBtnClass } from '@/components/timegate/ui'
 import WriteLink from '@/components/timegate/WriteLink'
 import { SelectSearch } from '@/components/ui/FormField'
@@ -118,7 +119,7 @@ export default function PlanningPage() {
         action={
           <Link href="/manager/leaves" className={secondaryBtnClass}>
             <i className="fa-solid fa-umbrella-beach" />
-            Absences équipe
+            Calendrier des congés
           </Link>
         }
       />
@@ -277,7 +278,7 @@ export default function PlanningPage() {
                         {row.shiftType.name}
                         {row.shiftLocation ? ` · ${row.shiftLocation.name}` : ''}
                         {row.startDate || row.endDate
-                          ? ` · ${row.startDate ?? '…'} → ${row.endDate ?? '…'}`
+                          ? ` · ${row.startDate ? formatApiDate(row.startDate) : '…'} → ${row.endDate ? formatApiDate(row.endDate) : '…'}`
                           : ''}
                       </p>
                     </div>

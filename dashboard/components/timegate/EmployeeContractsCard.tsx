@@ -22,7 +22,7 @@ import {
   primaryBtnClass,
   secondaryBtnClass,
 } from '@/components/timegate/ui'
-import { useSubscriptionAccess } from '@/components/providers/SubscriptionAccessProvider'
+import { useSubscriptionAccess, useViewOnly } from '@/components/providers/SubscriptionAccessProvider'
 import { HttpError } from '@/lib/http'
 
 function startOfLocalDay(d: Date): Date {
@@ -100,7 +100,8 @@ export default function EmployeeContractsCard({
   employeeId,
   embedded = false,
 }: EmployeeContractsCardProps) {
-  const { canWrite } = useSubscriptionAccess()
+  const { canWrite: subscribed } = useSubscriptionAccess()
+  const canWrite = subscribed && !useViewOnly()
   const [mode, setMode] = useState<Mode>('list')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [contracts, setContracts] = useState<EmployeeContract[]>([])

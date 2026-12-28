@@ -7,6 +7,7 @@ const MODULE_PATHS = {
   messages: ['/messages'],
   client_missions: ['/client-missions'],
   shift_swaps: ['/shift-swaps'],
+  usage_stats: ['/organization/analytics'],
 } as const
 
 export type HideableModule = keyof typeof MODULE_PATHS

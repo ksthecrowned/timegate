@@ -3,8 +3,9 @@ import Script from 'next/script'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'TimeGate Admin',
-  description: 'Tableau de bord administrateur TimeGate — pointage et présence',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://timegate-one.vercel.app'),
+  title: 'TimeGate',
+  description: 'Pointage et présence',
   icons: {
     icon: '/images/logos/timegate-icon-color.png?v=2',
     apple: '/images/logos/timegate-icon-color.png?v=2',

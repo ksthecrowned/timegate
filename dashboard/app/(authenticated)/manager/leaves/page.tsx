@@ -1,7 +1,7 @@
 'use client'
 
+import { formatApiDate } from '@/lib/date-utils'
 import { ApiErrorBanner, secondaryBtnClass } from '@/components/timegate/ui'
-import WriteLink from '@/components/timegate/WriteLink'
 import { SelectSearch } from '@/components/ui/FormField'
 import { NumberInput } from '@/components/ui/NumberInput'
 import PageHeader from '@/components/ui/PageHeader'
@@ -113,7 +113,7 @@ export default function ManagerLeavesCalendarPage() {
   return (
     <div className="space-y-4" data-tour="manager-leaves">
       <PageHeader
-        breadcrumbs={[{ label: 'Équipe', href: '/' }, { label: 'Absences équipe' }]}
+        breadcrumbs={[{ label: 'Équipe', href: '/' }, { label: 'Calendrier des congés' }]}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/planning" className={secondaryBtnClass}>
@@ -221,14 +221,14 @@ export default function ManagerLeavesCalendarPage() {
                   {iso.slice(8)}
                 </div>
                 {day?.leaves.map((leave) => (
-                  <WriteLink
+                  <Link
                     key={`${iso}-${leave.id}`}
-                    href={`/leaves/${leave.id}/edit`}
+                    href={`/leaves/${leave.id}`}
                     className={`mb-0.5 block truncate rounded px-1 py-0.5 text-[10px] hover:opacity-80 ${leaveStatusClass(leave.status)}`}
                     title={`${leave.employee.firstName} ${leave.employee.lastName} — ${leave.leaveType}`}
                   >
                     {leave.employee.firstName} {leave.employee.lastName?.[0]}.
-                  </WriteLink>
+                  </Link>
                 ))}
               </div>
             ))}
@@ -258,7 +258,7 @@ export default function ManagerLeavesCalendarPage() {
                         {leave.employee.firstName} {leave.employee.lastName}
                       </p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {leave.leaveType} · {leave.fromDate} → {leave.toDate}
+                        {leave.leaveType} · {formatApiDate(leave.fromDate)} → {formatApiDate(leave.toDate)}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -267,12 +267,12 @@ export default function ManagerLeavesCalendarPage() {
                       >
                         {leaveStatusLabel(leave.status)}
                       </span>
-                      <WriteLink
-                        href={`/leaves/${leave.id}/edit`}
+                      <Link
+                        href={`/leaves/${leave.id}`}
                         className="text-xs font-medium text-primary hover:underline dark:text-accent"
                       >
                         Voir
-                      </WriteLink>
+                      </Link>
                     </div>
                   </li>
                 ))}

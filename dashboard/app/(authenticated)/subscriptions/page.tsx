@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
@@ -73,7 +74,7 @@ export default function SubscriptionsPage() {
     setHistoryLoading(true)
     setError('')
     try {
-      const rows = await listSubscriptions({ page: 1, limit: 100 })
+      const rows = await fetchAllPages(listSubscriptions, {})
       setHistory(rows.data ?? [])
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')

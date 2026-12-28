@@ -23,7 +23,7 @@ import type { NotificationRule } from '@/lib/timegate/types'
 type ChannelKey = 'inAppEnabled' | 'pushEnabled' | 'emailEnabled'
 
 const CHANNELS: { key: ChannelKey; label: string; short: string }[] = [
-  { key: 'inAppEnabled', label: 'Alertes in-app', short: 'In-app' },
+  { key: 'inAppEnabled', label: 'Alertes dans TimeGate', short: 'Dans TimeGate' },
   { key: 'pushEnabled', label: 'Push', short: 'Push' },
   { key: 'emailEnabled', label: 'E-mail', short: 'E-mail' },
 ]

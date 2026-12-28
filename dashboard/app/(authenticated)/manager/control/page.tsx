@@ -1,5 +1,6 @@
 'use client'
 
+import { formatApiDate } from '@/lib/date-utils'
 import {
   TEAM_STATUS_STYLES,
   TeamSummaryCard,
@@ -86,6 +87,12 @@ function PresenceStrip({
   )
 }
 
+const SITE_TYPES: Record<string, string> = {
+  BRANCH_SITE: 'Branche',
+  CLIENT_SITE: 'Site client',
+  TEMPORARY: 'Site temporaire',
+}
+
 function SiteRow({ site }: { site: ControlCenterSite }) {
   const issues = site.absent + site.late + site.reviewRequired
   return (
@@ -93,7 +100,7 @@ function SiteRow({ site }: { site: ControlCenterSite }) {
       <div className="min-w-0">
         <p className="truncate font-medium text-slate-900 dark:text-white">{site.name}</p>
         <p className="text-xs text-slate-500">
-          {[site.type, site.clientLabel].filter(Boolean).join(' · ') || 'Lieu de pointage'}
+          {[site.type ? (SITE_TYPES[site.type] ?? site.type) : null, site.clientLabel].filter(Boolean).join(' · ') || 'Lieu de pointage'}
           {' · '}
           {site.total} personne{site.total === 1 ? '' : 's'}
         </p>
@@ -171,7 +178,7 @@ export default function ManagerControlPage() {
               Actualiser
             </button>
             <Link href="/manager/inbox" className={primaryBtnClass}>
-              Inbox
+              Boîte de réception
             </Link>
           </div>
         }
@@ -187,7 +194,7 @@ export default function ManagerControlPage() {
               <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
                 Présence maintenant
               </h2>
-              <p className="text-xs text-slate-400">{data.date}</p>
+              <p className="text-xs text-slate-400">{formatApiDate(data.date)}</p>
             </div>
             <PresenceStrip summary={data.presence} />
           </section>
@@ -220,15 +227,16 @@ export default function ManagerControlPage() {
                   {data.anomalies.open}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  {data.anomalies.attendanceEvents} pointages · {data.anomalies.punchClaims}{' '}
-                  réclamations · {data.anomalies.timesheetDays} journées
+                  {data.anomalies.attendanceEvents} pointage{data.anomalies.attendanceEvents > 1 ? 's' : ''} · {data.anomalies.punchClaims}{' '}
+                  réclamation{data.anomalies.punchClaims > 1 ? 's' : ''} · {data.anomalies.timesheetDays}{' '}
+                  feuille{data.anomalies.timesheetDays > 1 ? 's' : ''} de temps
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Link href="/anomalies" className={primaryBtnClass}>
                     Traiter
                   </Link>
                   <Link href="/manager/inbox" className={secondaryBtnClass}>
-                    Inbox
+                    Boîte de réception
                   </Link>
                 </div>
               </div>
