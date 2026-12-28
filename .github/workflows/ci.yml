@@ -61,6 +61,9 @@ jobs:
 
       - name: Start API
         working-directory: api
+        env:
+          # Postgres éphémère du job, pas AlwaysData. Le runner UC n’écrit que si e2eDb=true.
+          TIMEGATE_E2E_DB: "1"
         run: |
           bun run start:prod &
           echo $! > api.pid
