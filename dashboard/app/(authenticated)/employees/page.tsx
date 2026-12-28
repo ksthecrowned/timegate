@@ -21,7 +21,7 @@ const columns: Column<Employee>[] = [
     sortable: true,
     render: (_, row) => <EmployeeTableCell employee={row} />,
   },
-  { key: 'email', label: 'Email', sortable: true },
+  { key: 'email', label: 'E-mail', sortable: true },
   {
     key: 'branch',
     label: 'Branche',

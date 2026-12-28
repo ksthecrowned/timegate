@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
@@ -110,11 +109,6 @@ export default function ImportEmployeesPage() {
           { label: 'Employés', href: '/employees' },
           { label: 'Import CSV' },
         ]}
-        action={
-          <Link href="/employees" className={secondaryBtnClass}>
-            Retour à la liste
-          </Link>
-        }
       />
 
       <FormCard title="Importer des employés">
@@ -159,7 +153,7 @@ export default function ImportEmployeesPage() {
                   <th className="p-2 text-start text-slate-500">Prénom</th>
                   <th className="p-2 text-start text-slate-500">Nom</th>
                   <th className="p-2 text-start text-slate-500">Branche</th>
-                  <th className="p-2 text-start text-slate-500">Email</th>
+                  <th className="p-2 text-start text-slate-500">E-mail</th>
                 </tr>
               </thead>
               <tbody>

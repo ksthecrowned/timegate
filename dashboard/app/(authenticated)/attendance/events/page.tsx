@@ -100,9 +100,9 @@ export default function AttendanceEventsPage() {
         loading={loading}
         data={data}
         columns={columns}
-        entityLabel="événements"
+        entityLabel="pointages"
         tableId="hs-attendance-events-table"
-        emptyMessage="Aucun événement de pointage."
+        emptyMessage="Aucun pointage."
         actions={(row) => (
           <ActionButtons viewHref={`/attendance/events/${row.id}`} />
         )}

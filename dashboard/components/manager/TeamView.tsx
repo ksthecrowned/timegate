@@ -351,7 +351,7 @@ export default function TeamView({ aside, refreshKey = 0 }: { aside?: ReactNode;
               {formatDateLabel(date, today)}
             </span>
             <span className="text-slate-400"> · </span>
-            {filtered.length} collaborateur{filtered.length === 1 ? '' : 's'}
+            {filtered.length} employé{filtered.length === 1 ? '' : 's'}
             {statusFilter !== 'ALL' ? (
               <span className="text-slate-400">
                 {' '}
@@ -381,7 +381,7 @@ export default function TeamView({ aside, refreshKey = 0 }: { aside?: ReactNode;
                 <i className="fa-solid fa-users text-2xl" />
               </div>
               <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
-                Aucun collaborateur
+                Aucun employé
               </p>
               <p className="max-w-sm text-sm text-slate-500 dark:text-slate-400">
                 Aucun résultat pour ce filtre ou cette branche.
@@ -446,7 +446,7 @@ export default function TeamView({ aside, refreshKey = 0 }: { aside?: ReactNode;
                           className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-200"
                           title="Retard à l’arrivée par rapport à l’heure prévue"
                         >
-                          Arrivée +{member.lateMinutes} min
+                          Retard {formatMinutes(member.lateMinutes)}
                         </span>
                       ) : null}
                       {member.pendingReviewEvents > 0 ? (

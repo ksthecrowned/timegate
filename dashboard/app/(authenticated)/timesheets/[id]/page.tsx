@@ -205,7 +205,7 @@ export default function TimesheetDetailPage() {
               renderItem={(item) => (
                 <RecordCard title={formatApiDateTime(item.createdAt)}>
                   <RecordCardField label="Motif" value={item.reason} />
-                  <RecordCardField label="Gestionnaire" value={item.manager?.email ?? '—'} />
+                  <RecordCardField label="Responsable" value={item.manager?.email ?? '—'} />
                 </RecordCard>
               )}
             />

@@ -118,7 +118,7 @@ export default function BranchForm({ initial, submitLabel, onSubmit, onCancel }:
             <Input
               value={form.branchCode ?? ''}
               onChange={(e) => setForm((f) => ({ ...f, branchCode: e.target.value }))}
-              placeholder="KIN-01"
+              placeholder="BZV-01"
             />
           </FormField>
           <FormField label="Pays">
@@ -155,7 +155,7 @@ export default function BranchForm({ initial, submitLabel, onSubmit, onCancel }:
               onChange={(opt) => setForm((f) => ({ ...f, timezone: opt?.value ?? '' }))}
             />
           </FormField>
-          <FormField label="Rayon pointage (m)">
+          <FormField label="Rayon de pointage (m)">
             <Input
               type="number"
               min={0}
@@ -202,7 +202,7 @@ export default function BranchForm({ initial, submitLabel, onSubmit, onCancel }:
               organizationCountryIsoCode={(company as { countryIsoCode?: string | null } | null)?.countryIsoCode}
             />
           </FormField>
-          <FormField label="Email">
+          <FormField label="E-mail">
             <Input
               type="email"
               value={form.email ?? ''}

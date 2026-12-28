@@ -190,3 +190,24 @@ export function findNavEntry(pathname: string, sections: NavSection[] = timegate
 export function navTitleForPath(pathname: string): string {
   return findNavEntry(pathname)?.item.label ?? 'TimeGate'
 }
+
+export type Crumb = { label: string; href?: string }
+
+/**
+ * Fil d'Ariane : entrée du menu, onglet, puis ce que la page ajoute (nom de la fiche, « Modifier »…).
+ * Les deux premiers viennent du menu, pour que les mêmes mots désignent partout le même écran.
+ */
+export function navCrumbs(pathname: string, own: Crumb[]): Crumb[] {
+  const entry = findNavEntry(pathname)
+  if (!entry || entry.tab.href === '/') return own
+  const { item, tab } = entry
+  // Un responsable n'a pas accès aux onglets réservés : le lien mène au premier qu'il peut ouvrir.
+  const first = tab.roles ? item.tabs[0]! : (item.tabs.find((t) => !t.roles) ?? tab)
+  const base: Crumb[] = [
+    ...(item.label === tab.label ? [] : [{ label: item.label, href: first.href }]),
+    { label: tab.label, href: tab.href },
+  ]
+  if (tab.href === pathname) return base
+  const known = new Set(['/', ...timegateNavSections.flatMap((s) => s.items.flatMap((i) => i.tabs.map((t) => t.href)))])
+  return [...base, ...own.filter((crumb, i) => i === own.length - 1 || (crumb.href && !known.has(crumb.href)))]
+}

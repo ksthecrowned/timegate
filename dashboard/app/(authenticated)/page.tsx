@@ -86,7 +86,7 @@ export default function DashboardPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Aujourd&apos;hui</h1>
           {todayLabel ? (
-            <p className="mt-1 text-sm capitalize text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-sm first-letter:uppercase text-slate-500 dark:text-slate-400">
               {todayLabel}
             </p>
           ) : null}

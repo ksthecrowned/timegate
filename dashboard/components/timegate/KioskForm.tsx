@@ -139,7 +139,7 @@ export default function KioskForm({
           <FormField
             label={
               <span className="inline-flex items-center gap-1">
-                Emplacement horaire
+                Emplacement
                 <HintTooltip text="Zone physique optionnelle pour restreindre les employés éligibles au pointage sur cette borne (ex. entrée principale, entrepôt). Laissez vide pour tous les employés de la branche." />
               </span>
             }
@@ -176,7 +176,7 @@ export default function KioskForm({
                 onCheckedChange={(checked) => setForm((f) => ({ ...f, nfcEnabled: checked }))}
               />
               <SwitcherField
-                label="QR-code"
+                label="QR code"
                 checked={form.qrEnabled ?? false}
                 onCheckedChange={(checked) => setForm((f) => ({ ...f, qrEnabled: checked }))}
               />

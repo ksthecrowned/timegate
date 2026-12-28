@@ -28,7 +28,7 @@ export function FaceEnrollContent({
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <StatusBadge status={hasFaceEmbedding ? 'Enrolé' : 'Non enrolé'} />
+        <StatusBadge status={hasFaceEmbedding ? 'Enrôlé' : 'Non enrôlé'} />
         {hasFaceEmbedding && faceEnrolledAt ? (
           <span className="text-xs text-gray-500 dark:text-neutral-400">
             Depuis le {formatApiDate(faceEnrolledAt)}

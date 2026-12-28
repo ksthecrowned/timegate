@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import AddPageLink from '@/components/timegate/AddPageLink'
 import PageHeader from '@/components/ui/PageHeader'
 import DataTable, { type Column } from '@/components/ui/DataTable'
 import { AdminRoleBadge } from '@/components/users/AdminRoleBadge'
@@ -11,7 +12,7 @@ import { HttpError } from '@/lib/http'
 import { formatApiDate } from '@/lib/date-utils'
 
 const columns: Column<AdminUser>[] = [
-  { key: 'email', label: 'Email', sortable: true },
+  { key: 'email', label: 'E-mail', sortable: true },
   {
     key: 'role',
     label: 'Rôle',
@@ -86,12 +87,7 @@ export default function AdminsPage() {
       <PageHeader
         breadcrumbs={[{ label: 'Administration' }, { label: 'Utilisateurs' }]}
         action={
-          <Link
-            href="/users/new"
-            className="py-2 px-3 inline-flex items-center gap-x-2 text-sm font-medium rounded-lg border border-transparent bg-primary text-white hover:bg-secondary"
-          >
-            Ajouter un utilisateur
-          </Link>
+          <AddPageLink href="/users/new" label="Ajouter un utilisateur" />
         }
       />
       {error && <p className="mb-4 text-sm text-red-600 dark:text-red-400">{error}</p>}

@@ -14,7 +14,11 @@ import { formatApiDate } from '@/lib/date-utils'
 const columns: Column<Branch>[] = [
   { key: 'name', label: 'Nom', sortable: true },
   { key: 'address', label: 'Adresse' },
-  { key: 'timezone', label: 'Fuseau' },
+  {
+    key: 'timezone',
+    label: 'Fuseau horaire',
+    render: (v) => (v ? String(v) : 'Celui de l’entreprise'),
+  },
   {
     key: 'createdAt',
     label: 'Créée le',

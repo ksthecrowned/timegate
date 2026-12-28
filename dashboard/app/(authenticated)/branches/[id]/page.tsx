@@ -81,15 +81,15 @@ export default function BranchDetailPage() {
                 { label: 'Pays', value: branch.country?.name },
                 { label: 'Latitude', value: branch.latitude },
                 { label: 'Longitude', value: branch.longitude },
-                { label: 'Rayon pointage (m)', value: branch.checkinRadius },
-                { label: 'Fuseau horaire', value: branch.timezone },
+                { label: 'Rayon de pointage (m)', value: branch.checkinRadius },
+                { label: 'Fuseau horaire', value: branch.timezone ?? 'Celui de l’entreprise' },
               ]}
             />
             <ResourceDetailSection
               title="Contact & statut"
               items={[
                 { label: 'Téléphone', value: branch.phone },
-                { label: 'Email', value: branch.email },
+                { label: 'E-mail', value: branch.email },
                 { label: 'Siège social', value: branch.isHeadOffice ? 'Oui' : 'Non' },
                 {
                   label: 'Créée le',

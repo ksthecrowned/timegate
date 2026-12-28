@@ -1,11 +1,9 @@
 'use client'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import PageHeader from '@/components/ui/PageHeader'
 import KioskForm from '@/components/timegate/KioskForm'
 import { createKiosk } from '@/lib/timegate/kiosks'
-import { primaryBtnClass } from '@/components/timegate/ui'
 
 export default function NewKioskPage() {
   const router = useRouter()
@@ -14,14 +12,9 @@ export default function NewKioskPage() {
     <div>
       <PageHeader
         breadcrumbs={[{ label: 'Bornes', href: '/kiosks' }, { label: 'Ajouter' }]}
-        action={
-          <Link href="/kiosks" className={primaryBtnClass}>
-            Retour à la liste
-          </Link>
-        }
       />
       <KioskForm
-        submitLabel="Créer la borne"
+        submitLabel="Créer"
         onCancel={() => router.push('/kiosks')}
         onSubmit={async (values) => {
           if (!values.name?.trim() || !values.branchId) return

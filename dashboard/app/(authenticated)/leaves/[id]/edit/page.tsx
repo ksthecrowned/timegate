@@ -2,6 +2,7 @@
 
 import { useParams, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { employeeDisplayName } from '@/lib/timegate/employee-display'
 import PageHeader from '@/components/ui/PageHeader'
 import { SkeletonDetailCard } from '@/components/ui/Skeleton'
 import LeaveForm from '@/components/timegate/LeaveForm'
@@ -33,7 +34,8 @@ export default function EditLeavePage() {
       <PageHeader
         breadcrumbs={[
           { label: 'Congés', href: '/leaves' },
-          { label: row ? `${formatApiDate(row.startDate)} — ${formatApiDate(row.endDate)}` : 'Modifier' },
+          { label: row ? employeeDisplayName(row.employee) : '…', href: `/leaves/${params.id}` },
+          { label: 'Modifier' },
         ]}
       />
       <ApiErrorBanner message={error} />
@@ -50,10 +52,10 @@ export default function EditLeavePage() {
             status: row.status,
             leaveTypeId: row.leaveTypeId ?? '',
           }}
-          onCancel={() => router.push('/leaves')}
+          onCancel={() => router.push(`/leaves/${params.id}`)}
           onSubmit={async (values) => {
             await updateLeave(params.id, values)
-            router.push('/leaves')
+            router.push(`/leaves/${params.id}`)
           }}
         />
       ) : null}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
-import { findNavEntry, getNavSectionsForRole, navTitleForPath } from './navigation'
+import { describe, it, test } from 'node:test'
+import { findNavEntry, getNavSectionsForRole, navCrumbs, navTitleForPath } from './navigation'
 
 const items = (role: 'ADMIN' | 'MANAGER') => getNavSectionsForRole(role).flatMap((s) => s.items)
 
@@ -30,4 +30,29 @@ test('un responsable ne voit ni les réglages ni les onglets d’administration'
 test('un module masqué disparaît du menu, avec son entrée si elle est vide', () => {
   assert.equal(items('ADMIN').some((i) => i.label === 'Préparation de la paie'), false)
   assert.equal(items('ADMIN').length, 10)
+})
+
+describe('navCrumbs', () => {
+  const labels = (path: string, own: { label: string; href?: string }[]) =>
+    navCrumbs(path, own).map((crumb) => crumb.label)
+
+  it('reprend les mots du menu sur une liste', () => {
+    assert.deepEqual(labels('/shift-assignments', [{ label: 'Affectations horaires' }]), ['Planning', 'Affectations'])
+    assert.deepEqual(labels('/employees', [{ label: 'Employés' }]), ['Employés'])
+  })
+
+  it('ajoute la fiche et l’action après le menu', () => {
+    assert.deepEqual(
+      labels('/late-records/1/edit', [
+        { label: 'Retards', href: '/late-records' },
+        { label: 'Kevin', href: '/late-records/1' },
+        { label: 'Modifier' },
+      ]),
+      ['Justificatifs', 'Retards', 'Kevin', 'Modifier'],
+    )
+    assert.deepEqual(
+      labels('/punch-claims/1', [{ label: 'Équipe', href: '/manager/inbox' }, { label: 'Réclamation' }]),
+      ['À traiter', 'Réclamation'],
+    )
+  })
 })

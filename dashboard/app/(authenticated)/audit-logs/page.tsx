@@ -79,7 +79,7 @@ export default function AuditLogsPage() {
         columns={columns}
         entityLabel="entrées d'audit"
         tableId="hs-audit-logs-table"
-        emptyMessage="Aucun journal d'audit pour votre organisation."
+        emptyMessage="Aucune action enregistrée."
       />
     </div>
   )

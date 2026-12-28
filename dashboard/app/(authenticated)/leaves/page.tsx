@@ -16,8 +16,8 @@ import { useCallback, useEffect, useState } from 'react'
 
 const columns: Column<Leave>[] = [
   employeeTableColumn<Leave>({ sortable: true }),
-  dateTableColumn<Leave>('startDate', 'Date début', { sortable: true }),
-  dateTableColumn<Leave>('endDate', 'Date fin', { sortable: true }),
+  dateTableColumn<Leave>('startDate', 'Du', { sortable: true }),
+  dateTableColumn<Leave>('endDate', 'Au', { sortable: true }),
   {
     key: 'leaveType',
     label: 'Type',

@@ -288,7 +288,7 @@ export default function EmployeeForm({
           <FormField label="N° passeport">
             <Input value={form.passportNumber ?? ''} onChange={(e) => set('passportNumber', e.target.value)} />
           </FormField>
-          <FormField label="Email">
+          <FormField label="E-mail">
             <Input type="email" value={form.email ?? ''} onChange={(e) => set('email', e.target.value)} />
           </FormField>
           <FormField
@@ -484,7 +484,7 @@ export default function EmployeeForm({
 
   return (
     <FormCard
-      title="Informations employé"
+      title="Employé"
       footer={
         <>
           {onCancel && (

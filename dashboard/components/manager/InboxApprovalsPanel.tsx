@@ -4,6 +4,7 @@ import { ApiErrorBanner, primaryBtnClass } from '@/components/timegate/ui'
 import { ListPagination } from '@/components/ui/ListPagination'
 import { SelectSearch } from '@/components/ui/SelectSearch'
 import type { SelectOption } from '@/components/ui/select-search-types'
+import { formatApiDate, isIsoDate } from '@/lib/date-utils'
 import { HttpError } from '@/lib/http'
 import { isModuleEnabled } from '@/lib/modules'
 import { findOption, toSelectOptions } from '@/lib/select-options'
@@ -12,7 +13,6 @@ import { employeeDisplayName } from '@/lib/timegate/employee-display'
 import {
   bulkReviewAttendanceEvents,
   getManagerInbox,
-  INBOX_TYPE_LABELS,
   type InboxItemType,
   type ManagerInboxItem,
 } from '@/lib/timegate/manager'
@@ -98,8 +98,13 @@ function itemInitials(item: ManagerInboxItem): string {
 }
 
 function itemSnippet(item: ManagerInboxItem): string {
-  const parts = [INBOX_TYPE_LABELS[item.type], item.subtitle || item.title].filter(Boolean)
-  return parts.join(' · ')
+  // Le nom et l'intitulé sont déjà sur la ligne du dessus.
+  const name = item.employee ? employeeDisplayName(item.employee) : ''
+  return (item.subtitle ?? '')
+    .split(' — ')
+    .filter((part) => part && part !== name)
+    .map((part) => (isIsoDate(part) ? formatApiDate(part) : part))
+    .join(' · ')
 }
 
 export default function InboxApprovalsPanel() {

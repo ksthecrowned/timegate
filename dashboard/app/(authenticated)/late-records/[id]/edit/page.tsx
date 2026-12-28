@@ -2,6 +2,7 @@
 
 import { useParams, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { employeeDisplayName } from '@/lib/timegate/employee-display'
 import PageHeader from '@/components/ui/PageHeader'
 import { SkeletonDetailCard } from '@/components/ui/Skeleton'
 import LateRecordForm from '@/components/timegate/LateRecordForm'
@@ -33,7 +34,8 @@ export default function EditLateRecordPage() {
       <PageHeader
         breadcrumbs={[
           { label: 'Retards', href: '/late-records' },
-          { label: row ? formatApiDate(row.date) : 'Modifier' },
+          { label: row ? employeeDisplayName(row.employee) : '…', href: `/late-records/${params.id}` },
+          { label: 'Modifier' },
         ]}
       />
       <ApiErrorBanner message={error} />
@@ -50,10 +52,10 @@ export default function EditLateRecordPage() {
             reason: row.reason ?? '',
             justificationFileUrl: row.justificationFileUrl ?? '',
           }}
-          onCancel={() => router.push('/late-records')}
+          onCancel={() => router.push(`/late-records/${params.id}`)}
           onSubmit={async (values) => {
             await updateLateRecord(params.id, values)
-            router.push('/late-records')
+            router.push(`/late-records/${params.id}`)
           }}
         />
       ) : null}

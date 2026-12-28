@@ -3,6 +3,7 @@
 import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
+import StatusBadge from '@/components/ui/StatusBadge'
 import DataTable, { Column } from '@/components/ui/DataTable'
 import ActionButtons from '@/components/ui/ActionButtons'
 import AddPageLink from '@/components/timegate/AddPageLink'
@@ -28,7 +29,7 @@ const columns: Column<TimeGateLocation>[] = [
   {
     key: 'isActive',
     label: 'Statut',
-    render: (v) => (v ? 'Actif' : 'Inactif'),
+    render: (v) => <StatusBadge status={v ? 'active' : 'inactive'} />,
   },
   {
     key: 'createdAt',

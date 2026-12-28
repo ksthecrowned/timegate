@@ -66,6 +66,9 @@ const pageBtnClass =
 const pageBtnActiveClass =
   'bg-primary/10 text-primary font-medium dark:bg-primary/15 dark:text-teal-300'
 
+/** Les boutons restent visibles quand le tableau est plus large que l'écran. */
+const stickyActionsClass = 'sticky end-0 z-[1] bg-surface-card dark:bg-surface-card-dark'
+
 const SortSVG = () => (
   <svg className="size-3.5 ms-1 -me-0.5 text-slate-400 dark:text-slate-500" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
     <path d="m7 15 5 5 5-5"/>
@@ -92,7 +95,7 @@ function cellText<T extends Record<string, unknown>>(col: Column<T>, row: T, for
 }
 
 export default function DataTable<T extends Record<string, unknown>>({
-  data, columns, searchPlaceholder = 'Recherche...', pageSize: defaultPageSize = 20,
+  data, columns, searchPlaceholder = 'Rechercher…', pageSize: defaultPageSize = 20,
   emptyMessage = 'Aucune donnée disponible.', actions, entityLabel = 'entrées', tableId = 'table',
   apiBaseUrl, exportParams, loading = false, onRowClick, selectedRowId, rowIdKey = 'id' as keyof T,
   expandedRowId = null, renderExpandedRow, serverPagination,
@@ -240,16 +243,16 @@ export default function DataTable<T extends Record<string, unknown>>({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-            {/* Refresh */}
-            <button type="button" onClick={()=>{setSearch('');setColFilters({});if(!serverMode) setPage(1)}}
+            {search || Object.values(colFilters).some(Boolean) ? (
+            <button type="button" title="Effacer la recherche et les filtres" onClick={()=>{setSearch('');setColFilters({});if(!serverMode) setPage(1)}}
               className={toolbarBtnClass}>
-              <svg className="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>
-              </svg>
+              Effacer
             </button>
+            ) : null}
             {/* Page size */}
             <div className="w-24 shrink-0">
             <select
+              aria-label="Lignes par page"
               value={activePageSize}
               onChange={e=>changePageSize(Number(e.target.value))}
               disabled={serverMode && !serverPagination?.onPageSizeChange}
@@ -335,7 +338,7 @@ export default function DataTable<T extends Record<string, unknown>>({
         </ul>
         <div className="relative hidden overflow-x-auto md:block md:min-h-[480px]">
           <div className="min-w-full inline-block align-middle">
-            <div className="overflow-hidden md:min-h-[480px]">
+            <div className="md:min-h-[480px]">
               <table className="min-w-full">
                 <thead className="border-b border-slate-200/80 dark:border-border-dark bg-slate-50/80 dark:bg-surface-elevated-dark/50">
                   <tr>
@@ -372,7 +375,7 @@ export default function DataTable<T extends Record<string, unknown>>({
                         )}
                       </th>
                     ))}
-                    {actions && <th scope="col" className="py-2 px-3 text-end font-normal text-sm text-slate-500 dark:text-slate-400">Actions</th>}
+                    {actions && <th scope="col" className={`${stickyActionsClass} bg-slate-50! dark:bg-surface-elevated-dark! py-2 px-3 text-end font-normal text-sm text-slate-500 dark:text-slate-400`}>Actions</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/80 dark:divide-border-dark">
@@ -402,7 +405,7 @@ export default function DataTable<T extends Record<string, unknown>>({
                           {col.render?col.render(row[col.key as keyof T],row):String(row[col.key as keyof T]??'—')}
                         </td>
                       ))}
-                      {actions && <td className="p-3 whitespace-nowrap text-end text-sm font-medium"><div className="inline-flex gap-x-2">{actions(row)}</div></td>}
+                      {actions && <td className={`${stickyActionsClass} p-3 whitespace-nowrap text-end text-sm font-medium`}><div className="inline-flex gap-x-2">{actions(row)}</div></td>}
                     </tr>
                     {isExpanded ? (
                       <tr className="bg-slate-50/70 dark:bg-white/3">

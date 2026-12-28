@@ -127,7 +127,7 @@ export default function PayrollRunsPage() {
     <div>
       <PageHeader
         breadcrumbs={[{ label: 'Préparation de la paie' }]}
-        action={<AddPageLink href="/payroll-runs/new" label="Nouveau mois" />}
+        action={<AddPageLink href="/payroll-runs/new" label="Ajouter un mois" />}
       />
       <ApiErrorBanner message={error} />
 

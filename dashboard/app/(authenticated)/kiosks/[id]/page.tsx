@@ -111,14 +111,14 @@ export default function KioskDetailPage() {
         <DetailCard title={kiosk.name}>
           <DetailRow label="Branche" value={kiosk.branch?.name ?? '—'} />
           <DetailRow
-            label="Emplacement horaire"
+            label="Emplacement"
             value={kiosk.shiftLocation?.name ?? kiosk.location ?? '—'}
           />
           <DetailRow
-            label="Statut"
+            label="Connexion"
             value={<StatusBadge status={String(kiosk.status).toLowerCase()} />}
           />
-          <DetailRow label="Actif" value={kiosk.isActive ? 'Oui' : 'Non'} />
+          <DetailRow label="Statut" value={<StatusBadge status={kiosk.isActive ? 'active' : 'inactive'} />} />
           <DetailRow
             label="Méthodes"
             value={[

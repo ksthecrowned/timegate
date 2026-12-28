@@ -75,8 +75,8 @@ export default function LeaveDetailPage() {
             label="Type"
             value={row.leaveType?.leaveTypeName ?? row.type ?? '—'}
           />
-          <DetailRow label="Date début" value={formatApiDate(row.startDate)} />
-          <DetailRow label="Date fin" value={formatApiDate(row.endDate)} />
+          <DetailRow label="Du" value={formatApiDate(row.startDate)} />
+          <DetailRow label="Au" value={formatApiDate(row.endDate)} />
           <DetailRow
             label="Statut"
             value={<StatusBadge status={row.status.toLowerCase()} />}

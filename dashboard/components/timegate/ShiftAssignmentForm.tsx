@@ -3,7 +3,6 @@
 import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useEffect, useState } from 'react'
 import { FormField, SelectSearch, DateField } from '@/components/ui/FormField'
-import FormTabs from '@/components/ui/FormTabs'
 import { normalizeApiDate, parseApiDate } from '@/lib/date-utils'
 import { findOption, toSelectOptions } from '@/lib/select-options'
 import { listEmployees } from '@/lib/timegate/employees'
@@ -26,7 +25,6 @@ export default function ShiftAssignmentForm({
   onSubmit,
   onCancel,
 }: ShiftAssignmentFormProps) {
-  const [tab, setTab] = useState<'assignment' | 'period'>('assignment')
   const [form, setForm] = useState<ShiftAssignmentPayload>({
     employeeId: initial?.employeeId ?? '',
     shiftTypeId: initial?.shiftTypeId ?? '',
@@ -71,10 +69,9 @@ export default function ShiftAssignmentForm({
     }
   }
 
-  const tabs = [
+  const sections = [
       {
         id: 'assignment',
-        label: 'Affectation',
         content: () => (
           <div className="grid gap-4 md:grid-cols-2">
             <FormField label="Employé *">
@@ -98,16 +95,15 @@ export default function ShiftAssignmentForm({
       },
       {
         id: 'period',
-        label: 'Période',
         content: () => (
-          <div className="grid gap-4 md:grid-cols-2 max-w-2xl">
-            <FormField label="Date début">
+          <div className="grid gap-4 md:grid-cols-2">
+            <FormField label="Du">
               <DateField
                 value={form.startDate ?? ''}
                 onChange={(startDate) => setForm((f) => ({ ...f, startDate }))}
               />
             </FormField>
-            <FormField label="Date fin">
+            <FormField label="Au">
               <DateField
                 value={form.endDate ?? ''}
                 minDate={parseApiDate(form.startDate) ?? undefined}
@@ -122,7 +118,7 @@ export default function ShiftAssignmentForm({
   return (
     <form onSubmit={handleSubmit}>
       <FormCard
-        title="Affectation horaire"
+        title="Affectation"
         footer={
           <>
             {onCancel && (
@@ -137,7 +133,11 @@ export default function ShiftAssignmentForm({
         }
       >
         <ApiErrorBanner message={error} />
-        <FormTabs tabs={tabs} activeTab={tab} onTabChange={(id) => setTab(id as 'assignment' | 'period')} />
+        <div className="space-y-4">
+          {sections.map((section) => (
+            <div key={section.id}>{section.content()}</div>
+          ))}
+        </div>
       </FormCard>
     </form>
   )

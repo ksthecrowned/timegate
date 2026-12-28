@@ -13,8 +13,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useOrganization } from '@/components/providers/OrganizationProvider'
 
 const TYPE_OPTIONS: SelectOption[] = [
-  { value: 'CLIENT_SITE', label: 'Site client' },
-  { value: 'BRANCH_SITE', label: 'Site branche' },
+  { value: 'CLIENT_SITE', label: 'Client' },
+  { value: 'BRANCH_SITE', label: 'Branche' },
   { value: 'TEMPORARY', label: 'Temporaire' },
 ]
 

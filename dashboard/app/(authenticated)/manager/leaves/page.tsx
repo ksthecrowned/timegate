@@ -3,7 +3,6 @@
 import { formatApiDate } from '@/lib/date-utils'
 import { ApiErrorBanner, secondaryBtnClass } from '@/components/timegate/ui'
 import { SelectSearch } from '@/components/ui/FormField'
-import { NumberInput } from '@/components/ui/NumberInput'
 import PageHeader from '@/components/ui/PageHeader'
 import type { SelectOption } from '@/components/ui/select-search-types'
 import { HttpError } from '@/lib/http'
@@ -34,6 +33,9 @@ function leaveStatusLabel(status: string) {
   return status === 'APPROVED' ? 'Approuvé' : 'En attente'
 }
 
+const navBtnClass =
+  'inline-flex size-9 items-center justify-center rounded-lg border border-slate-200/80 text-slate-600 hover:bg-slate-50 dark:border-border-dark dark:text-slate-300 dark:hover:bg-white/5'
+
 export default function ManagerLeavesCalendarPage() {
   const now = new Date()
   const [year, setYear] = useState(now.getUTCFullYear())
@@ -43,6 +45,12 @@ export default function ManagerLeavesCalendarPage() {
   const [branchOptions, setBranchOptions] = useState<SelectOption[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  const move = (step: number) => {
+    const next = new Date(Date.UTC(year, month - 1 + step, 1))
+    setYear(next.getUTCFullYear())
+    setMonth(next.getUTCMonth() + 1)
+  }
 
   const bounds = useMemo(() => monthBounds(year, month), [year, month])
 
@@ -118,7 +126,7 @@ export default function ManagerLeavesCalendarPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/planning" className={secondaryBtnClass}>
               <i className="fa-solid fa-calendar-days" />
-              Planning prévu
+              Planning
             </Link>
             <Link href="/manager/inbox" className={secondaryBtnClass}>
               À traiter
@@ -130,55 +138,34 @@ export default function ManagerLeavesCalendarPage() {
       <ApiErrorBanner message={error} />
 
       <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-surface-card shadow-sm dark:border-border-dark dark:bg-surface-card-dark">
-        <div className="flex flex-wrap items-end gap-3 border-b border-slate-200/80 px-4 py-3 dark:border-border-dark">
-          <div className="w-28">
-            <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
-              Année
-            </label>
-            <NumberInput
-              variant="toolbar"
-              min={2000}
-              max={2100}
-              step={1}
-              value={year}
-              onChange={(value) => setYear(value)}
-            />
-          </div>
-
-          <div className="w-28">
-            <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
-              Mois
-            </label>
-            <NumberInput
-              variant="toolbar"
-              min={1}
-              max={12}
-              step={1}
-              value={month}
-              onChange={(value) => setMonth(value)}
-            />
+        <div className="flex flex-wrap items-center gap-3 border-b border-slate-200/80 px-4 py-3 dark:border-border-dark">
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={() => move(-1)} className={navBtnClass} aria-label="Mois précédent">
+              <i className="fa-solid fa-chevron-left" />
+            </button>
+            <p className="min-w-36 text-center text-sm font-semibold text-slate-900 first-letter:uppercase dark:text-white">
+              {monthLabel}
+            </p>
+            <button type="button" onClick={() => move(1)} className={navBtnClass} aria-label="Mois suivant">
+              <i className="fa-solid fa-chevron-right" />
+            </button>
           </div>
 
           <div className="min-w-48 flex-1 sm:max-w-xs">
-            <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
-              Branche
-            </label>
             <SelectSearch
               instanceId="manager-leaves-branch"
               variant="toolbar"
               options={branchOptions}
               value={findOption(branchOptions, branchId)}
               onChange={(opt) => setBranchId(opt?.value ?? '')}
-              placeholder="Toutes"
+              placeholder="Toutes les branches"
               isClearable={Boolean(branchId)}
             />
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-4 py-2.5 dark:border-border-dark">
-          <p className="text-sm capitalize text-slate-600 dark:text-slate-300">
-            <span className="font-semibold text-slate-900 dark:text-white">{monthLabel}</span>
-            <span className="text-slate-400"> · </span>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             {monthLeaves.length} congé{monthLeaves.length === 1 ? '' : 's'}
             {loading ? <span className="text-slate-400"> · Chargement…</span> : null}
           </p>
@@ -218,7 +205,7 @@ export default function ManagerLeavesCalendarPage() {
                       : 'text-slate-400 dark:text-slate-600'
                   }`}
                 >
-                  {iso.slice(8)}
+                  {Number(iso.slice(8))}
                 </div>
                 {day?.leaves.map((leave) => (
                   <Link

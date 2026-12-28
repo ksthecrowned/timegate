@@ -169,7 +169,7 @@ export default function TenantAttendanceSettingsPage() {
         <form onSubmit={handleSave}>
           <FormCard
             title="Paramètres de pointage"
-            hint="Réglages globaux de l'organisation. Les méthodes de pointage ci-dessous sont propagées à toutes les bornes existantes à l'enregistrement."
+            hint="Réglages globaux de l’entreprise. Les méthodes de pointage ci-dessous sont propagées à toutes les bornes existantes à l'enregistrement."
             footer={
               <button type="submit" disabled={saving} className={primaryBtnClass}>
                 {saving ? 'Enregistrement…' : 'Enregistrer'}
@@ -231,8 +231,8 @@ export default function TenantAttendanceSettingsPage() {
 
               <SettingsFormSection
                 className="lg:col-span-2"
-                title="Méthodes de pointage (bornes)"
-                hint="À l'enregistrement, ces options sont appliquées à toutes les bornes de l'organisation (y compris celles déjà créées). Vous pouvez encore ajuster une borne individuellement ensuite."
+                title="Méthodes de pointage"
+                hint="À l'enregistrement, ces options sont appliquées à toutes les bornes de l’entreprise (y compris celles déjà créées). Vous pouvez encore ajuster une borne individuellement ensuite."
               >
                 <div className="grid gap-1 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-slate-200/80 dark:sm:divide-border-dark">
                   <SwitcherField
@@ -251,7 +251,7 @@ export default function TenantAttendanceSettingsPage() {
                   />
                   <SwitcherField
                     className="rounded-lg px-3 py-2 sm:rounded-none sm:px-4"
-                    label="QR-code"
+                    label="QR code"
                     description="QR activé sur les bornes"
                     checked={defaultQrEnabled}
                     onCheckedChange={setDefaultQrEnabled}
@@ -327,7 +327,7 @@ export default function TenantAttendanceSettingsPage() {
 
               <SettingsFormSection
                 title="Pointages hors ligne"
-                hint="Détermine si la borne peut synchroniser des événements capturés hors ligne (visage/NFC)."
+                hint="Détermine si la borne peut synchroniser les pointages faits hors ligne."
               >
                 <SwitcherField
                   label="Accepter les pointages faits hors ligne"
@@ -344,7 +344,7 @@ export default function TenantAttendanceSettingsPage() {
               </SettingsFormSection>
 
               <SettingsFormSection
-                title="RGPD photos faciales"
+                title="Photos de visage"
                 hint="Conserve les logs de reconnaissance, mais supprime automatiquement l’image après ce délai."
               >
                 <FormField

@@ -2,8 +2,9 @@
 
 import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useEffect, useState } from 'react'
-import { FormField, Input, SelectSearch, SwitcherField, Textarea, DateField } from '@/components/ui/FormField'
-import FormTabs from '@/components/ui/FormTabs'
+import FileUpload from '@/components/ui/FileUpload'
+import { uploadLateJustification } from '@/lib/timegate/late-records'
+import { FormField, SelectSearch, SwitcherField, Textarea, DateField } from '@/components/ui/FormField'
 import { normalizeApiDate } from '@/lib/date-utils'
 import { findOption, toSelectOptions } from '@/lib/select-options'
 import type { AbsencePayload } from '@/lib/timegate/absences'
@@ -20,7 +21,6 @@ type AbsenceFormProps = {
 }
 
 export default function AbsenceForm({ initial, submitLabel, onSubmit, onCancel }: AbsenceFormProps) {
-  const [tab, setTab] = useState<'absence' | 'justification'>('absence')
   const [form, setForm] = useState<AbsencePayload>({
     employeeId: initial?.employeeId ?? '',
     date: normalizeApiDate(initial?.date),
@@ -29,6 +29,7 @@ export default function AbsenceForm({ initial, submitLabel, onSubmit, onCancel }
     justificationFileUrl: initial?.justificationFileUrl ?? '',
   })
   const [employeeOptions, setEmployeeOptions] = useState<SelectOption[]>([])
+  const [fileUploadKey, setFileUploadKey] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -62,10 +63,9 @@ export default function AbsenceForm({ initial, submitLabel, onSubmit, onCancel }
     }
   }
 
-  const tabs = [
+  const sections = [
       {
         id: 'absence',
-        label: 'Absence',
         content: () => (
           <div className="grid gap-4 md:grid-cols-2">
             <FormField label="Employé *">
@@ -95,9 +95,8 @@ export default function AbsenceForm({ initial, submitLabel, onSubmit, onCancel }
       },
       {
         id: 'justification',
-        label: 'Justification',
         content: () => (
-          <div className="max-w-2xl">
+          <div className="space-y-4">
             <FormField label="Motif">
               <Textarea
                 rows={3}
@@ -105,12 +104,49 @@ export default function AbsenceForm({ initial, submitLabel, onSubmit, onCancel }
                 onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
               />
             </FormField>
-            <FormField label="URL du justificatif">
-              <Input
-                type="url"
-                value={form.justificationFileUrl ?? ''}
-                onChange={(e) => setForm((f) => ({ ...f, justificationFileUrl: e.target.value }))}
-                placeholder="https://…"
+            <FormField label="Justificatif">
+              {form.justificationFileUrl ? (
+                <p className="mb-2 text-sm text-gray-600 dark:text-neutral-400">
+                  Fichier actuel :{' '}
+                  <a
+                    href={form.justificationFileUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-primary hover:underline"
+                  >
+                    Voir le justificatif
+                  </a>
+                </p>
+              ) : null}
+              <FileUpload
+                key={fileUploadKey}
+                accept={{
+                  'application/pdf': ['.pdf'],
+                  'image/*': ['.png', '.jpg', '.jpeg', '.webp'],
+                }}
+                hint={
+                  form.employeeId
+                    ? 'PDF ou image — glissez-déposez ou parcourez (max 5 Mo).'
+                    : 'Choisissez d’abord un employé.'
+                }
+                disabled={!form.employeeId || loading}
+                uploadHandler={async (file, onProgress) => {
+                  if (!form.employeeId) {
+                    throw new Error('Sélectionnez un employé avant d’envoyer le justificatif.')
+                  }
+                  setError('')
+                  onProgress(20)
+                  try {
+                    const res = await uploadLateJustification(form.employeeId, file)
+                    onProgress(100)
+                    setForm((f) => ({ ...f, justificationFileUrl: res.url }))
+                    setFileUploadKey((k) => k + 1)
+                  } catch (err) {
+                    throw err instanceof HttpError
+                      ? err
+                      : new Error('Téléversement du justificatif impossible.')
+                  }
+                }}
               />
             </FormField>
           </div>
@@ -136,7 +172,11 @@ export default function AbsenceForm({ initial, submitLabel, onSubmit, onCancel }
         }
       >
         <ApiErrorBanner message={error} />
-        <FormTabs tabs={tabs} activeTab={tab} onTabChange={(id) => setTab(id as 'absence' | 'justification')} />
+        <div className="space-y-4">
+          {sections.map((section) => (
+            <div key={section.id}>{section.content()}</div>
+          ))}
+        </div>
       </FormCard>
     </form>
   )

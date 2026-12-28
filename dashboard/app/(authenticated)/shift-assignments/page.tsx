@@ -24,8 +24,8 @@ const columns: Column<ShiftAssignment>[] = [
     label: 'Lieu',
     render: (_, row) => row.shiftLocation?.name ?? '—',
   },
-  dateTableColumn<ShiftAssignment>('startDate', 'Date début'),
-  dateTableColumn<ShiftAssignment>('endDate', 'Date fin'),
+  dateTableColumn<ShiftAssignment>('startDate', 'Du'),
+  dateTableColumn<ShiftAssignment>('endDate', 'Au'),
 ]
 
 export default function ShiftAssignmentsPage() {

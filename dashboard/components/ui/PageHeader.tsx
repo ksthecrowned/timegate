@@ -1,4 +1,9 @@
+'use client'
+
+import { navCrumbs } from '@/lib/navigation'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { useEffect } from 'react'
 
 interface Crumb {
   label: string
@@ -27,8 +32,24 @@ function CrumbSeparator() {
 }
 
 export default function PageHeader({ breadcrumbs, action }: PageHeaderProps) {
-  const crumbs = breadcrumbs ?? []
+  const crumbs = navCrumbs(usePathname(), breadcrumbs ?? [])
   const pageTitle = crumbs.length > 0 ? crumbs[crumbs.length - 1]?.label : "Aujourd'hui"
+
+  useEffect(() => {
+    const title = `${pageTitle} · TimeGate`
+    // Next réécrit le titre général après le chargement : on remet celui de la page.
+    const apply = () => {
+      if (document.title !== title) document.title = title
+    }
+    apply()
+    const observer = new MutationObserver(apply)
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true })
+    return () => {
+      observer.disconnect()
+      document.title = 'TimeGate'
+    }
+  }, [pageTitle])
+
   const trail = crumbs.length > 1 ? crumbs.slice(0, -1) : []
 
   return (

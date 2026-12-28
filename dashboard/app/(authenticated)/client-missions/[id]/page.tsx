@@ -68,9 +68,6 @@ export default function ClientMissionDetailPage() {
         ]}
         action={
           <div className="flex gap-2">
-            <Link href="/client-missions" className={secondaryBtnClass}>
-              Retour
-            </Link>
             {mission && (
               <Link
                 href={mission.publicPath}

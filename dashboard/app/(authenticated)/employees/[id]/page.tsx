@@ -88,7 +88,7 @@ export default function EmployeeDetailPage() {
                 bare
                 title="Identité"
                 items={[
-                  { label: 'Email', value: employee.email },
+                  { label: 'E-mail', value: employee.email },
                   { label: 'Téléphone', value: employee.phone },
                   { label: 'WhatsApp', value: employee.whatsappPhone },
                   { label: 'Date de naissance', value: formatApiDate(employee.birthDate) },

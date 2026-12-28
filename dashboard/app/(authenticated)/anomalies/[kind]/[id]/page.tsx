@@ -74,11 +74,6 @@ export default function AnomalyDetailPage() {
           { label: 'À traiter', href: '/manager/inbox' },
           { label: item?.title ?? 'Détail' },
         ]}
-        action={
-          <Link href="/manager/inbox" className={secondaryBtnClass}>
-            Retour
-          </Link>
-        }
       />
 
       {error && <ApiErrorBanner message={error} />}

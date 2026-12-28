@@ -15,9 +15,9 @@ import { ApiErrorBanner } from '@/components/timegate/ui'
 const columns: Column<FaceRecognitionLog>[] = [
   {
     key: 'capturedAt',
-    label: 'Capturé le',
+    label: 'Date et heure',
     sortable: true,
-    render: (v) => formatApiDateTime(v == null ? null : String(v)),
+    render: (_, row) => formatApiDateTime(row.capturedAt ?? row.createdAt),
   },
   employeeTableColumn<FaceRecognitionLog>(),
   {
@@ -29,7 +29,7 @@ const columns: Column<FaceRecognitionLog>[] = [
     key: 'success',
     label: 'Résultat',
     render: (_, row) => (
-      <StatusBadge status={row.success ? 'approved' : 'rejected'} />
+      <StatusBadge status={row.success ? 'Reconnu' : 'Non reconnu'} />
     ),
   },
   {
@@ -75,9 +75,9 @@ export default function FaceRecognitionLogsPage() {
           loading={loading}
           data={data}
           columns={columns}
-          entityLabel="journaux"
+          entityLabel="reconnaissances"
           tableId="hs-face-recognition-logs-table"
-          emptyMessage="Aucun journal trouvé."
+          emptyMessage="Aucune reconnaissance."
         />
     </div>
   )

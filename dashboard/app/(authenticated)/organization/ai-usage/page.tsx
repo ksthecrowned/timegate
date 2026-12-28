@@ -111,7 +111,7 @@ export default function AiUsagePage() {
           <div className="tg-card border-t-4 border-t-primary grid gap-5 p-5 sm:grid-cols-3">
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Tokens utilisés (mois)
+                Jetons utilisés (mois)
               </p>
               <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
                 {usage.usedTokens.toLocaleString('fr-FR')}
@@ -162,11 +162,11 @@ export default function AiUsagePage() {
             </div>
           </div>
 
-          <FormCard title="Tokens / jour" hint={`Consommation sur les ${chartDays} derniers jours.`}>
+          <FormCard title="Jetons par jour" hint={`Consommation sur les ${chartDays} derniers jours.`}>
             {hasChartData ? (
               <BarChart
                 categories={dailySlice.map((row) => formatApiDateShort(row.date))}
-                series={[{ name: 'Tokens', data: dailySlice.map((row) => row.tokens) }]}
+                series={[{ name: 'Jetons', data: dailySlice.map((row) => row.tokens) }]}
               />
             ) : (
               <p className="text-sm text-slate-500 dark:text-slate-400">

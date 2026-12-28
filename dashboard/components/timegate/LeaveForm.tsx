@@ -3,7 +3,6 @@
 import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useEffect, useState } from 'react'
 import { FormField, SelectSearch, Textarea, DateField } from '@/components/ui/FormField'
-import FormTabs from '@/components/ui/FormTabs'
 import { normalizeApiDate, parseApiDate } from '@/lib/date-utils'
 import { findOption, toSelectOptions } from '@/lib/select-options'
 import { listEmployees, getEmployeeLeaveBalances } from '@/lib/timegate/employees'
@@ -28,7 +27,6 @@ type LeaveFormProps = {
 }
 
 export default function LeaveForm({ initial, submitLabel, onSubmit, onCancel }: LeaveFormProps) {
-  const [tab, setTab] = useState<'employee' | 'period'>('employee')
   const [form, setForm] = useState<LeavePayload>({
     employeeId: initial?.employeeId ?? '',
     startDate: normalizeApiDate(initial?.startDate),
@@ -101,10 +99,9 @@ export default function LeaveForm({ initial, submitLabel, onSubmit, onCancel }: 
     }
   }
 
-  const tabs = [
+  const sections = [
       {
         id: 'employee',
-        label: 'Employé',
         content: () => (
           <div className="grid gap-4 md:grid-cols-2">
             <FormField label="Employé *">
@@ -142,17 +139,16 @@ export default function LeaveForm({ initial, submitLabel, onSubmit, onCancel }: 
       },
       {
         id: 'period',
-        label: 'Période & motif',
         content: () => (
           <div className="grid gap-4 md:grid-cols-2">
-            <FormField label="Date début *">
+            <FormField label="Du *">
               <DateField
                 required
                 value={form.startDate}
                 onChange={(startDate) => setForm((f) => ({ ...f, startDate }))}
               />
             </FormField>
-            <FormField label="Date fin *">
+            <FormField label="Au *">
               <DateField
                 required
                 value={form.endDate}
@@ -192,7 +188,11 @@ export default function LeaveForm({ initial, submitLabel, onSubmit, onCancel }: 
         }
       >
         <ApiErrorBanner message={error} />
-        <FormTabs tabs={tabs} activeTab={tab} onTabChange={(id) => setTab(id as 'employee' | 'period')} />
+        <div className="space-y-4">
+          {sections.map((section) => (
+            <div key={section.id}>{section.content()}</div>
+          ))}
+        </div>
       </FormCard>
     </form>
   )

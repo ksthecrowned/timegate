@@ -44,7 +44,7 @@ export default function DepartmentsPage() {
     <div>
       <PageHeader
         breadcrumbs={[{ label: 'Départements' }]}
-        action={<AddPageLink href="/departments/new" label="Ajouter" />}
+        action={<AddPageLink href="/departments/new" label="Ajouter un département" />}
       />
       {error && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400">

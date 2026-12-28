@@ -3,8 +3,7 @@
 import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useEffect, useState } from 'react'
 import { DurationInput } from '@/components/ui/DurationInput'
-import { FormField, Input, SelectSearch, SwitcherField, Textarea, DateField } from '@/components/ui/FormField'
-import FormTabs from '@/components/ui/FormTabs'
+import { FormField, SelectSearch, SwitcherField, Textarea, DateField } from '@/components/ui/FormField'
 import FileUpload from '@/components/ui/FileUpload'
 import { normalizeApiDate } from '@/lib/date-utils'
 import { findOption, toSelectOptions } from '@/lib/select-options'
@@ -30,7 +29,6 @@ export default function LateRecordForm({
   onSubmit,
   onCancel,
 }: LateRecordFormProps) {
-  const [tab, setTab] = useState<'record' | 'justification'>('record')
   const [form, setForm] = useState<LateRecordPayload>({
     employeeId: initial?.employeeId ?? '',
     date: normalizeApiDate(initial?.date),
@@ -74,10 +72,9 @@ export default function LateRecordForm({
     }
   }
 
-  const tabs = [
+  const sections = [
       {
         id: 'record',
-        label: 'Retard',
         content: () => (
           <div className="grid gap-4 md:grid-cols-2">
             <FormField label="Employé *">
@@ -110,9 +107,8 @@ export default function LateRecordForm({
       },
       {
         id: 'justification',
-        label: 'Justification',
         content: () => (
-          <div className="max-w-2xl space-y-4">
+          <div className="space-y-4">
             <FormField label="Motif">
               <Textarea
                 rows={3}
@@ -143,7 +139,7 @@ export default function LateRecordForm({
                 hint={
                   form.employeeId
                     ? 'PDF ou image — glissez-déposez ou parcourez (max 5 Mo).'
-                    : 'Sélectionnez d’abord un employé dans l’onglet Retard.'
+                    : 'Choisissez d’abord un employé.'
                 }
                 disabled={!form.employeeId || loading}
                 uploadHandler={async (file, onProgress) => {
@@ -188,7 +184,11 @@ export default function LateRecordForm({
         }
       >
         <ApiErrorBanner message={error} />
-        <FormTabs tabs={tabs} activeTab={tab} onTabChange={(id) => setTab(id as 'record' | 'justification')} />
+        <div className="space-y-4">
+          {sections.map((section) => (
+            <div key={section.id}>{section.content()}</div>
+          ))}
+        </div>
       </FormCard>
     </form>
   )

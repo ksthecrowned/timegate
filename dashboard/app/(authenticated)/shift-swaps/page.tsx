@@ -138,7 +138,7 @@ export default function ShiftSwapsPage() {
               <i className="fa-solid fa-inbox" />
               À traiter
             </Link>
-            <AddPageLink href="/shift-swaps/new" label="Nouvelle demande" />
+            <AddPageLink href="/shift-swaps/new" label="Ajouter un échange" />
           </div>
         }
       />

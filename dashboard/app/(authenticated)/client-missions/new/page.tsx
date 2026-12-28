@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import PageHeader from '@/components/ui/PageHeader'
 import { FormField, Input } from '@/components/ui/FormField'
@@ -9,7 +8,6 @@ import {
   ApiErrorBanner,
   FormCard,
   primaryBtnClass,
-  secondaryBtnClass,
 } from '@/components/timegate/ui'
 import { HttpError } from '@/lib/http'
 import { createClientMission } from '@/lib/timegate/client-missions'
@@ -46,13 +44,8 @@ export default function NewClientMissionPage() {
       <PageHeader
         breadcrumbs={[
           { label: 'Missions client', href: '/client-missions' },
-          { label: 'Nouvelle' },
+          { label: 'Ajouter' },
         ]}
-        action={
-          <Link href="/client-missions" className={secondaryBtnClass}>
-            Retour
-          </Link>
-        }
       />
 
       {error && <ApiErrorBanner message={error} />}

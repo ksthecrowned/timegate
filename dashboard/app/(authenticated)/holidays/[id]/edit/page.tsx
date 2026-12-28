@@ -32,7 +32,7 @@ export default function EditHolidayPage() {
       <PageHeader
         breadcrumbs={[
           { label: 'Jours fériés', href: '/holidays' },
-          { label: row?.name ?? 'Modifier' },
+          { label: 'Modifier' },
         ]}
       />
       <ApiErrorBanner message={error} />

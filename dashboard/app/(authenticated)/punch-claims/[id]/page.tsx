@@ -101,18 +101,13 @@ export default function PunchClaimDetailPage() {
           { label: 'À traiter', href: '/manager/inbox' },
           { label: 'Réclamation' },
         ]}
-        action={
-          <Link href="/manager/inbox" className={primaryBtnClass}>
-            Retour à la liste
-          </Link>
-        }
       />
       <ApiErrorBanner message={error} />
       {loading ? (
         <SkeletonDetailCard />
       ) : claim ? (
         <div className="space-y-6">
-          <DetailCard title="Réclamation pointage">
+          <DetailCard title="Réclamation de pointage">
             <DetailRow label="Employé" value={employeeName} />
             <DetailRow label="Date concernée" value={formatApiDate(claim.workDate)} />
             <DetailRow

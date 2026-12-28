@@ -184,10 +184,10 @@ export default function ShiftTypeForm({
     },
     {
       id: 'schedule',
-      label: 'Heures type',
+      label: 'Heures',
       content: () => (
         <div className="grid max-w-2xl gap-4 md:grid-cols-2">
-          <FormField label="Heure début *" hint="Référence ; chaque jour peut les surcharger.">
+          <FormField label="Début *" hint="Référence ; chaque jour peut les surcharger.">
             <Input
               required
               type="time"
@@ -195,7 +195,7 @@ export default function ShiftTypeForm({
               onChange={(e) => setForm((f) => ({ ...f, startTime: e.target.value }))}
             />
           </FormField>
-          <FormField label="Heure fin *">
+          <FormField label="Fin *">
             <Input
               required
               type="time"
@@ -286,8 +286,8 @@ export default function ShiftTypeForm({
     },
     {
       id: 'punch',
-      label: 'Fenêtres pointage',
-      hint: 'Laissez vide pour appliquer les valeurs par défaut dérivées des horaires de service.',
+      label: 'Plages de pointage',
+      hint: 'Vide : arrivée possible dès 1 h avant le début, départ à partir de la fin. Sans heures de pause, aucune pause n’est retirée.',
       content: () => (
         <div className="grid max-w-3xl gap-4 md:grid-cols-2">
           <FormField label="Arrivée — début">
@@ -318,14 +318,14 @@ export default function ShiftTypeForm({
               onChange={(e) => setForm((f) => ({ ...f, checkOutWindowEnd: e.target.value }))}
             />
           </FormField>
-          <FormField label="Début de pause" hint="Début de la pause automatique figée.">
+          <FormField label="Début de pause" hint="La pause est retirée des heures travaillées.">
             <Input
               type="time"
               value={form.breakWindowStart ?? ''}
               onChange={(e) => setForm((f) => ({ ...f, breakWindowStart: e.target.value }))}
             />
           </FormField>
-          <FormField label="Fin de pause" hint="Fin de la pause — ex. début 12:50 ⇒ reprise à cette heure.">
+          <FormField label="Fin de pause" hint="Heure de reprise.">
             <Input
               type="time"
               value={form.breakWindowEnd ?? ''}
@@ -341,7 +341,7 @@ export default function ShiftTypeForm({
     <form onSubmit={handleSubmit}>
       <FormCard
         title="Horaire"
-        hint="Affectation → jours de cet horaire → heures. Les exceptions de journée surchargent une date."
+        hint="Les personnes affectées à cet horaire sont attendues les jours cochés, aux heures indiquées."
         footer={
           <>
             {onCancel && (

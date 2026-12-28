@@ -131,8 +131,8 @@ export default function ShiftAssignmentDetailPage() {
             label="Lieu"
             value={row.location?.name ?? row.shiftLocation?.name ?? '—'}
           />
-          <DetailRow label="Date début" value={formatApiDate(row.startDate)} />
-          <DetailRow label="Date fin" value={formatApiDate(row.endDate)} />
+          <DetailRow label="Du" value={formatApiDate(row.startDate)} />
+          <DetailRow label="Au" value={formatApiDate(row.endDate)} />
           <DetailRow label="Créée le" value={formatApiDateTime(row.createdAt)} />
         </DetailCard>
       ) : null}

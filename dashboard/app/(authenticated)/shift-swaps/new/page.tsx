@@ -13,11 +13,11 @@ export default function NewShiftSwapPage() {
       <PageHeader
         breadcrumbs={[
           { label: 'Échanges de poste', href: '/shift-swaps' },
-          { label: 'Nouvelle demande' },
+          { label: 'Ajouter' },
         ]}
       />
       <ShiftSwapForm
-        submitLabel="Créer la demande"
+        submitLabel="Créer"
         onCancel={() => router.push('/shift-swaps')}
         onSubmit={async (values) => {
           await createShiftSwap(values)

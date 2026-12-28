@@ -1,13 +1,8 @@
-/** Mois long fr-FR avec majuscule initiale (ex. « Mars »). */
-function formatMonthLongCapitalized(date: Date): string {
-  const month = date.toLocaleDateString('fr-FR', { month: 'long' })
-  return month.charAt(0).toUpperCase() + month.slice(1)
-}
-
-/** Formate une date pour l'affichage (ex. « 26 Mars 2026 »). */
+/** Formate une date pour l'affichage (ex. « 26 mars 2026 », « 1er mai 2026 »). */
 export function formatDisplayDate(date: Date | null | undefined): string {
   if (!date) return ''
-  return `${date.getDate()} ${formatMonthLongCapitalized(date)} ${date.getFullYear()}`
+  const day = date.getDate() === 1 ? '1er' : date.getDate()
+  return `${day} ${date.toLocaleDateString('fr-FR', { month: 'long' })} ${date.getFullYear()}`
 }
 
 /** Convertit une Date en chaîne ISO `YYYY-MM-DD` (format API). */
@@ -51,7 +46,7 @@ export function parseApiDate(value: string | null | undefined): Date | null {
   return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate())
 }
 
-/** Affiche une date API au format « 26 Mars 2026 ». */
+/** Affiche une date API au format « 26 mars 2026 ». */
 export function formatApiDate(value: string | null | undefined): string {
   const date = parseApiDate(value)
   if (!date) return '—'
@@ -74,7 +69,7 @@ export function formatApiDateShort(value: string | null | undefined): string {
   })
 }
 
-/** Affiche une date/heure API au format « 26 Mars 2026, 14:30 ». */
+/** Affiche une date/heure API au format « 26 mars 2026, 14:30 ». */
 export function formatApiDateTime(value: string | null | undefined, timeZone?: string | null): string {
   if (!value) return '—'
   let parsed = new Date(value)

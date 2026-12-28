@@ -63,7 +63,7 @@ export default function PayGroupsPage() {
     <div>
       <PageHeader
         breadcrumbs={[{ label: 'Groupes de paie' }]}
-        action={<AddPageLink href="/pay-groups/new" label="Nouveau groupe" />}
+        action={<AddPageLink href="/pay-groups/new" label="Ajouter un groupe" />}
       />
       {error && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400">

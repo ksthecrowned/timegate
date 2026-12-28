@@ -2,6 +2,7 @@
 
 import { useParams, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { employeeDisplayName } from '@/lib/timegate/employee-display'
 import PageHeader from '@/components/ui/PageHeader'
 import { SkeletonDetailCard } from '@/components/ui/Skeleton'
 import AbsenceForm from '@/components/timegate/AbsenceForm'
@@ -33,7 +34,8 @@ export default function EditAbsencePage() {
       <PageHeader
         breadcrumbs={[
           { label: 'Absences', href: '/absences' },
-          { label: row ? formatApiDate(row.date) : 'Modifier' },
+          { label: row ? employeeDisplayName(row.employee) : '…', href: `/absences/${params.id}` },
+          { label: 'Modifier' },
         ]}
       />
       <ApiErrorBanner message={error} />
@@ -49,10 +51,10 @@ export default function EditAbsencePage() {
             reason: row.reason ?? '',
             justificationFileUrl: row.justificationFileUrl ?? '',
           }}
-          onCancel={() => router.push('/absences')}
+          onCancel={() => router.push(`/absences/${params.id}`)}
           onSubmit={async (values) => {
             await updateAbsence(params.id, values)
-            router.push('/absences')
+            router.push(`/absences/${params.id}`)
           }}
         />
       ) : null}

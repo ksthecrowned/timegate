@@ -130,14 +130,14 @@ export default function HolidayCalendar({
             onClick={() => onYearChange(new Date().getFullYear())}
             className={navBtnClass}
           >
-            Aujourd&apos;hui
+            Cette année
           </button>
         </div>
         <div className="text-sm text-slate-500 dark:text-slate-400">
           {loading ? (
             <SkeletonBlock className="inline-block h-3 w-36 rounded-full align-middle" />
           ) : (
-            `${sortedHolidays.length} jour(s) férié(s)`
+            `${sortedHolidays.length} jour${sortedHolidays.length > 1 ? 's' : ''} férié${sortedHolidays.length > 1 ? 's' : ''}`
           )}
         </div>
       </div>
@@ -167,6 +167,7 @@ export default function HolidayCalendar({
                 <DayPicker
                   month={new Date(year, monthIndex, 1)}
                   disableNavigation
+                  hideNavigation
                   locale={fr}
                   showOutsideDays
                   weekStartsOn={1}
@@ -221,7 +222,7 @@ export default function HolidayCalendar({
       <div className="tg-card">
         <div className="border-b border-slate-200/80 px-4 py-3 dark:border-border-dark">
           <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-            Liste {year}
+            Jours fériés de {year}
           </h3>
         </div>
         {sortedHolidays.length === 0 ? (
@@ -249,7 +250,7 @@ export default function HolidayCalendar({
                     <span className="block text-sm font-medium text-slate-900 dark:text-slate-100">
                       {holiday.name}
                     </span>
-                    <span className="block text-xs capitalize text-slate-500 dark:text-slate-400">
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">
                       {dateLabel}
                     </span>
                   </button>

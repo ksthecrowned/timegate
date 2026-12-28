@@ -21,13 +21,13 @@ const columns: Column<Kiosk>[] = [
   },
   {
     key: 'status',
-    label: 'Statut',
+    label: 'Connexion',
     render: (v) => <StatusBadge status={String(v).toLowerCase()} />,
   },
   {
     key: 'isActive',
-    label: 'Actif',
-    render: (v) => (v ? 'Oui' : 'Non'),
+    label: 'Statut',
+    render: (v) => <StatusBadge status={v ? 'active' : 'inactive'} />,
   },
   {
     key: 'lastSeenAt',

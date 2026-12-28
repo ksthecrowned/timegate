@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
@@ -11,7 +10,6 @@ import {
   type TimeGateLocation,
 } from '@/lib/timegate/locations'
 import { HttpError } from '@/lib/http'
-import { primaryBtnClass } from '@/components/timegate/ui'
 
 export default function EditLocationPage() {
   const params = useParams<{ id: string }>()
@@ -32,13 +30,9 @@ export default function EditLocationPage() {
       <PageHeader
         breadcrumbs={[
           { label: 'Lieux de pointage', href: '/locations' },
-          { label: location?.name ?? 'Modifier' },
+          { label: location?.name ?? '…', href: `/locations/${params.id}` },
+          { label: 'Modifier' },
         ]}
-        action={
-          <Link href={`/locations/${params.id}`} className={primaryBtnClass}>
-            Retour
-          </Link>
-        }
       />
 
       {error && (

@@ -12,12 +12,13 @@ import {
   type TimeGateLocation,
 } from '@/lib/timegate/locations'
 import { HttpError } from '@/lib/http'
-import { primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
-import { formatApiDate } from '@/lib/date-utils'
+import StatusBadge from '@/components/ui/StatusBadge'
+import { ApiErrorBanner, DetailCard, DetailRow, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
+import { formatApiDateTime } from '@/lib/date-utils'
 
 const TYPE_LABELS: Record<string, string> = {
-  BRANCH_SITE: 'Site branche',
-  CLIENT_SITE: 'Site client',
+  BRANCH_SITE: 'Branche',
+  CLIENT_SITE: 'Client',
   TEMPORARY: 'Temporaire',
 }
 
@@ -82,9 +83,6 @@ export default function LocationDetailPage() {
         ]}
         action={
           <div className="flex flex-wrap gap-2">
-            <Link href="/locations" className={secondaryBtnClass}>
-              Retour
-            </Link>
             {viewOnly ? null : location?.isActive ? (
               <>
                 <Link href={`/locations/${params.id}/edit`} className={primaryBtnClass}>
@@ -113,52 +111,38 @@ export default function LocationDetailPage() {
         }
       />
 
-      {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600">
-          {error}
-        </div>
-      )}
+      <ApiErrorBanner message={error} />
 
       {location && (
-        <div className="tb-card p-6 space-y-3 text-sm">
-          <p>
-            <span className="text-gray-500">Type :</span> {TYPE_LABELS[location.type] ?? location.type}
-          </p>
-          <p>
-            <span className="text-gray-500">Statut :</span>{' '}
-            {location.isActive ? 'Actif' : 'Archivé'}
-          </p>
-          {!location.isActive && (
-            <p className="text-amber-700 text-xs">
-              Lieu archivé — les bornes restent désactivées jusqu’à réactivation manuelle.
-            </p>
-          )}
-          {location.clientLabel && (
-            <p>
-              <span className="text-gray-500">Client :</span> {location.clientLabel}
-            </p>
-          )}
-          {location.address && (
-            <p>
-              <span className="text-gray-500">Adresse :</span> {location.address}
-            </p>
-          )}
-          {location.timeZone && (
-            <p>
-              <span className="text-gray-500">Fuseau :</span> {location.timeZone}
-            </p>
-          )}
-          {(location.latitude != null || location.longitude != null) && (
-            <p>
-              <span className="text-gray-500">GPS :</span> {location.latitude}, {location.longitude}
-              {location.checkinRadius != null ? ` (±${location.checkinRadius} m)` : ''}
-            </p>
-          )}
-          <p>
-            <span className="text-gray-500">Créé le :</span> {formatApiDate(location.createdAt)}
-          </p>
-        </div>
+        <DetailCard title={location.name}>
+          <DetailRow label="Type" value={TYPE_LABELS[location.type] ?? location.type} />
+          <DetailRow
+            label="Statut"
+            value={<StatusBadge status={location.isActive ? 'active' : 'Archivé'} />}
+          />
+          {location.clientLabel ? <DetailRow label="Client" value={location.clientLabel} /> : null}
+          <DetailRow label="Adresse" value={location.address || '—'} />
+          <DetailRow label="Fuseau horaire" value={location.timeZone ?? 'Celui de l’entreprise'} />
+          <DetailRow
+            label="Position GPS"
+            value={
+              location.latitude != null && location.longitude != null
+                ? `${location.latitude}, ${location.longitude}`
+                : '—'
+            }
+          />
+          <DetailRow
+            label="Rayon de pointage"
+            value={location.checkinRadius != null ? `${location.checkinRadius} m` : '—'}
+          />
+          <DetailRow label="Créé le" value={formatApiDateTime(location.createdAt)} />
+        </DetailCard>
       )}
+      {location && !location.isActive ? (
+        <p className="text-sm text-amber-700 dark:text-amber-400">
+          Lieu archivé : ses bornes restent désactivées jusqu’à ce que vous le réactiviez.
+        </p>
+      ) : null}
     </div>
   )
 }

@@ -48,8 +48,18 @@ export default function EditBranchPage() {
           onCancel={() => router.push(`/branches/${id}`)}
           initial={{
             name: branch.name,
+            branchCode: branch.branchCode ?? '',
             address: branch.address ?? '',
             timezone: branch.timezone ?? '',
+            cityId: branch.cityId ?? branch.city?.id ?? '',
+            countryId: branch.countryId ?? branch.country?.id ?? '',
+            latitude: branch.latitude ?? undefined,
+            longitude: branch.longitude ?? undefined,
+            checkinRadius: branch.checkinRadius ?? undefined,
+            phone: branch.phone ?? '',
+            email: branch.email ?? '',
+            isHeadOffice: branch.isHeadOffice,
+            isActive: branch.isActive,
           }}
           onSubmit={async (values) => {
             await updateBranch(id, values)

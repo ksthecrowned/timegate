@@ -107,7 +107,7 @@ export default function OrganizationSettingsPage() {
         </div>
       )}
 
-      <FormCard title="Identité de l'organisation">
+      <FormCard title="Identité de l’entreprise">
         <form data-tour="org-form" onSubmit={handleSave} className="space-y-6">
           <div className="flex flex-col sm:flex-row gap-6 items-start">
             <div className="shrink-0">
@@ -116,7 +116,7 @@ export default function OrganizationSettingsPage() {
                 {form.logoUrl ? (
                   <Image
                     src={form.logoUrl}
-                    alt={form.name ?? 'Logo organisation'}
+                    alt={form.name ?? 'Logo de l’entreprise'}
                     width={180}
                     height={72}
                     unoptimized={form.logoUrl.startsWith('http')}
@@ -173,7 +173,7 @@ export default function OrganizationSettingsPage() {
                   }
                 />
               </FormField>
-              <FormField label="Email">
+              <FormField label="E-mail">
                 <Input
                   type="email"
                   value={form.email ?? ''}

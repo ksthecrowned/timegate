@@ -2,7 +2,6 @@
 
 import { attendanceSourceLabel, attendanceTypeLabel, authMethodLabel } from '@/lib/timegate/attendance-labels'
 import { formatApiDateTime } from '@/lib/date-utils'
-import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
@@ -51,7 +50,7 @@ export default function AttendanceEventDetailPage() {
       setEvent(eventRes)
       setReviews(reviewRes.reviews)
     } catch (err) {
-      setError(err instanceof HttpError ? err.message : 'Événement introuvable.')
+      setError(err instanceof HttpError ? err.message : 'Pointage introuvable.')
     } finally {
       setLoading(false)
     }
@@ -88,18 +87,13 @@ export default function AttendanceEventDetailPage() {
           { label: 'Événements', href: '/attendance/events' },
           { label: 'Détail' },
         ]}
-        action={
-          <Link href="/attendance/events" className={primaryBtnClass}>
-            Retour à la liste
-          </Link>
-        }
       />
       <ApiErrorBanner message={error} />
       {loading ? (
         <SkeletonDetailCard />
       ) : event ? (
         <div className="space-y-6">
-          <DetailCard title="Événement de pointage">
+          <DetailCard title="Pointage">
             <DetailRow
               label="Employé"
               value={

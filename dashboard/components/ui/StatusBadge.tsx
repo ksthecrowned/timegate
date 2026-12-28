@@ -121,12 +121,12 @@ const cfg: Record<string, { label: string; cls: string }> = {
     label: "Historique",
     cls: "bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300",
   },
-  ["Enrolé"]: {
-    label: "Enrolé",
+  ["Enrôlé"]: {
+    label: "Enrôlé",
     cls: "bg-teal-100 text-teal-800 dark:bg-teal-500/10 dark:text-teal-400",
   },
-  ["Non enrolé"]: {
-    label: "Non enrolé",
+  ["Non enrôlé"]: {
+    label: "Non enrôlé",
     cls: "bg-gray-100 text-gray-800 dark:bg-neutral-700 dark:text-neutral-300",
   },
   ["Badge actif"]: {
@@ -136,6 +136,14 @@ const cfg: Record<string, { label: string; cls: string }> = {
   ["Sans badge"]: {
     label: "Sans badge",
     cls: "bg-gray-100 text-gray-800 dark:bg-neutral-700 dark:text-neutral-300",
+  },
+  ["Reconnu"]: {
+    label: "Reconnu",
+    cls: "bg-teal-100 text-teal-800 dark:bg-teal-500/10 dark:text-teal-400",
+  },
+  ["Non reconnu"]: {
+    label: "Non reconnu",
+    cls: "bg-red-100 text-red-800 dark:bg-red-500/10 dark:text-red-400",
   },
   TRUSTED: {
     label: "De confiance",

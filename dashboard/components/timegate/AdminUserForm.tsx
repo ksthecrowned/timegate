@@ -78,7 +78,7 @@ export default function AdminUserForm({ onSuccess, onCancel }: AdminUserFormProp
   return (
     <form onSubmit={handleSubmit}>
       <FormCard
-        title="Nouvel utilisateur"
+        title="Utilisateur"
         footer={
           <>
             {onCancel && (
@@ -99,7 +99,7 @@ export default function AdminUserForm({ onSuccess, onCancel }: AdminUserFormProp
           </div>
         )}
         <div className="grid gap-4 md:grid-cols-2">
-          <FormField label="Email *">
+          <FormField label="E-mail *">
             <Input
               required
               type="email"

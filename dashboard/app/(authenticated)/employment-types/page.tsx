@@ -66,7 +66,7 @@ export default function EmploymentTypesPage() {
     <div>
       <PageHeader
         breadcrumbs={[{ label: 'Types de contrat' }]}
-        action={<AddPageLink href="/employment-types/new" label="Ajouter" />}
+        action={<AddPageLink href="/employment-types/new" label="Ajouter un type de contrat" />}
       />
       {error && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400">

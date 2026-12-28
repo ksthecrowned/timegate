@@ -102,21 +102,21 @@ export default function ShiftTypeDetailPage() {
             label="Horaires"
             value={`${formatTime(row.startTime)} — ${formatTime(row.endTime)}`}
           />
-          <DetailRow label="Tolérance de retard (min)" value={row.lateGraceMinutes ?? '—'} />
+          <DetailRow label="Tolérance de retard" value={row.lateGraceMinutes != null ? `${row.lateGraceMinutes} min` : '—'} />
           <DetailRow
-            label="Fenêtre arrivée"
+            label="Plage d’arrivée"
             value={
               row.checkInWindowStart && row.checkInWindowEnd
                 ? `${formatTime(row.checkInWindowStart)} — ${formatTime(row.checkInWindowEnd)}`
-                : 'Défaut (dérivé du service)'
+                : 'Dès 1 h avant le début'
             }
           />
           <DetailRow
-            label="Fenêtre départ"
+            label="Plage de départ"
             value={
               row.checkOutWindowStart && row.checkOutWindowEnd
                 ? `${formatTime(row.checkOutWindowStart)} — ${formatTime(row.checkOutWindowEnd)}`
-                : 'Défaut (fin de service → minuit)'
+                : 'À partir de la fin'
             }
           />
           <DetailRow
@@ -124,7 +124,7 @@ export default function ShiftTypeDetailPage() {
             value={
               row.breakWindowStart && row.breakWindowEnd
                 ? `${formatTime(row.breakWindowStart)} — ${formatTime(row.breakWindowEnd)}`
-                : 'Défaut'
+                : 'Aucune pause retirée'
             }
           />
           <DetailRow

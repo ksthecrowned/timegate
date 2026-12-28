@@ -1,13 +1,12 @@
 'use client'
 
-import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
 import { SkeletonDetailCard } from '@/components/ui/Skeleton'
 import StatusBadge from '@/components/ui/StatusBadge'
 import AttendanceDayEditForm from '@/components/timegate/AttendanceDayEditForm'
-import { ApiErrorBanner, DetailCard, DetailRow, primaryBtnClass } from '@/components/timegate/ui'
+import { ApiErrorBanner, DetailCard, DetailRow } from '@/components/timegate/ui'
 import { getAttendanceDay } from '@/lib/timegate/attendance'
 import type { AttendanceDay } from '@/lib/timegate/types'
 import { formatApiDate } from '@/lib/date-utils'
@@ -49,11 +48,6 @@ export default function AttendanceDayDetailPage() {
           { label: 'Jours', href: '/attendance/days' },
           { label: day ? formatApiDate(day.date) : 'Détail' },
         ]}
-        action={
-          <Link href="/attendance/days" className={primaryBtnClass}>
-            Retour à la liste
-          </Link>
-        }
       />
       <ApiErrorBanner message={error} />
       {loading ? (
@@ -68,7 +62,7 @@ export default function AttendanceDayDetailPage() {
               value={<StatusBadge status={attendanceStatusLabel(day.status)} />}
             />
             <DetailRow label="Horaire" value={day.shift?.name ?? '—'} />
-            <DetailRow label="Type congé" value={day.leaveType?.leaveTypeName ?? '—'} />
+            <DetailRow label="Type de congé" value={day.leaveType?.leaveTypeName ?? '—'} />
           </DetailCard>
 
           <AttendanceDayEditForm day={day} onSaved={() => void load()} />

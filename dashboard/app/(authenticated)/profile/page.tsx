@@ -15,7 +15,7 @@ import { HttpError } from '@/lib/http'
 export default function ProfilePage() {
   const { data: session, update: updateSession } = useSession()
   const { company } = useOrganization()
-  const orgLabel = company?.name ?? 'Aucune organisation'
+  const orgLabel = company?.name ?? 'Aucune entreprise'
   const [tab, setTab] = useState<'info' | 'password'>('info')
   const [profile, setProfile] = useState<TimeGateUser | null>(null)
   const [firstName, setFirstName] = useState('')
@@ -95,13 +95,13 @@ export default function ProfilePage() {
           <FormField label="Nom">
             <Input value={lastName} onChange={(e) => setLastName(e.target.value)} />
           </FormField>
-          <FormField label="Email">
+          <FormField label="E-mail">
             <Input value={profile?.email ?? session?.user?.email ?? ''} readOnly />
           </FormField>
           <FormField label="Rôle">
-            <Input value={profile?.role ?? session?.user?.role ?? ''} readOnly />
+            <Input value={getRoleLabel(profile?.role ?? session?.user?.role ?? '')} readOnly />
           </FormField>
-          <FormField label="Organisation">
+          <FormField label="Entreprise">
             <Input value={orgLabel} readOnly />
           </FormField>
           <div className="md:col-span-2 flex justify-end">

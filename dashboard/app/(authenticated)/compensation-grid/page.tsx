@@ -73,7 +73,7 @@ export default function CompensationGridPage() {
     <div>
       <PageHeader
         breadcrumbs={[{ label: 'Grille salariale' }]}
-        action={<AddPageLink href="/compensation-grid/new" label="Nouvelle entrée" />}
+        action={<AddPageLink href="/compensation-grid/new" label="Ajouter une ligne" />}
       />
       <ApiErrorBanner message={error} />
       <DataTable

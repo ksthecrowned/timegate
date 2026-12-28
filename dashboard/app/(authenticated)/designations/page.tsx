@@ -44,7 +44,7 @@ export default function DesignationsPage() {
     <div>
       <PageHeader
         breadcrumbs={[{ label: 'Postes' }]}
-        action={<AddPageLink href="/designations/new" label="Ajouter" />}
+        action={<AddPageLink href="/designations/new" label="Ajouter un poste" />}
       />
       {error && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400">

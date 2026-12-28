@@ -231,7 +231,7 @@ export interface SelectSearchProps
 export function SelectSearch({
   options,
   error,
-  placeholder = 'Sélectionnez...',
+  placeholder = 'Sélectionner…',
   isLoading,
   instanceId,
   showIcons = 'auto',
