@@ -17,7 +17,7 @@ Légende résultats : `OK` · `KO` · `N/A` · `Partiel`
 |--|--|
 | Rôle | ADMIN puis MANAGER |
 | Prérequis | Accès dashboard |
-| Étapes | 1. Connexion administrateur, avec le code de l’entreprise<br>2. Parcourir le menu<br>3. Logout → login MANAGER<br>4. Vérifier absences d’écrans sensibles (paie / users selon droits) |
+| Étapes | 1. Login ADMIN + SKU<br>2. Parcourir le menu<br>3. Logout → login MANAGER<br>4. Vérifier absences d’écrans sensibles (paie / users selon droits) |
 | Attendu | Menus cohérents ; pas d’erreur 500 à l’accueil |
 | Résultat | ☐ |
 
@@ -39,12 +39,12 @@ Légende résultats : `OK` · `KO` · `N/A` · `Partiel`
 | Attendu | Planning = affectation → jours horaire → heures (+ exceptions date si utilisées) |
 | Résultat | ☐ |
 
-### UAT-04 — Équipe du jour (manager)
+### UAT-04 — Aujourd’hui (responsable)
 
 | | |
 |--|--|
 | Rôle | MANAGER |
-| Étapes | 1. Ouvrir **Équipe du jour**<br>2. Filtrer par statut<br>3. Comparer avec 1–2 employés connus |
+| Étapes | 1. Ouvrir **Aujourd’hui**<br>2. Filtrer par statut<br>3. Comparer avec 1–2 employés connus |
 | Attendu | Compteurs + liste compréhensibles |
 | Résultat | ☐ |
 
@@ -90,7 +90,7 @@ Légende résultats : `OK` · `KO` · `N/A` · `Partiel`
 | Attendu | Anomalie visible côté manager (pas silencieuse) |
 | Résultat | ☐ |
 
-### UAT-09 — Boîte de réception « À traiter »
+### UAT-09 — Inbox « À traiter »
 
 | | |
 |--|--|
@@ -142,12 +142,12 @@ Légende résultats : `OK` · `KO` · `N/A` · `Partiel`
 
 ## Vague 4 — Exploitation RH
 
-### UAT-14 — Registre / timesheets / export
+### UAT-14 — Présence et export
 
 | | |
 |--|--|
 | Rôle | ADMIN ou MANAGER |
-| Étapes | 1. Registre de présence période<br>2. Feuilles de temps d’un employé<br>3. Export CSV puis PDF du registre |
+| Étapes | 1. **Présence** sur une période<br>2. Temps travaillé d’un employé<br>3. Export si disponible |
 | Attendu | Données cohérentes avec pointages test |
 | Résultat | ☐ |
 

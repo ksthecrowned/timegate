@@ -184,6 +184,15 @@ export type AttendanceDay = {
   employee?: EmployeeSummary | null
   leaveType?: { id: string; leaveTypeName: string } | null
   shift?: { id: string; name?: string | null; startTime?: string | null; endTime?: string | null } | null
+  /** Heures du site de l'employé, « 08:02 ». Présents dans la liste seulement. */
+  arrival?: string | null
+  departure?: string | null
+  timesheetId?: string | null
+  timesheetStatus?: string | null
+  workedMinutes?: number | null
+  breakMinutes?: number | null
+  lateMinutes?: number | null
+  overtimeMinutes?: number | null
 }
 
 export type AttendanceDayStatus =

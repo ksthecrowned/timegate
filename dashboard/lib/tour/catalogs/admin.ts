@@ -113,12 +113,12 @@ export const adminTourSteps: TourStep[] = [
   {
     id: 'inbox-nav',
     type: 'navigate',
-    module: 'Boîte de réception',
+    module: 'À traiter',
     path: '/manager/inbox',
     element: '[data-tour="manager-inbox"]',
     title: 'Zéro dossier qui traîne',
     description:
-      'L’inbox rassemble congés, échanges, claims et la messagerie. Traitez les validations ici, puis passez à Messagerie si besoin — sans chercher dans cinq menus. Un inbox vide en fin de journée, c’est une organisation sous contrôle.',
+      '« À traiter » rassemble congés, réclamations et pointages à vérifier. Une liste vide en fin de journée, c’est une organisation sous contrôle.',
     side: 'bottom',
     align: 'start',
   },
@@ -128,6 +128,6 @@ export const adminTourSteps: TourStep[] = [
     module: 'Fin',
     title: 'Vous êtes opérationnel',
     description:
-      'Vous savez lire le tableau de bord, soigner la fiche org, ouvrir employés, branches, bornes, pointage et boîte de réception. Relancez « Visite guidée » quand vous voulez — et passez à l’action réelle : invitez votre équipe et branchez le premier borne.',
+      'Vous savez lire l’accueil, soigner la fiche org, ouvrir employés, branches, bornes, pointage et validations. Relancez « Visite guidée » quand vous voulez — et passez à l’action réelle : invitez votre équipe et branchez la première borne.',
   },
 ]

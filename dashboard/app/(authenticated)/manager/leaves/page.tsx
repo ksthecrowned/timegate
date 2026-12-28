@@ -121,7 +121,7 @@ export default function ManagerLeavesCalendarPage() {
               Planning prévu
             </Link>
             <Link href="/manager/inbox" className={secondaryBtnClass}>
-              Boîte de réception
+              À traiter
             </Link>
           </div>
         }

@@ -1,7 +1,6 @@
 import { http } from '@/lib/http'
 import type { PaginatedResponse } from '@/lib/http/types'
 import type { LateRecord } from '@/lib/timegate/types'
-import type { SyncRecordsPayload } from '@/lib/timegate/absences'
 
 export type LateRecordPayload = {
   employeeId: string
@@ -37,13 +36,6 @@ export function updateLateRecord(id: string, body: Partial<LateRecordPayload>) {
 
 export function deleteLateRecord(id: string) {
   return http.delete<{ id: string; deleted: boolean }>(`/late-records/${id}`)
-}
-
-export function syncLateRecords(body: SyncRecordsPayload) {
-  return http.post<{ processed: number; created: number; updated: number; source: string }>(
-    '/late-records/sync',
-    body,
-  )
 }
 
 export function uploadLateJustification(employeeId: string, file: File) {

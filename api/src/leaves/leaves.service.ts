@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { LeaveApplicationStatus, Prisma, TimeGateUserRole } from '@prisma/client';
 import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
@@ -25,6 +26,7 @@ type LeaveRow = Prisma.LeaveApplicationGetPayload<{
 export class LeavesService {
   constructor(
     private prisma: PrismaService,
+    private managerScope: ManagerScopeService,
     private attendanceDays: AttendanceDaysService,
     private leaveBalances: LeaveBalancesService,
     private notifications: NotificationsService,
@@ -109,12 +111,14 @@ export class LeavesService {
     return this.toApiShape(created);
   }
 
-  async findAll(query: PaginationQueryDto, companyId?: string) {
+  async findAll(query: PaginationQueryDto, companyId?: string, user?: JwtUser) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
+    const scopedEmployee = await this.managerScope.employeeFilter(user);
 
     const where: Prisma.LeaveApplicationWhereInput = {
       ...(companyId ? { companyId } : {}),
+      ...(scopedEmployee ? { employee: scopedEmployee } : {}),
       ...(query.employeeId ? { employeeId: query.employeeId } : {}),
       ...(query.from || query.to
         ? {

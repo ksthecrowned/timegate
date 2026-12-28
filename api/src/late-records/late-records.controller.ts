@@ -53,7 +53,7 @@ export class LateRecordsController {
   findAll(@Query() query: PaginationQueryDto, @CurrentUser() user: JwtUser) {
     const companyId =
       user.role === PLATFORM_ADMIN ? undefined : user.companyId ?? undefined;
-    return this.service.findAll(query, companyId);
+    return this.service.findAll(query, companyId, user);
   }
 
   @Get(':id')

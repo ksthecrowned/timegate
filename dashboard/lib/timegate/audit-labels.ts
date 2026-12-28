@@ -9,6 +9,8 @@ const ACTIONS: Record<string, string> = {
   OFFLINE_SYNC_VERIFY: 'Pointage hors ligne reçu',
   PASSWORD_CHANGED: 'Mot de passe changé',
   PASSWORD_RESET: 'Mot de passe réinitialisé',
+  PUNCH_CLAIM_APPROVED: 'Réclamation approuvée',
+  PUNCH_CLAIM_REJECTED: 'Réclamation refusée',
   SHIFT_ASSIGNMENT_CLOSE: 'Affectation clôturée',
   TIMESHEET_DAY_OVERRIDE: 'Feuille de temps corrigée',
 }

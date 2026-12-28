@@ -59,7 +59,7 @@ export default function AnomalyDetailPage() {
         decision,
         reason: reason.trim(),
       })
-      router.push('/anomalies')
+      router.push('/manager/inbox')
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Résolution impossible')
     } finally {
@@ -71,11 +71,11 @@ export default function AnomalyDetailPage() {
     <div>
       <PageHeader
         breadcrumbs={[
-          { label: 'Anomalies', href: '/anomalies' },
+          { label: 'À traiter', href: '/manager/inbox' },
           { label: item?.title ?? 'Détail' },
         ]}
         action={
-          <Link href="/anomalies" className={secondaryBtnClass}>
+          <Link href="/manager/inbox" className={secondaryBtnClass}>
             Retour
           </Link>
         }

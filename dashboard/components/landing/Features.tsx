@@ -11,14 +11,14 @@ const FEATURES: Array<{ icon: IconName; title: string; text: string; screen: str
     title: 'Les retards et les absences',
     text: 'Repérés le jour même. L’employé peut joindre un justificatif, vous décidez.',
     screen: 'retards',
-    alt: 'Équipe du jour : neuf présents, un en congé, Kevin en retard de 25 minutes',
+    alt: 'Écran « Aujourd’hui » : neuf présents, un en congé, et ce qui attend une décision',
   },
   {
     icon: 'heures',
     title: 'Les heures',
     text: 'Calculées toutes seules : pauses, heures supplémentaires et postes de nuit compris.',
     screen: 'heures',
-    alt: 'Feuilles de temps : heures travaillées, pauses et retards de chaque employé',
+    alt: 'Présence : arrivée, départ, heures travaillées et retard de chaque employé',
   },
   {
     icon: 'planning',
@@ -39,14 +39,14 @@ const FEATURES: Array<{ icon: IconName; title: string; text: string; screen: str
     title: 'Plusieurs sites',
     text: 'Une tablette par site, un seul écran pour tout voir. Un responsable peut n’avoir accès qu’aux siens.',
     screen: 'sites',
-    alt: 'Centre de contrôle : personnes présentes sur chaque site',
+    alt: 'Écran « Aujourd’hui » : personnes présentes sur chaque site',
   },
   {
     icon: 'export',
     title: 'La fin du mois',
     text: 'Le registre complet en PDF ou en CSV, prêt pour votre comptable.',
     screen: 'registre',
-    alt: 'Registre de présence avec ses boutons d’export CSV et PDF',
+    alt: 'Présence du mois avec ses boutons d’export CSV et PDF',
   },
 ]
 

@@ -33,6 +33,7 @@ import {
   ManagerInboxType,
   ManagerTeamTodayQueryDto,
 } from './dto/manager-query.dto';
+import { claimTypeLabel } from '../common/utils/labels.util';
 import { ManagerScopeService } from './manager-scope.service';
 
 export type TeamMemberStatus =
@@ -570,9 +571,9 @@ export class ManagerService {
       },
       attention: attentionMembers,
       links: {
-        team: '/manager/team',
+        team: '/',
         inbox: '/manager/inbox',
-        anomalies: '/anomalies',
+        anomalies: '/manager/inbox',
       },
     };
   }
@@ -752,7 +753,7 @@ export class ManagerService {
         return {
           id: row.id,
           type: 'TIMESHEET_DAY' as const,
-          title: unclosed ? 'Check-out oublié' : 'Journée à valider',
+          title: unclosed ? 'Départ oublié' : 'Journée à valider',
           subtitle: `${employeeDisplayName(row.employee!)} — ${row.workDate.toISOString().slice(0, 10)}`,
           employee: toEmployeeSummary(row.employee),
           createdAt: row.updatedAt.toISOString(),
@@ -781,7 +782,7 @@ export class ManagerService {
       ...pendingSwaps.map((swap) => ({
         id: swap.id,
         type: 'SHIFT_SWAP' as const,
-        title: 'Échange de shift',
+        title: 'Échange de poste',
         subtitle: `${employeeDisplayName(swap.requester)} → ${swap.target ? employeeDisplayName(swap.target) : 'ouvert'}`,
         employee: toEmployeeSummary(swap.requester),
         createdAt: swap.createdAt.toISOString(),
@@ -794,8 +795,8 @@ export class ManagerService {
       ...pendingClaims.map((claim) => ({
         id: claim.id,
         type: 'PUNCH_CLAIM' as const,
-        title: 'Réclamation pointage',
-        subtitle: `${employeeDisplayName(claim.employee!)} — ${this.claimTypeLabel(claim.type)}`,
+        title: 'Réclamation de pointage',
+        subtitle: `${employeeDisplayName(claim.employee!)} — ${claimTypeLabel(claim.type)}`,
         employee: toEmployeeSummary(claim.employee),
         createdAt: claim.createdAt.toISOString(),
         href: `/punch-claims/${claim.id}`,
@@ -849,19 +850,6 @@ export class ManagerService {
       data: results,
       errors,
     };
-  }
-
-  private claimTypeLabel(type: TimeGatePunchClaimType): string {
-    switch (type) {
-      case TimeGatePunchClaimType.EARLY_DEPARTURE:
-        return 'Départ anticipé';
-      case TimeGatePunchClaimType.MISSED_CHECKOUT:
-        return 'Oubli check-out';
-      case TimeGatePunchClaimType.BREAK_NOT_TAKEN:
-        return 'Pause non prise';
-      default:
-        return 'Autre';
-    }
   }
 
   private eventTypeLabel(type: TimeGateAttendanceEventType): string {

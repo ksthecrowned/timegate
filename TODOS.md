@@ -55,3 +55,13 @@ Pattern cible : passer `page`/`limit` à l’API, utiliser `ListPagination` (ou 
 - [x] Fuseau horaire propre à chaque site, heure saisie à l’approbation d’une réclamation, tolérance de 15 min (migration `20261228120000_site_timezone_and_late_tolerance`)
 - [x] Préparation de la paie : majorations réglables, export Excel pour le comptable, décisions conservées au recalcul (migration `20261228150000_payroll_overtime_rules`)
 - [ ] Paie complète (cotisations, impôt, bulletin) : seulement si deux ou trois clients sont prêts à la payer, avec un comptable partenaire
+
+# Refonte des écrans (décembre 2026)
+
+Plan complet, étape par étape : `docs/refonte-ecrans.md`.
+
+- [x] Étape 1 : logo et titres sur mobile, registre avec arrivée, départ, heures et retard, calcul automatique, libellés français, date du jour pour l'assistant
+- [x] Étape 2 : fusion des écrans (menu de 34 à 10 entrées, écrans voisins en onglets)
+- [ ] Étape 3 : planning en grille
+- [ ] Étape 4 : assistant IA, outils manquants et actions à confirmer
+- [ ] Étape 5 : confort (durées en heures, liste de démarrage, tableaux en cartes sur téléphone)

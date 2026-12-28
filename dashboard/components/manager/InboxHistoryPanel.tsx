@@ -3,7 +3,6 @@
 import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import PageHeader from '@/components/ui/PageHeader'
 import DataTable, { Column } from '@/components/ui/DataTable'
 import { HttpError } from '@/lib/http'
 import { formatApiDate, formatApiDateTime } from '@/lib/date-utils'
@@ -13,7 +12,6 @@ import {
   type AnomalyItem,
 } from '@/lib/timegate/anomalies'
 import { employeeDisplayName } from '@/lib/timegate/employee-display'
-import { secondaryBtnClass } from '@/components/timegate/ui'
 
 const columns: Column<AnomalyItem>[] = [
   {
@@ -24,7 +22,7 @@ const columns: Column<AnomalyItem>[] = [
   },
   {
     key: 'title',
-    label: 'Anomalie',
+    label: 'Sujet',
     sortable: true,
   },
   {
@@ -52,55 +50,31 @@ const columns: Column<AnomalyItem>[] = [
   },
 ]
 
-export default function AnomaliesPage() {
+/** Décisions déjà prises sur les pointages, réclamations et feuilles de temps. */
+export default function InboxHistoryPanel() {
   const [data, setData] = useState<AnomalyItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [status, setStatus] = useState<'OPEN' | 'RESOLVED'>('OPEN')
 
   const load = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
-      const res = await fetchAllPages(listAnomalies, { status })
+      const res = await fetchAllPages(listAnomalies, { status: 'RESOLVED' })
       setData(res.data)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {
       setLoading(false)
     }
-  }, [status])
+  }, [])
 
   useEffect(() => {
     void load()
   }, [load])
 
   return (
-    <div data-tour="anomalies-list">
-      <PageHeader
-        breadcrumbs={[{ label: 'Anomalies' }]}
-        action={
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className={secondaryBtnClass}
-              onClick={() => setStatus('OPEN')}
-              disabled={status === 'OPEN'}
-            >
-              Ouvertes
-            </button>
-            <button
-              type="button"
-              className={secondaryBtnClass}
-              onClick={() => setStatus('RESOLVED')}
-              disabled={status === 'RESOLVED'}
-            >
-              Résolues
-            </button>
-          </div>
-        }
-      />
-
+    <div className="p-3">
       {error && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400">
           {error}
@@ -111,13 +85,9 @@ export default function AnomaliesPage() {
         loading={loading}
         data={data}
         columns={columns}
-        entityLabel="anomalies"
+        entityLabel="décisions"
         tableId="hs-anomalies-table"
-        emptyMessage={
-          status === 'OPEN'
-            ? 'Aucune anomalie ouverte.'
-            : 'Aucune anomalie résolue récente.'
-        }
+        emptyMessage="Aucune décision récente."
         actions={(row) => {
           const { kind, id } = parseAnomalyRef(row.ref)
           return (
@@ -125,7 +95,7 @@ export default function AnomaliesPage() {
               href={`/anomalies/${kind}/${id}`}
               className="text-sm text-primary hover:underline"
             >
-              Traiter
+              Voir
             </Link>
           )
         }}

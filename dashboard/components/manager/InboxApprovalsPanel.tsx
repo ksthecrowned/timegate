@@ -16,7 +16,7 @@ import {
   type InboxItemType,
   type ManagerInboxItem,
 } from '@/lib/timegate/manager'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 
 const ALL_BRANCHES_OPTION: SelectOption = { value: '', label: 'Toutes les branches' }
@@ -109,7 +109,10 @@ export default function InboxApprovalsPanel() {
   const [items, setItems] = useState<ManagerInboxItem[]>([])
   const [counts, setCounts] = useState<Partial<ManagerInboxCounts>>({})
   const [meta, setMeta] = useState<InboxMeta>({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 0 })
-  const [tab, setTab] = useState<TabKey>('ALL')
+  const searchParams = useSearchParams()
+  const [tab, setTab] = useState<TabKey>(
+    () => TABS.find((t) => t.key === searchParams.get('type'))?.key ?? 'ALL',
+  )
   const [page, setPage] = useState(1)
   const [selectedEvents, setSelectedEvents] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)

@@ -28,19 +28,18 @@ Le PIN et le QR code ont besoin du réseau.
 
 Administrateur (A) et responsable (R). Un compte employé n'y entre pas : il utilise l'application.
 
+Le menu compte 10 entrées (9 pour un responsable). Les écrans voisins sont en onglets en haut de page : `dashboard/lib/navigation.ts`.
+
 | Fonction | Accès | État |
 | --- | --- | --- |
-| Tableau de bord et tendances | A, R | Disponible |
-| Centre de contrôle par site | A, R | Disponible |
-| Équipe du jour | A, R | Disponible |
-| Boîte de réception : congés, réclamations, pointages à vérifier | A, R | Disponible |
+| Aujourd'hui : présence de chacun, présence par site, ce qui attend une décision, tendances sur 30 jours | A, R | Disponible |
+| À traiter : congés, réclamations, pointages et journées à vérifier, avec l'historique des décisions | A, R | Disponible |
 | Calendrier des congés | A, R | Disponible |
 | Assistant IA, en lecture seule | A, R | À confirmer avec les vraies clés Cloudflare |
-| Registre de présence : arrivée, départ, heures, retard. Export CSV et PDF | A, R | Disponible |
+| Présence : arrivée, départ, pause, heures, retard, heures sup. Export CSV et PDF | A, R | Disponible |
 | Export CSV de chaque tableau, tel qu'il est affiché | A, R | Disponible |
 | Événements de pointage | A, R | Disponible |
-| Feuilles de temps, avec recalcul | A, R | Disponible |
-| Anomalies | A, R | Disponible |
+| Feuille de temps d'une journée, avec correction à la main | A, R | Disponible |
 | Retards et absences, avec justificatif | A, R | Disponible |
 | Horaires types, nuit comprise | A | Disponible |
 | Affectations, planning prévu | A, R | Disponible |
@@ -115,6 +114,7 @@ Il sait répondre sur : l'équipe à une date, les validations en attente, les a
 - Fuseau : le lieu habituel de l'employé, sinon sa branche, sinon l'entreprise. Un site sans fuseau suit celui de l'entreprise. Horaires, retards, absences, registre et alertes en dépendent.
 - Retard : dans la tolérance, l'arrivée compte à l'heure ; au-delà, tout le retard est compté (8 h 25 pour 8 h fait 25 min). Tolérance de 15 min par défaut, réglable pour l'entreprise et pour chaque horaire.
 - Réclamation : à l'approbation, le responsable saisit l'heure réelle ; heures, retard et registre sont recalculés. « Pause non prise » supprime la déduction de la pause. L'ancienne heure reste dans le journal d'audit.
+- Heures et retards se calculent seuls : dans les cinq minutes après un passage, puis à la fin de la journée. « Recalculer » sert surtout après un changement d'horaire ou de réglage.
 - « Recalculer » ne défait pas une décision : un retard justifié reste à 0, une journée corrigée à la main reste telle quelle, sauf si une réclamation est approuvée après.
 - Heures sup (préparation de la paie) : comptées par jour au-delà de l'horaire, puis réparties en deux paliers du lundi au dimanche. Nuit, repos et fériés ont leur propre taux. Sans taux réglé, l'heure est payée au taux normal et l'écran le signale. Les heures d'un jour de repos ou férié s'ajoutent au salaire du mois.
 - Vérification : `bun run test:business` dans `api/`, sur une base de test.

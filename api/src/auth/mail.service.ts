@@ -102,7 +102,7 @@ export class MailService {
       `Bonjour,\n\n` +
       `Rapport hebdomadaire des anomalies de présence pour ${companyName} (${periodLabel}).\n\n` +
       `${bodyLines}\n\n` +
-      (dashboardUrl ? `Boîte de réception manager : ${dashboardUrl}\n\n` : '') +
+      (dashboardUrl ? `À traiter : ${dashboardUrl}\n\n` : '') +
       `— TimeGate`;
 
     const listHtml = lines.map((l) => `<li>${l}</li>`).join('');
@@ -111,7 +111,7 @@ export class MailService {
       `<p>Rapport hebdomadaire des anomalies de présence pour <strong>${companyName}</strong> (${periodLabel}).</p>` +
       `<ul>${listHtml}</ul>` +
       (dashboardUrl
-        ? `<p><a href="${dashboardUrl}">Ouvrir la boîte de réception manager</a></p>`
+        ? `<p><a href="${dashboardUrl}">Ouvrir la liste à traiter</a></p>`
         : '') +
       `<p>— TimeGate</p>`;
 

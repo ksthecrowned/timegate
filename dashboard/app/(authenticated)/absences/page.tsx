@@ -4,24 +4,14 @@ import { fetchAllPages } from '@/lib/fetch-all-pages'
 import AddPageLink from '@/components/timegate/AddPageLink'
 import { dateTableColumn } from '@/components/timegate/date-table-column'
 import { employeeTableColumn } from '@/components/timegate/employee-table-column'
-import { ApiErrorBanner, primaryBtnClass } from '@/components/timegate/ui'
+import { ApiErrorBanner } from '@/components/timegate/ui'
 import ActionButtons from '@/components/ui/ActionButtons'
 import DataTable, { Column } from '@/components/ui/DataTable'
 import PageHeader from '@/components/ui/PageHeader'
 import { HttpError } from '@/lib/http'
-import { deleteAbsence, listAbsences, syncAbsences } from '@/lib/timegate/absences'
+import { deleteAbsence, listAbsences } from '@/lib/timegate/absences'
 import type { Absence } from '@/lib/timegate/types'
 import { useCallback, useEffect, useState } from 'react'
-
-function last30DaysRange() {
-  const to = new Date()
-  const from = new Date()
-  from.setDate(from.getDate() - 30)
-  return {
-    from: from.toISOString().slice(0, 10),
-    to: to.toISOString().slice(0, 10),
-  }
-}
 
 const columns: Column<Absence>[] = [
   employeeTableColumn<Absence>({ sortable: true }),
@@ -48,10 +38,9 @@ const columns: Column<Absence>[] = [
 
 export default function AbsencesPage() {
   const [data, setData] = useState<Absence[]>([])
+  const [showAll, setShowAll] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [syncing, setSyncing] = useState(false)
   const [error, setError] = useState('')
-  const [syncMessage, setSyncMessage] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -69,55 +58,33 @@ export default function AbsencesPage() {
     void load()
   }, [load])
 
-  async function handleSync() {
-    setSyncing(true)
-    setSyncMessage('')
-    setError('')
-    try {
-      const range = last30DaysRange()
-      const res = await syncAbsences(range)
-      setSyncMessage(
-        `Synchronisation terminée : ${res.created} créée(s), ${res.updated} mise(s) à jour.`,
-      )
-      await load()
-    } catch (err) {
-      setError(err instanceof HttpError ? err.message : 'Synchronisation impossible')
-    } finally {
-      setSyncing(false)
-    }
-  }
+  const pending = data.filter((row) => !row.justified)
 
   return (
     <div>
       <PageHeader
         breadcrumbs={[{ label: 'Absences' }]}
         action={
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={syncing}
-              onClick={() => void handleSync()}
-              className={primaryBtnClass}
-            >
-              {syncing ? 'Synchronisation…' : 'Synchroniser (30 j)'}
-            </button>
-            <AddPageLink href="/absences/new" label="Ajouter une absence" />
-          </div>
+          <AddPageLink href="/absences/new" label="Ajouter une absence" />
         }
       />
       <ApiErrorBanner message={error} />
-      {syncMessage && (
-        <div className="mb-4 p-3 bg-teal-50 border border-teal-200 rounded-lg text-sm text-teal-700 dark:bg-teal-900/20 dark:border-teal-800 dark:text-teal-400">
-          {syncMessage}
-        </div>
-      )}
+      <label className="mb-3 inline-flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+        <input
+          type="checkbox"
+          checked={showAll}
+          onChange={(e) => setShowAll(e.target.checked)}
+          className="rounded border-slate-300 text-primary focus:ring-primary"
+        />
+        Afficher aussi les absences justifiées
+      </label>
       <DataTable
           loading={loading}
-          data={data}
+          data={showAll ? data : pending}
           columns={columns}
           entityLabel="absences"
           tableId="hs-absences-table"
-          emptyMessage="Aucune absence trouvée."
+          emptyMessage="Aucune absence à justifier."
           actions={(row) => (
             <ActionButtons
               viewHref={`/absences/${row.id}`}

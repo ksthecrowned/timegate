@@ -37,6 +37,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { DevicesModule } from './devices/devices.module';
 import { TrustedDevicesModule } from './trusted-devices/trusted-devices.module';
+import { ManagerScopeModule } from './manager/manager-scope.module';
 import { ManagerModule } from './manager/manager.module';
 import { PunchClaimsModule } from './punch-claims/punch-claims.module';
 import { AnomaliesModule } from './anomalies/anomalies.module';
@@ -98,6 +99,7 @@ import { AuditModule } from './audit/audit.module';
     DevicesModule,
     TrustedDevicesModule,
     ManagerModule,
+    ManagerScopeModule,
     PunchClaimsModule,
     AnomaliesModule,
     ClientMissionsModule,

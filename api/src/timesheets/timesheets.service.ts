@@ -15,6 +15,7 @@ import {
   TimeGateUserRole,
 } from '@prisma/client';
 import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { generateDocId } from '../common/utils/doc-id.util';
@@ -67,6 +68,7 @@ type ShiftWindow = {
 export class TimesheetsService {
   constructor(
     private prisma: PrismaService,
+    private managerScope: ManagerScopeService,
     private holidayCalendar: HolidayCalendarService,
     private punchWindows: PunchWindowService,
     private notifications: NotificationsService,
@@ -83,11 +85,14 @@ export class TimesheetsService {
       throw new BadRequestException('Période invalide : la date de début doit précéder la date de fin');
     }
 
+    const scopedEmployee = await this.managerScope.employeeFilter(user);
     const where: Prisma.TimeGateTimesheetDayWhereInput = {
       ...(companyId ? { companyId } : {}),
       ...(query.employeeId ? { employeeId: query.employeeId } : {}),
       ...(query.status ? { status: query.status } : {}),
-      ...(branchId ? { employee: { branchId } } : {}),
+      ...(branchId || scopedEmployee
+        ? { employee: { ...(branchId ? { branchId } : {}), ...(scopedEmployee ?? {}) } }
+        : {}),
       ...(query.from || query.to
         ? {
             workDate: {
@@ -366,6 +371,19 @@ export class TimesheetsService {
           },
         });
 
+        // Départ oublié : la durée estimée à la clôture tient tant qu'aucun départ n'est enregistré.
+        const flags = this.normalizeAnomalyFlags(existing?.anomalyFlags ?? null) ?? [];
+        if (
+          existing &&
+          flags.includes('CHECKOUT_INFERRED') &&
+          metrics.anomalyFlags?.flags.includes('UNCLOSED_CHECKIN')
+        ) {
+          metrics.workedMinutes = existing.workedMinutes;
+          metrics.breakMinutes = existing.breakMinutes;
+          metrics.status = TimeGateTimesheetDayStatus.REVIEW_REQUIRED;
+          metrics.anomalyFlags = { flags: [...new Set([...metrics.anomalyFlags.flags, 'CHECKOUT_INFERRED'])] };
+        }
+
         const metricsData = {
           workedMinutes: metrics.workedMinutes,
           breakMinutes: metrics.breakMinutes,
@@ -379,6 +397,7 @@ export class TimesheetsService {
             : Prisma.DbNull,
         };
 
+        const sheetId = existing?.id ?? generateDocId('TSD');
         if (existing) {
           await this.prisma.timeGateTimesheetDay.update({
             where: { id: existing.id },
@@ -388,7 +407,7 @@ export class TimesheetsService {
         } else {
           await this.prisma.timeGateTimesheetDay.create({
             data: {
-              id: generateDocId('TSD'),
+              id: sheetId,
               companyId: employee.companyId!,
               employeeId: employee.id,
               workDate: day,
@@ -396,6 +415,15 @@ export class TimesheetsService {
             },
           });
           created += 1;
+        }
+        if (!justifiedLate.has(dayKey)) {
+          await this.syncLateRecord({
+            companyId: employee.companyId!,
+            employeeId: employee.id,
+            recordDate: day,
+            timesheetDayId: sheetId,
+            latenessMinutes: metrics.lateMinutes,
+          });
         }
 
         const isPastDay = day < todayStart;
@@ -447,6 +475,40 @@ export class TimesheetsService {
       days: days.length,
       ruleVersion: RULE_VERSION,
     };
+  }
+
+  /** Tient la liste des retards à justifier au même niveau que la feuille de temps. */
+  private async syncLateRecord(late: {
+    companyId: string;
+    employeeId: string;
+    recordDate: Date;
+    timesheetDayId: string;
+    latenessMinutes: number;
+  }) {
+    const { employeeId, recordDate, timesheetDayId, latenessMinutes } = late;
+    if (latenessMinutes > 0) {
+      await this.prisma.timeGateLateRecord.upsert({
+        where: { employeeId_recordDate: { employeeId, recordDate } },
+        create: {
+          id: generateDocId('LATE'),
+          ...late,
+          recordAt: new Date(recordDate.getTime() + 9 * 3_600_000),
+        },
+        update: { latenessMinutes, timesheetDayId },
+      });
+      return;
+    }
+    // Retard disparu (arrivée corrigée) : on retire la ligne posée d'office, jamais une saisie ou un motif.
+    await this.prisma.timeGateLateRecord.deleteMany({
+      where: {
+        employeeId,
+        recordDate,
+        justified: false,
+        timesheetDayId: { not: null },
+        reason: null,
+        justificationFileUrl: null,
+      },
+    });
   }
 
   async override(id: string, dto: OverrideTimesheetDto, user: JwtUser) {
@@ -505,6 +567,16 @@ export class TimesheetsService {
         },
       }),
     ]);
+
+    if (dto.lateMinutes !== row.lateMinutes) {
+      await this.syncLateRecord({
+        companyId: row.companyId,
+        employeeId: row.employeeId,
+        recordDate: row.workDate,
+        timesheetDayId: id,
+        latenessMinutes: dto.lateMinutes,
+      });
+    }
 
     await this.auditTrail.record({
       userId: user.sub,

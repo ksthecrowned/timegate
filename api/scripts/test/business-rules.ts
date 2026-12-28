@@ -6,6 +6,8 @@ import { NestFactory } from '@nestjs/core'
 import { AppModule } from '../../dist/app.module.js'
 import { PrismaService } from '../../dist/prisma/prisma.service.js'
 import { TimesheetsService } from '../../dist/timesheets/timesheets.service.js'
+import { TimesheetAutoCalcService } from '../../dist/timesheets/timesheet-auto-calc.service.js'
+import { FindAttendanceDaysQueryDto } from '../../dist/attendance/dto/find-attendance-days-query.dto.js'
 import { AttendanceDaysService } from '../../dist/attendance/attendance-days.service.js'
 import { ExportAttendanceDaysQueryDto } from '../../dist/attendance/dto/export-attendance-days-query.dto.js'
 import { LeavesService } from '../../dist/leaves/leaves.service.js'
@@ -310,19 +312,21 @@ await group('Recalculer ne défait pas une décision', async () => {
   let e = await person(day.id)
   await punch(e.id, 'CHECK_IN', at(D, '08:25')); await punch(e.id, 'CHECK_OUT', at(D, '17:00'))
   check('Retard de 25 min avant justification', (await sheet(e.id, D)).retard, 25)
-  const record = await late.create({ employeeId: e.id, date: `${D}T09:00:00.000Z`, latenessMinutes: 25, justified: true } as never, user)
+  const record = await db.timeGateLateRecord.findFirstOrThrow({ where: { employeeId: e.id } })
+  await late.update(record.id, { justified: true } as never, user)
   check('Retard justifié : toujours 0 après « Recalculer »', (await sheet(e.id, D)).retard, 0)
   await late.update(record.id, { justified: false } as never, user)
   check('Justification retirée : le retard revient', (await sheet(e.id, D)).retard, 25)
 
   e = await person(day.id)
-  await punch(e.id, 'CHECK_IN', at(D, '08:00')); await sheet(e.id, D)
+  await punch(e.id, 'CHECK_IN', at(D, '08:20')); await sheet(e.id, D)
   const row = await db.timeGateTimesheetDay.findFirstOrThrow({ where: { employeeId: e.id } })
   await app.get(TimesheetsService).override(row.id, { workedMinutes: 420, lateMinutes: 0, reason: 'Corrigé' } as never, user)
+  check('Retard mis à 0 à la main : retiré de la liste à justifier', await db.timeGateLateRecord.count({ where: { employeeId: e.id } }), 0)
   check('Feuille corrigée à la main : gardée après « Recalculer »', (await sheet(e.id, D)).travail, 420)
   const claim = await db.timeGatePunchClaim.create({ data: { id: `T-CLM-${uid()}`, companyId: company.id, employeeId: e.id, workDate: new Date(`${D}T00:00:00Z`), type: 'MISSED_CHECKOUT', reason: 'Oubli' } })
   await app.get(PunchClaimsService).review(claim.id, { status: 'APPROVED', punchTime: '17:00' } as never, user)
-  check('… sauf si une réclamation est approuvée ensuite', (await sheet(e.id, D)).travail, 480)
+  check('… sauf si une réclamation est approuvée ensuite', (await sheet(e.id, D)).travail, 460)
 })
 
 await group('Préparation de la paie', async () => {
@@ -367,6 +371,42 @@ await group('Préparation de la paie', async () => {
   const plain = await run(11)
   check('Sans réglage : payées au taux normal, et signalé', [plain.line.overtimeAmount, (plain.line.explainJson as { missingRates: string[] }).missingRates], [26000, ['overtimeNext', 'night', 'restDay', 'holiday']])
   await db.timeGatePayrollRun.deleteMany({ where: { companyId: company.id, year: 2026, month: { in: [10, 11] } } })
+})
+
+await group('Calcul automatique, sans « Recalculer »', async () => {
+  const auto = app.get(TimesheetAutoCalcService)
+  const late = (id: string) => db.timeGateLateRecord.findFirst({ where: { employeeId: id } }).then((r) => r?.latenessMinutes ?? null)
+  const row = (id: string) => db.timeGateTimesheetDay.findFirst({ where: { employeeId: id, workDate: new Date(`${D}T00:00:00Z`) } })
+  const e = await person(day.id)
+  const arrival = await punch(e.id, 'CHECK_IN', at(D, '08:40'))
+  await punch(e.id, 'CHECK_OUT', at(D, '17:00'))
+  await auto.refreshAfterPunches()
+  check('Heures et retard calculés après un passage', [(await row(e.id))?.workedMinutes, await late(e.id)], [440, 40])
+
+  await db.attendance.create({ data: { id: `T-ATT-${uid()}`, employeeId: e.id, employeeName: e.id, companyId: company.id, attendanceDate: new Date(`${D}T00:00:00Z`), status: 'PRESENT' } })
+  const list = await app.get(AttendanceDaysService).findAll(Object.assign(new FindAttendanceDaysQueryDto(), { employeeId: e.id }), user)
+  const shown = list.data[0]
+  check('Le registre montre arrivée, départ, heures et retard', [shown.arrival, shown.departure, shown.workedMinutes, shown.lateMinutes], ['08:40', '17:00', 440, 40])
+
+  await db.timeGateAttendanceEvent.update({ where: { id: arrival.id }, data: { occurredAt: at(D, '08:00') } })
+  await auto.refreshAfterPunches()
+  check('Arrivée corrigée : le retard disparaît de la liste', await late(e.id), null)
+
+  const f = await person(day.id)
+  await punch(f.id, 'CHECK_IN', at(D, '08:00'))
+  await db.timeGateTimesheetDay.create({ data: { id: `T-TSD-${uid()}`, companyId: company.id, employeeId: f.id, workDate: new Date(`${D}T00:00:00Z`), workedMinutes: 480, breakMinutes: 60, status: 'REVIEW_REQUIRED', anomalyFlags: ['UNCLOSED_CHECKIN', 'CHECKOUT_INFERRED'] } })
+  await auto.refreshAfterPunches()
+  check('Départ oublié : la durée estimée et la demande de validation restent', [(await row(f.id))?.workedMinutes, (await row(f.id))?.status], [480, 'REVIEW_REQUIRED'])
+  await punch(f.id, 'CHECK_OUT', at(D, '16:00'))
+  await auto.refreshAfterPunches()
+  check('Le vrai départ remplace l’estimation', (await row(f.id))?.workedMinutes, 420)
+
+  const g = await person(day.id)
+  await db.employee.update({ where: { id: g.id }, data: { createdAt: new Date('2026-01-01') } })
+  await punch(g.id, 'CHECK_IN', at(D, '08:00'))
+  await punch(g.id, 'CHECK_OUT', at(D, '17:00'))
+  await auto.closeFinishedDays(at('2026-12-15', '02:00'))
+  check('Journée finie sans calcul : rattrapée', (await row(g.id))?.status, 'CLOSED')
 })
 
 console.log(failed ? `\n${failed} écart(s)` : '\nToutes les règles sont respectées')

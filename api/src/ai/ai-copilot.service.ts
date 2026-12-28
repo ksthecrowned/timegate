@@ -18,12 +18,13 @@ import type {
 } from './ai.types';
 import { CloudflareAiService } from './cloudflare-ai.service';
 
-const SYSTEM_PROMPT = `Tu es TimeGate Copilot, assistant RH pour managers.
+const SYSTEM_PROMPT = `Tu es l'assistant IA de TimeGate, au service des responsables et des RH.
 Règles:
 - Réponds en français, de façon concise et professionnelle.
 - Ne jamais inventer de chiffres: utilise uniquement les données des outils.
-- Tu ne peux pas approuver de congés ni modifier des données (read-only).
-- Si la question est hors périmètre, indique ce que tu peux faire (présences, retards, validations, kiosks, heures sup).
+- Tu ne peux ni approuver un congé ni modifier une donnée : indique la page où le faire.
+- N'écris jamais un code technique (PRESENT, LATE…) ni une durée en minutes au-delà d'une heure : écris « présent », « pas encore arrivé », « 2 h 05 ».
+- Si la question est hors périmètre, indique ce que tu peux faire (présences, retards, validations, bornes, heures sup, recherche d'une personne ou d'un site).
 - Réponds UNIQUEMENT en JSON valide sans markdown:
   {"action":"tool","tool":"nom_outil","arguments":{...}}
   ou {"action":"answer","text":"...","sources":[{"label":"...","href":"..."}]}`;
@@ -69,7 +70,7 @@ export class AiCopilotService {
     const allSources: CopilotSource[] = [];
 
     let llmMessages: CopilotChatMessage[] = [
-      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'system', content: `${SYSTEM_PROMPT}\nNous sommes le ${await this.tools.today(user)} (AAAA-MM-JJ).` },
       ...history.filter((m) => m.role === 'user' || m.role === 'assistant'),
     ];
 
@@ -97,8 +98,7 @@ export class AiCopilotService {
           { role: 'tool', content: JSON.stringify(data) },
         ];
         if (rounds >= this.maxToolRounds) {
-          finalText = this.synthesizeFromToolData(action.tool, data, sources);
-          break;
+          finalText = await this.writeAnswer(message, llmMessages, user);
         }
         continue;
       }
@@ -166,6 +166,29 @@ export class AiCopilotService {
     return this.quota.getUsageHistory(companyId);
   }
 
+  /** Outils épuisés : le modèle rédige avec ce qu'il a lu. Vide s'il échoue, et le résumé fixe prend le relais. */
+  private async writeAnswer(message: string, messages: CopilotChatMessage[], user: JwtUser) {
+    try {
+      const action = await this.resolveAction(
+        message,
+        [
+          ...messages,
+          {
+            role: 'user',
+            content:
+              'Tu as assez de données. Réponds maintenant à ma question avec {"action":"answer","text":"..."}, sans appeler d’outil.',
+          },
+        ],
+        [],
+        user,
+      );
+      return action.action === 'answer' ? action.text : '';
+    } catch (error) {
+      this.logger.warn(`Rédaction impossible : ${error instanceof Error ? error.message : error}`);
+      return '';
+    }
+  }
+
   private async resolveAction(
     originalMessage: string,
     messages: CopilotChatMessage[],
@@ -225,7 +248,7 @@ export class AiCopilotService {
       }
       case 'get_manager_inbox': {
         const counts = payload.counts as { total?: number };
-        return `Il y a ${counts?.total ?? 0} élément(s) en attente de validation. Consultez la boîte de réception manager.`;
+        return `Il y a ${counts?.total ?? 0} élément(s) en attente de validation. Ouvrez « À traiter ».`;
       }
       case 'get_kiosk_status': {
         const total = payload.total as number;

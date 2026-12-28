@@ -67,7 +67,7 @@ export function TeamSummaryCard({
     <button
       type="button"
       onClick={onClick}
-      className={`group relative overflow-hidden rounded-xl border bg-surface-card p-3.5 text-left shadow-sm transition-all dark:bg-surface-card-dark ${
+      className={`group relative h-full w-full overflow-hidden rounded-xl border bg-surface-card p-3.5 text-left shadow-sm transition-all dark:bg-surface-card-dark ${
         active
           ? 'border-primary/40 ring-2 ring-primary/25'
           : 'border-slate-200/80 hover:border-primary/25 dark:border-border-dark'

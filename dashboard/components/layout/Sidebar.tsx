@@ -2,125 +2,21 @@
 
 import OrgLogo from '@/components/brand/OrgLogo'
 import SidebarProfileMenu from '@/components/layout/SidebarProfileMenu'
-import { getNavSectionsForRole, type NavItem } from '@/lib/navigation'
+import { findNavEntry, getNavSectionsForRole } from '@/lib/navigation'
 import type { TimeGateRole } from '@/lib/timegate/types'
 import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
 
 const LINK_IDLE =
   'flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-slate-600 rounded-lg hover:bg-primary/10 hover:text-primary focus:outline-none focus:bg-primary/10 focus:text-primary dark:text-slate-300 dark:hover:bg-primary/15 dark:hover:text-accent dark:focus:text-accent line-clamp-1'
 const LINK_ACTIVE =
   'flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-primary font-semibold rounded-lg bg-primary/5 focus:outline-none dark:bg-primary/10 dark:text-accent line-clamp-1'
-const TOGGLE_IDLE =
-  'hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-slate-600 rounded-lg hover:bg-primary/10 hover:text-primary focus:outline-none dark:text-slate-300 dark:hover:bg-primary/15 dark:hover:text-accent line-clamp-1'
-const TOGGLE_ACTIVE =
-  'hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-primary font-semibold rounded-lg bg-primary/5 focus:outline-none dark:bg-primary/10 dark:text-accent line-clamp-1'
-
-function AccordionItem({ item, depth = 0 }: { item: NavItem; depth?: number }) {
-  const pathname = usePathname()
-
-  const isHrefActive = (href?: string): boolean => {
-    if (!href) return false
-    if (href === '/') return pathname === '/'
-    return pathname === href || pathname.startsWith(`${href}/`)
-  }
-
-  const hasActiveChild = (navItem: NavItem): boolean => {
-    if (isHrefActive(navItem.href)) return true
-    if (navItem.children?.length) return navItem.children.some((child) => hasActiveChild(child))
-    return false
-  }
-
-  const isActive = item.href ? isHrefActive(item.href) : hasActiveChild(item)
-  const [open, setOpen] = useState(isActive)
-
-  useEffect(() => {
-    if (isActive) setOpen(true)
-  }, [isActive])
-
-  if (item.href && !item.children) {
-    return (
-      <li>
-        <Link href={item.href} className={isActive ? LINK_ACTIVE : LINK_IDLE}>
-          {item.faIcon && <i className={`${item.faIcon} shrink-0 size-4`} />}
-          {item.label}
-        </Link>
-      </li>
-    )
-  }
-
-  const isLeafParent = item.children?.every((c) => !c.children)
-
-  return (
-    <li className="hs-accordion">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className={isActive ? TOGGLE_ACTIVE : TOGGLE_IDLE}
-        aria-expanded={open}
-      >
-        {item.faIcon && <i className={`${item.faIcon} shrink-0 size-4`} />}
-        {item.label}
-        <svg
-          className={`ms-auto size-4 ${open ? 'block' : 'hidden'}`}
-          xmlns="http://www.w3.org/2000/svg"
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-        >
-          <path d="m18 15-6-6-6 6" />
-        </svg>
-        <svg
-          className={`ms-auto size-4 ${open ? 'hidden' : 'block'}`}
-          xmlns="http://www.w3.org/2000/svg"
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
-
-      {open && (
-        <div className="hs-accordion-content w-full overflow-hidden transition-[height] duration-300">
-          {isLeafParent ? (
-            <ul className="marker:text-neutral-400/80 list-disc ps-8 space-y-2 pt-1">
-              {item.children?.map((child, i) => (
-                <li key={i}>
-                  <Link
-                    href={child.href ?? '#'}
-                    className={isHrefActive(child.href) ? LINK_ACTIVE : LINK_IDLE}
-                  >
-                    {child.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <ul className={`hs-accordion-group ${depth === 0 ? 'ps-8' : 'ps-6'} pt-1 space-y-1`}>
-              {item.children?.map((child, i) => (
-                <AccordionItem key={i} item={child} depth={depth + 1} />
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </li>
-  )
-}
-
 export default function Sidebar() {
   const { data: session } = useSession()
   const role = session?.user?.role as TimeGateRole | undefined
   const navSections = getNavSectionsForRole(role)
+  const current = findNavEntry(usePathname(), navSections)?.item
 
   return (
     <div
@@ -129,7 +25,7 @@ export default function Sidebar() {
       className="hs-overlay [--auto-close:lg] hs-overlay-open:translate-x-0 -translate-x-full transition-all duration-300 transform w-[260px] h-full hidden fixed inset-y-0 start-0 z-60 bg-surface-card border-e border-slate-200/80 lg:block lg:translate-x-0 lg:end-auto lg:bottom-0 dark:bg-surface-card-dark dark:border-border-dark"
       role="dialog"
       tabIndex={-1}
-      aria-label="Sidebar"
+      aria-label="Menu"
     >
       <div className="relative flex flex-col h-full max-h-full">
         <div className="mx-3 mt-3 mb-2 rounded-xl">
@@ -150,8 +46,16 @@ export default function Sidebar() {
                   <li className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-500 py-3">
                     {section.title}
                   </li>
-                  {section.items.map((item, ii) => (
-                    <AccordionItem key={ii} item={item} depth={0} />
+                  {section.items.map((item) => (
+                    <li key={item.label}>
+                      <Link
+                        href={item.tabs[0].href}
+                        className={item === current ? LINK_ACTIVE : LINK_IDLE}
+                      >
+                        <i className={`${item.faIcon} shrink-0 size-4`} aria-hidden />
+                        {item.label}
+                      </Link>
+                    </li>
                   ))}
                 </span>
               ))}

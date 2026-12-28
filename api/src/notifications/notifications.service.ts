@@ -431,7 +431,7 @@ export class NotificationsService {
         type: TimeGateNotificationType.PUNCH_LATE,
         title: 'Retard signalé',
         body: `${params.employeeName} a pointé en retard à ${timeLabel}.`,
-        meta: { employeeId: params.employeeId, branchId: params.branchId, href: '/manager/team?status=LATE' },
+        meta: { employeeId: params.employeeId, branchId: params.branchId, href: '/?status=LATE' },
         dedupeKey: `late:${dedupeBase}`,
       });
 
@@ -498,7 +498,7 @@ export class NotificationsService {
       meta: {
         employeeId: params.employeeId,
         recordDate: dateLabel,
-        href: '/manager/team?status=ABSENT',
+        href: '/?status=ABSENT',
       },
       dedupeKey: `absence:${params.employeeId}:${dateLabel}`,
     });
@@ -521,7 +521,7 @@ export class NotificationsService {
       meta: {
         employeeId: params.employeeId,
         workDate: params.workDate,
-        href: '/manager/team?status=LATE',
+        href: '/?status=LATE',
       },
       dedupeKey: `shift-start-missing:${params.employeeId}:${params.workDate}`,
     });
@@ -593,7 +593,7 @@ export class NotificationsService {
       meta: {
         openCount: params.openCount,
         dayKey: params.dayKey,
-        href: '/anomalies',
+        href: '/manager/inbox',
       },
       dedupeKey: `anomaly-before-payroll:${params.companyId}:${params.dayKey}`,
     });

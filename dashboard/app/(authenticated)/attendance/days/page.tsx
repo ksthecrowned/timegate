@@ -21,11 +21,14 @@ import {
 } from '@/lib/timegate/attendance'
 import { listBranches } from '@/lib/timegate/branches'
 import { lastNDaysRange } from '@/lib/timegate/period-range'
+import { formatMinutes, recalculateTimesheets } from '@/lib/timegate/timesheets'
 import type { AttendanceDay } from '@/lib/timegate/types'
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 const defaultRange = lastNDaysRange(30)
+
+const duration = (minutes?: number | null) => (minutes ? formatMinutes(minutes) : '—')
 
 const columns: Column<AttendanceDay>[] = [
   employeeTableColumn<AttendanceDay>({
@@ -37,17 +40,43 @@ const columns: Column<AttendanceDay>[] = [
     label: 'Statut',
     filterable: true,
     filterPlaceholder: 'statut',
-    render: (v) => <StatusBadge status={attendanceStatusLabel(v as string)} />,
+    render: (v, row) => (
+      <span className="inline-flex items-center gap-2">
+        <StatusBadge status={attendanceStatusLabel(v as string)} />
+        {row.leaveType ? (
+          <span className="text-xs text-slate-500">{row.leaveType.leaveTypeName}</span>
+        ) : null}
+        {row.timesheetStatus === 'REVIEW_REQUIRED' ? <StatusBadge status="À valider" /> : null}
+      </span>
+    ),
+  },
+  { key: 'arrival', label: 'Arrivée', sortable: true, render: (_, row) => row.arrival ?? '—' },
+  { key: 'departure', label: 'Départ', sortable: true, render: (_, row) => row.departure ?? '—' },
+  { key: 'breakMinutes', label: 'Pause', render: (_, row) => duration(row.breakMinutes) },
+  {
+    key: 'workedMinutes',
+    label: 'Heures',
+    sortable: true,
+    render: (_, row) =>
+      row.workedMinutes && row.timesheetId ? (
+        <Link href={`/timesheets/${row.timesheetId}`} className="text-primary hover:underline">
+          {formatMinutes(row.workedMinutes)}
+        </Link>
+      ) : (
+        '—'
+      ),
   },
   {
-    key: 'shift',
-    label: 'Horaire',
-    render: (_, row) => row.shift?.name ?? '—',
+    key: 'lateMinutes',
+    label: 'Retard',
+    sortable: true,
+    render: (_, row) => duration(row.lateMinutes),
   },
   {
-    key: 'leaveType',
-    label: 'Type congé',
-    render: (_, row) => row.leaveType?.leaveTypeName ?? '—',
+    key: 'overtimeMinutes',
+    label: 'Heures sup.',
+    sortable: true,
+    render: (_, row) => duration(row.overtimeMinutes),
   },
 ]
 
@@ -107,12 +136,13 @@ export default function AttendanceDaysPage() {
     setError('')
     setSuccess('')
     try {
-      const res = await recalculateAttendanceDays({
-        from,
-        to,
-        ...(branchId ? { branchId } : {}),
-      })
-      setSuccess(`Recalcul terminé : ${res.created} créé(s), ${res.updated} mis à jour.`)
+      const sheets = await recalculateTimesheets(queryParams)
+      await recalculateAttendanceDays(queryParams)
+      setSuccess(
+        `Heures et présences recalculées sur ${sheets.days} jour(s).${
+          sheets.kept ? ` ${sheets.kept} journée(s) corrigée(s) à la main, gardée(s) telles quelles.` : ''
+        }`,
+      )
       await load()
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Recalcul impossible.')
@@ -124,7 +154,7 @@ export default function AttendanceDaysPage() {
   return (
     <div className="space-y-4" data-tour="attendance-days">
       <PageHeader
-        breadcrumbs={[{ label: 'Présence' }, { label: 'Registre de présence' }]}
+        breadcrumbs={[{ label: 'Présence' }, { label: 'Journées' }]}
         action={
           <button
             type="button"
@@ -190,9 +220,6 @@ export default function AttendanceDaysPage() {
             {data.length} journée{data.length === 1 ? '' : 's'}
             {loading ? <span className="text-slate-400"> · Chargement…</span> : null}
           </p>
-          <Link href="/attendance/events" className="text-sm text-primary hover:underline">
-            Voir les événements de pointage
-          </Link>
         </div>
       </div>
 

@@ -28,15 +28,15 @@ function CrumbSeparator() {
 
 export default function PageHeader({ breadcrumbs, action }: PageHeaderProps) {
   const crumbs = breadcrumbs ?? []
-  const pageTitle = crumbs.length > 0 ? crumbs[crumbs.length - 1]?.label : 'Tableau de bord'
+  const pageTitle = crumbs.length > 0 ? crumbs[crumbs.length - 1]?.label : "Aujourd'hui"
   const trail = crumbs.length > 1 ? crumbs.slice(0, -1) : []
 
   return (
     <div className="mb-5 rounded-xl border border-slate-200/80 bg-surface-card px-4 py-3 shadow-xs dark:border-border-dark dark:bg-surface-card-dark md:px-5 md:py-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <ol className="flex min-w-0 items-center whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
-            <li className="inline-flex items-center">
+          <ol className="flex min-w-0 flex-wrap items-center gap-y-1 text-sm text-slate-500 dark:text-slate-400">
+            <li className="hidden items-center md:inline-flex">
               <Link
                 href="/"
                 className="inline-flex items-center rounded-md px-1.5 py-0.5 hover:bg-primary/10 hover:text-primary focus:outline-none focus:text-primary dark:hover:bg-primary/15 dark:hover:text-teal-300 dark:focus:text-teal-300"
@@ -57,12 +57,12 @@ export default function PageHeader({ breadcrumbs, action }: PageHeaderProps) {
                   />
                   <path strokeLinecap="round" strokeLinejoin="round" d="m12 12 3.5-3.5" />
                 </svg>
-                Tableau de bord
+                Aujourd&apos;hui
               </Link>
               <CrumbSeparator />
             </li>
             {trail.map((b, i) => (
-              <li key={`${b.label}-${i}`} className="inline-flex items-center">
+              <li key={`${b.label}-${i}`} className="hidden items-center md:inline-flex">
                 <Link
                   href={b.href ?? '#'}
                   className="inline-flex items-center rounded-md px-1.5 py-0.5 hover:bg-primary/10 hover:text-primary focus:outline-none focus:text-primary dark:hover:bg-primary/15 dark:hover:text-teal-300 dark:focus:text-teal-300"
@@ -81,7 +81,7 @@ export default function PageHeader({ breadcrumbs, action }: PageHeaderProps) {
           </ol>
         </div>
 
-        {action ? <div className="shrink-0">{action}</div> : null}
+        {action ? <div className="max-w-full">{action}</div> : null}
       </div>
     </div>
   )

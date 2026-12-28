@@ -98,12 +98,12 @@ export default function PunchClaimDetailPage() {
       <PageHeader
         breadcrumbs={[
           { label: 'Équipe', href: '/manager/inbox' },
-          { label: 'Boîte de réception', href: '/manager/inbox' },
+          { label: 'À traiter', href: '/manager/inbox' },
           { label: 'Réclamation' },
         ]}
         action={
           <Link href="/manager/inbox" className={primaryBtnClass}>
-            Retour à la boîte de réception
+            Retour à la liste
           </Link>
         }
       />

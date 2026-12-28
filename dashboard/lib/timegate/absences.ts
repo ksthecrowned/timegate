@@ -10,14 +10,6 @@ export type AbsencePayload = {
   justificationFileUrl?: string
 }
 
-export type SyncRecordsPayload = {
-  from: string
-  to: string
-  employeeId?: string
-  branchId?: string
-  companyId?: string
-}
-
 export function listAbsences(params?: {
   page?: number
   limit?: number
@@ -45,9 +37,3 @@ export function deleteAbsence(id: string) {
   return http.delete<{ id: string; deleted: boolean }>(`/absences/${id}`)
 }
 
-export function syncAbsences(body: SyncRecordsPayload) {
-  return http.post<{ processed: number; created: number; updated: number; source: string }>(
-    '/absences/sync',
-    body,
-  )
-}

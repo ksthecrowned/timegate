@@ -1,24 +1,25 @@
 'use client'
 
 import InboxApprovalsPanel from '@/components/manager/InboxApprovalsPanel'
+import InboxHistoryPanel from '@/components/manager/InboxHistoryPanel'
 import InboxMessagesPanel from '@/components/manager/InboxMessagesPanel'
-import { secondaryBtnClass } from '@/components/timegate/ui'
 import { isModuleEnabled } from '@/lib/modules'
 import PageHeader from '@/components/ui/PageHeader'
-import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useMemo } from 'react'
 
-type InboxView = 'approvals' | 'messages'
+type InboxView = 'approvals' | 'history' | 'messages'
 
 const VIEWS: Array<{ key: InboxView; label: string; icon: string }> = [
   { key: 'approvals', label: 'À traiter', icon: 'fa-inbox' },
+  { key: 'history', label: 'Historique', icon: 'fa-clock-rotate-left' },
   ...(isModuleEnabled('messages')
     ? [{ key: 'messages' as const, label: 'Messagerie', icon: 'fa-comments' }]
     : []),
 ]
 
 function parseView(raw: string | null): InboxView {
+  if (raw === 'history') return raw
   return raw === 'messages' && isModuleEnabled('messages') ? 'messages' : 'approvals'
 }
 
@@ -47,20 +48,13 @@ export default function ManagerInboxView() {
     <div data-tour="manager-inbox">
       <PageHeader
         breadcrumbs={[
-          { label: 'Équipe', href: '/' },
           { label: isModuleEnabled('messages') ? 'À traiter & messages' : 'À traiter' },
         ]}
-        action={
-          <Link href="/manager/team" className={secondaryBtnClass}>
-            <i className="fa-solid fa-users" />
-            Équipe du jour
-          </Link>
-        }
       />
 
       <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-surface-card shadow-sm dark:border-border-dark dark:bg-surface-card-dark">
         <div className="border-b border-slate-200/80 dark:border-border-dark">
-          <nav className="flex gap-0 px-1" role="tablist" aria-label="Sections de la boîte de réception">
+          <nav className="flex gap-0 px-1" role="tablist" aria-label="Sections">
             {VIEWS.map((v) => {
               const active = view === v.key
               return (
@@ -84,7 +78,13 @@ export default function ManagerInboxView() {
           </nav>
         </div>
 
-        {view === 'approvals' ? <InboxApprovalsPanel /> : <InboxMessagesPanel />}
+        {view === 'approvals' ? (
+          <InboxApprovalsPanel />
+        ) : view === 'history' ? (
+          <InboxHistoryPanel />
+        ) : (
+          <InboxMessagesPanel />
+        )}
       </div>
     </div>
   )

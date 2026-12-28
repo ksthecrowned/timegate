@@ -13,6 +13,7 @@ import {
   TimeGateUserRole,
 } from '@prisma/client';
 import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { generateDocId } from '../common/utils/doc-id.util';
@@ -55,10 +56,22 @@ const minutesLabel = (total: number) =>
 import { createHash } from 'crypto';
 import { PunchWindowService } from './punch-window.service';
 
+type DayDetails = {
+  arrival: string | null;
+  departure: string | null;
+  timesheetId: string | null;
+  timesheetStatus: string | null;
+  workedMinutes: number | null;
+  breakMinutes: number | null;
+  lateMinutes: number | null;
+  overtimeMinutes: number | null;
+};
+
 @Injectable()
 export class AttendanceDaysService {
   constructor(
     private prisma: PrismaService,
+    private managerScope: ManagerScopeService,
     private holidayCalendar: HolidayCalendarService,
     private punchWindows: PunchWindowService,
   ) {}
@@ -73,9 +86,12 @@ export class AttendanceDaysService {
       throw new BadRequestException('Période invalide : la date de début doit précéder la date de fin');
     }
 
+    const scopedEmployee = await this.managerScope.employeeFilter(user);
     const where: Prisma.AttendanceWhereInput = {
       ...(companyId ? { companyId } : {}),
-      ...(branchId ? { employee: { branchId } } : {}),
+      ...(branchId || scopedEmployee
+        ? { employee: { ...(branchId ? { branchId } : {}), ...(scopedEmployee ?? {}) } }
+        : {}),
       ...(query.employeeId ? { employeeId: query.employeeId } : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(query.date ? { attendanceDate: this.toDateOnly(query.date) } : {}),
@@ -101,13 +117,18 @@ export class AttendanceDaysService {
           },
           leaveType: { select: { id: true, leaveTypeName: true } },
           shift: { select: { id: true, shiftName: true, startTime: true, endTime: true } },
+          checkins: { select: { logType: true, time: true }, orderBy: { time: 'asc' } },
         },
       }),
       this.prisma.attendance.count({ where }),
     ]);
+    const details = await this.loadDayDetails(items);
 
     return {
-      data: items.map((row) => this.toDayShape(row)),
+      data: items.map(({ checkins: _, ...row }) => ({
+        ...this.toDayShape(row),
+        ...details.get(row.id)!,
+      })),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -124,7 +145,7 @@ export class AttendanceDaysService {
             select: { name: true, timeZone: true },
           })
         : null;
-      const pdfRows = await this.toRegisterRows(items, companyId);
+      const pdfRows = await this.toRegisterRows(items);
       const generatedAtIso = new Date().toISOString();
       const legalDigestSha256 = createHash('sha256')
         .update(
@@ -170,7 +191,7 @@ export class AttendanceDaysService {
     }
 
     return this.toCsvResponse(
-      await this.toRegisterRows(items, this.resolveCompanyFilter(user)),
+      await this.toRegisterRows(items),
       query,
     );
   }
@@ -190,9 +211,12 @@ export class AttendanceDaysService {
     const companyId = this.resolveCompanyFilter(user);
     const branchId = query.resolvedBranchId();
 
+    const scopedEmployee = await this.managerScope.employeeFilter(user);
     const where: Prisma.AttendanceWhereInput = {
       ...(companyId ? { companyId } : {}),
-      ...(branchId ? { employee: { branchId } } : {}),
+      ...(branchId || scopedEmployee
+        ? { employee: { ...(branchId ? { branchId } : {}), ...(scopedEmployee ?? {}) } }
+        : {}),
       ...(query.employeeId ? { employeeId: query.employeeId } : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(query.date ? { attendanceDate: this.toDateOnly(query.date) } : {}),
@@ -219,15 +243,20 @@ export class AttendanceDaysService {
     });
   }
 
-  /** Lignes du registre : arrivée, départ et heures, à l'heure locale de l'entreprise. */
-  private async toRegisterRows(
-    items: Awaited<ReturnType<AttendanceDaysService['fetchExportRows']>>,
-    companyId?: string,
-  ): Promise<AttendancePdfRow[]> {
-    if (items.length === 0) return [];
+  /** Arrivée et départ (heure du site de l'employé), et feuille de temps, de chaque journée. */
+  private async loadDayDetails(
+    items: Array<{
+      id: string;
+      employeeId: string;
+      attendanceDate: Date;
+      checkins: Array<{ logType: string; time: Date }>;
+    }>,
+  ): Promise<Map<string, DayDetails>> {
+    if (items.length === 0) return new Map();
     const employeeIds = [...new Set(items.map((row) => row.employeeId))];
-    const first = items[0].attendanceDate;
-    const last = items[items.length - 1].attendanceDate;
+    const dates = items.map((row) => row.attendanceDate.getTime());
+    const first = new Date(Math.min(...dates));
+    const last = new Date(Math.max(...dates));
     const [employees, events, timesheets] = await Promise.all([
       this.prisma.employee.findMany({
         where: { id: { in: employeeIds } },
@@ -245,7 +274,16 @@ export class AttendanceDaysService {
       }),
       this.prisma.timeGateTimesheetDay.findMany({
         where: { employeeId: { in: employeeIds }, workDate: { gte: first, lte: last } },
-        select: { employeeId: true, workDate: true, workedMinutes: true, lateMinutes: true },
+        select: {
+          id: true,
+          employeeId: true,
+          workDate: true,
+          workedMinutes: true,
+          breakMinutes: true,
+          lateMinutes: true,
+          overtimeMinutes: true,
+          status: true,
+        },
       }),
     ]);
     // Chaque ligne se lit à l'heure du site de l'employé.
@@ -257,7 +295,7 @@ export class AttendanceDaysService {
       ]),
     );
     const time = (employeeId: string, date?: Date) =>
-      date ? clocks.get(zones.get(employeeId)!)!.format(date) : '';
+      date ? clocks.get(zones.get(employeeId)!)!.format(date) : null;
     const key = (employeeId: string | null, date: string) => `${employeeId}|${date}`;
 
     const eventsByDay = new Map<string, typeof events>();
@@ -271,26 +309,52 @@ export class AttendanceDaysService {
       timesheets.map((sheet) => [key(sheet.employeeId, sheet.workDate.toISOString().slice(0, 10)), sheet]),
     );
 
+    return new Map(
+      items.map((row) => {
+        const k = key(row.employeeId, row.attendanceDate.toISOString().slice(0, 10));
+        // Les passages déjà rattachés à la journée couvrent aussi les postes de nuit.
+        const linked = row.checkins.map((c) => ({ entry: c.logType === 'IN', at: c.time }));
+        const dayEvents = (eventsByDay.get(k) ?? []).map((e) => ({
+          entry: e.type === 'CHECK_IN',
+          at: e.occurredAt,
+        }));
+        const punches = [true, false].flatMap((entry) => {
+          const own = linked.filter((p) => p.entry === entry);
+          return own.length ? own : dayEvents.filter((p) => p.entry === entry);
+        });
+        const sheet = sheetByDay.get(k);
+        return [
+          row.id,
+          {
+            arrival: time(row.employeeId, punches.find((p) => p.entry)?.at),
+            departure: time(row.employeeId, punches.filter((p) => !p.entry).at(-1)?.at),
+            timesheetId: sheet?.id ?? null,
+            timesheetStatus: sheet?.status ?? null,
+            workedMinutes: sheet?.workedMinutes ?? null,
+            breakMinutes: sheet?.breakMinutes ?? null,
+            lateMinutes: sheet?.lateMinutes ?? null,
+            overtimeMinutes: sheet?.overtimeMinutes ?? null,
+          },
+        ];
+      }),
+    );
+  }
+
+  private async toRegisterRows(
+    items: Awaited<ReturnType<AttendanceDaysService['fetchExportRows']>>,
+  ): Promise<AttendancePdfRow[]> {
+    const details = await this.loadDayDetails(items);
     return items.map((row) => {
-      const date = row.attendanceDate.toISOString().slice(0, 10);
-      const k = key(row.employeeId, date);
-      // Les passages déjà rattachés à la journée couvrent aussi les postes de nuit.
-      const linked = row.checkins.map((c) => ({ entry: c.logType === 'IN', at: c.time }));
-      const events = (eventsByDay.get(k) ?? []).map((e) => ({ entry: e.type === 'CHECK_IN', at: e.occurredAt }));
-      const punches = [true, false].flatMap((entry) => {
-        const own = linked.filter((p) => p.entry === entry);
-        return own.length ? own : events.filter((p) => p.entry === entry);
-      });
-      const sheet = sheetByDay.get(k);
+      const day = details.get(row.id)!;
       return {
-        date: date.split('-').reverse().join('/'),
+        date: row.attendanceDate.toISOString().slice(0, 10).split('-').reverse().join('/'),
         employeeName: [row.employee?.firstName, row.employee?.lastName].filter(Boolean).join(' '),
         branch: row.employee?.branch?.branchName ?? '',
         status: ATTENDANCE_STATUS_LABELS[row.status] ?? row.status,
-        arrival: time(row.employeeId, punches.find((p) => p.entry)?.at),
-        departure: time(row.employeeId, punches.filter((p) => !p.entry).at(-1)?.at),
-        worked: sheet?.workedMinutes ? minutesLabel(sheet.workedMinutes) : '',
-        late: sheet?.lateMinutes ? minutesLabel(sheet.lateMinutes) : '',
+        arrival: day.arrival ?? '',
+        departure: day.departure ?? '',
+        worked: day.workedMinutes ? minutesLabel(day.workedMinutes) : '',
+        late: day.lateMinutes ? minutesLabel(day.lateMinutes) : '',
         shift: row.shift?.shiftName ?? '',
         leaveType: row.leaveType?.leaveTypeName ?? '',
       };

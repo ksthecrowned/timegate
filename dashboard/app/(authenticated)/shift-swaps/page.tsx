@@ -136,7 +136,7 @@ export default function ShiftSwapsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/manager/inbox" className={secondaryBtnClass}>
               <i className="fa-solid fa-inbox" />
-              Boîte de réception
+              À traiter
             </Link>
             <AddPageLink href="/shift-swaps/new" label="Nouvelle demande" />
           </div>

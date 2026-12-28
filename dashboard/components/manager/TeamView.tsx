@@ -4,10 +4,9 @@ import {
   TEAM_STATUS_STYLES,
   TeamSummaryCard,
 } from '@/components/manager/TeamSummaryCard'
-import { ApiErrorBanner, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
+import { ApiErrorBanner } from '@/components/timegate/ui'
 import { DateField, SelectSearch } from '@/components/ui/FormField'
 import IconMenuDropdown from '@/components/ui/IconMenuDropdown'
-import PageHeader from '@/components/ui/PageHeader'
 import type { SelectOption } from '@/components/ui/select-search-types'
 import { HttpError } from '@/lib/http'
 import { findOption, toSelectOptions } from '@/lib/select-options'
@@ -21,7 +20,7 @@ import {
 import { formatMinutes } from '@/lib/timegate/timesheets'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 function isoTodayLocal(): string {
   const d = new Date()
@@ -94,15 +93,8 @@ type SummaryCardDef = {
   accent: string
 }
 
-export default function ManagerTeamPage() {
-  return (
-    <Suspense fallback={<p className="text-sm text-slate-500">Chargement…</p>}>
-      <ManagerTeamView />
-    </Suspense>
-  )
-}
-
-function ManagerTeamView() {
+/** Présence d'une journée. `aside` se place à côté de la liste. */
+export default function TeamView({ aside, refreshKey = 0 }: { aside?: ReactNode; refreshKey?: number }) {
   const today = useMemo(() => isoTodayLocal(), [])
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -146,7 +138,7 @@ function ManagerTeamView() {
 
   useEffect(() => {
     void load()
-  }, [load])
+  }, [load, refreshKey])
 
   // Keep shareable filters in the URL (date / branch / status / q).
   useEffect(() => {
@@ -156,7 +148,7 @@ function ManagerTeamView() {
     if (statusFilter !== 'ALL') params.set('status', statusFilter)
     if (query.trim()) params.set('q', query.trim())
     const qs = params.toString()
-    router.replace(qs ? `/manager/team?${qs}` : '/manager/team', { scroll: false })
+    router.replace(qs ? `/?${qs}` : '/', { scroll: false })
   }, [date, branchId, statusFilter, query, today, router])
 
   // Live refresh while viewing today.
@@ -272,25 +264,13 @@ function ManagerTeamView() {
 
   return (
     <div className="space-y-4" data-tour="manager-team">
-      <PageHeader
-        breadcrumbs={[
-          { label: 'Équipe', href: '/' },
-          { label: 'Équipe du jour' },
-        ]}
-        action={
-          <Link href="/manager/inbox" className={secondaryBtnClass}>
-            <i className="fa-solid fa-inbox" />
-            Boîte de réception
-          </Link>
-        }
-      />
-
       <ApiErrorBanner message={error} />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-9">
         {summaryCards.map((card) => (
+          // Sur téléphone, les compteurs à zéro ne prennent pas de place.
+          <div key={card.key} className={card.value === 0 && statusFilter !== card.key ? 'hidden sm:block' : ''}>
           <TeamSummaryCard
-            key={card.key}
             label={card.label}
             value={card.value}
             icon={card.icon}
@@ -298,10 +278,12 @@ function ManagerTeamView() {
             active={statusFilter === card.key}
             onClick={() => setStatusFilter(card.key)}
           />
+          </div>
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-surface-card shadow-sm dark:border-border-dark dark:bg-surface-card-dark">
+      <div className={aside ? 'grid items-start gap-4 lg:grid-cols-3' : ''}>
+      <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-surface-card shadow-sm dark:border-border-dark dark:bg-surface-card-dark lg:col-span-2">
         <div className="flex flex-wrap items-end gap-3 border-b border-slate-200/80 px-4 py-3 dark:border-border-dark">
           <div className="min-w-40">
             <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -353,15 +335,6 @@ function ManagerTeamView() {
               onChange={setDate}
               ariaLabel="Raccourcis de date"
             />
-            <button
-              type="button"
-              onClick={() => void load()}
-              className={`${primaryBtnClass} px-3! py-2! text-xs`}
-              title="Actualiser"
-            >
-              <i className={`fa-solid fa-rotate-right ${loading ? 'fa-spin' : ''}`} />
-              Actualiser
-            </button>
           </div>
         </div>
 
@@ -381,8 +354,8 @@ function ManagerTeamView() {
           </p>
         </div>
 
-        <div className="min-h-96">
-          {loading ? (
+        <div className="min-h-60">
+          {loading && members.length === 0 ? (
             <div className="divide-y divide-slate-100 dark:divide-border-dark">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="flex items-center gap-3 px-4 py-3">
@@ -490,6 +463,8 @@ function ManagerTeamView() {
             </ul>
           )}
         </div>
+      </div>
+      {aside ? <div className="space-y-4">{aside}</div> : null}
       </div>
     </div>
   )

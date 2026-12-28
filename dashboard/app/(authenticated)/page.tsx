@@ -4,9 +4,10 @@ import DashboardAnalytics from '@/components/dashboard/DashboardAnalytics'
 import {
   DashboardStatCard
 } from '@/components/dashboard/DashboardStatCards'
+import TeamView from '@/components/manager/TeamView'
+import TodayAside from '@/components/manager/TodayAside'
 import { ApiErrorBanner } from '@/components/timegate/ui'
 import OrgSetupReminderBanner from '@/components/tour/OrgSetupReminderBanner'
-import StartTourButton from '@/components/tour/StartTourButton'
 import { SkeletonChartCard, SkeletonDashboard } from '@/components/ui/Skeleton'
 import { HttpError } from '@/lib/http'
 import {
@@ -19,11 +20,12 @@ import {
   loadDashboardData,
   type DashboardChartData,
 } from '@/lib/timegate/dashboard-stats'
-import { isHiddenModulePath, isModuleEnabled } from '@/lib/modules'
+import { isModuleEnabled } from '@/lib/modules'
+import { getManagerControlCenter, type ControlCenterResponse } from '@/lib/timegate/manager'
 import { formatMoney, MONTH_LABELS } from '@/lib/timegate/payroll-runs'
 import { useSession } from 'next-auth/react'
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 
 export default function DashboardPage() {
   const { data: session } = useSession()
@@ -32,6 +34,8 @@ export default function DashboardPage() {
 
   const [home, setHome] = useState<DashboardHome | null>(null)
   const [chartData, setChartData] = useState<DashboardChartData | null>(null)
+  const [control, setControl] = useState<ControlCenterResponse | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -39,10 +43,12 @@ export default function DashboardPage() {
     setLoading(true)
     setError('')
     try {
-      const [homeData, charts] = await Promise.all([
+      const [homeData, charts, controlData] = await Promise.all([
         fetchDashboardHome(),
         loadDashboardData(),
+        getManagerControlCenter(),
       ])
+      setControl(controlData)
       setHome(homeData)
       setChartData({
         ...charts,
@@ -72,35 +78,12 @@ export default function DashboardPage() {
 
   const payrollMassMax = Math.max(...(home?.payrollMassSeries?.map((point) => point.totalGross) ?? [0]))
 
-  const quickLinks = (isAdmin
-    ? [
-        { href: '/employees', label: 'Employés', icon: 'fa-users' },
-        { href: '/manager/inbox', label: 'À traiter', icon: 'fa-inbox' },
-        { href: '/attendance/days', label: 'Registre de présence', icon: 'fa-calendar-day' },
-        { href: '/timesheets', label: 'Feuilles de temps', icon: 'fa-file-lines' },
-        { href: '/payroll-runs', label: 'Préparation de la paie', icon: 'fa-money-bill-wave' },
-        { href: '/leaves', label: 'Demandes de congé', icon: 'fa-plane-departure' },
-        { href: '/branches', label: 'Branches', icon: 'fa-building' },
-        { href: '/kiosks', label: 'Bornes', icon: 'fa-tablet-screen-button' },
-      ]
-    : [
-        { href: '/manager/team', label: 'Équipe du jour', icon: 'fa-users' },
-        { href: '/manager/inbox', label: 'À traiter', icon: 'fa-inbox' },
-        { href: '/manager/leaves', label: 'Calendrier des congés', icon: 'fa-calendar-days' },
-        { href: '/attendance/events', label: 'Pointages', icon: 'fa-clock' },
-        { href: '/timesheets', label: 'Feuilles de temps', icon: 'fa-file-lines' },
-        { href: '/planning', label: 'Planning prévu', icon: 'fa-calendar-week' },
-        { href: '/late-records', label: 'Retards', icon: 'fa-clock' },
-        { href: '/trusted-devices', label: 'Téléphones', icon: 'fa-mobile-screen' },
-      ]
-  ).filter((link) => !isHiddenModulePath(link.href))
-
   return (
     <div className="space-y-6">
       <OrgSetupReminderBanner />
       <div className="flex flex-wrap items-center justify-between gap-4" data-tour="home-header">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Tableau de bord</h1>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Aujourd&apos;hui</h1>
           {todayLabel ? (
             <p className="mt-1 text-sm capitalize text-slate-500 dark:text-slate-400">
               {todayLabel}
@@ -108,10 +91,12 @@ export default function DashboardPage() {
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/* <StartTourButton /> */}
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={() => {
+              void load()
+              setRefreshKey((k) => k + 1)
+            }}
             disabled={loading}
             className="inline-flex items-center gap-2 rounded-lg border border-slate-200/80 bg-surface px-3 py-2 text-sm text-slate-700 hover:border-primary/40 disabled:opacity-50 dark:border-border-dark dark:bg-surface-dark dark:text-slate-200"
           >
@@ -127,108 +112,34 @@ export default function DashboardPage() {
         <SkeletonDashboard />
       ) : home ? (
         <>
-          {/* <section
-            data-tour="home-today"
-            className={`tg-card space-y-4 p-4 md:p-5 ${loading ? 'opacity-60' : ''}`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Aujourd&apos;hui
-              </h2>
-              <Link
-                href="/manager/team"
-                className="text-xs font-medium text-primary hover:underline dark:text-accent"
-              >
-                Voir l&apos;équipe
-              </Link>
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-              <DashboardTodayMetric label="Présents" value={home.today.present} href="/manager/team" tone="ok" />
-              <DashboardTodayMetric label="Absents" value={home.today.absent} href="/absences" tone="danger" />
-              <DashboardTodayMetric label="En congé" value={home.today.onLeave} href="/manager/leaves" />
-              <DashboardTodayMetric label="Retards" value={home.today.late} href="/late-records" tone="warn" />
-              <DashboardTodayMetric
-                label="À valider"
-                value={home.today.reviewEventsToday + home.today.reviewRequired}
-                href="/manager/inbox"
-                tone="warn"
-              />
-              <DashboardTodayMetric
-                label="Boîte de réception"
-                value={home.today.inboxTotal}
-                href="/manager/inbox"
-                tone={home.today.inboxTotal > 0 ? 'warn' : 'default'}
-              />
-            </div>
-            <div className="flex flex-wrap gap-3 text-xs text-slate-500 dark:text-slate-400">
-              <span>
-                Bornes hors ligne :{' '}
-                <span
-                  className={
-                    home.today.kiosksOffline > 0
-                      ? 'font-semibold text-amber-700 dark:text-amber-300'
-                      : 'font-semibold text-slate-700 dark:text-slate-200'
-                  }
-                >
-                  {home.today.kiosksOffline}/{home.today.kiosksTotal}
-                </span>
-              </span>
-              <Link href="/kiosks" className="font-medium text-primary hover:underline dark:text-accent">
-                Voir les bornes
-              </Link>
-            </div>
-          </section> */}
+          <div data-tour="home-today">
+            <Suspense>
+              <TeamView refreshKey={refreshKey} aside={<TodayAside today={home.today} control={control} />} />
+            </Suspense>
+          </div>
 
+          <h2 className="pt-2 text-lg font-bold text-slate-900 dark:text-white">Ces 30 derniers jours</h2>
           <div
             data-tour="home-kpis"
-            className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-4 sm:gap-6 transition-opacity ${loading ? 'opacity-60' : ''}`}
+            className={`grid gap-4 sm:grid-cols-3 transition-opacity ${loading ? 'opacity-60' : ''}`}
           >
-            {isAdmin ? (
-              <>
-                <DashboardStatCard
-                  label="Employés"
-                  value={home.kpis.employees}
-                  href="/employees"
-                  icon="fa-solid fa-users"
-                  sparkline={flatSparkline(home.kpis.employees)}
-                  sparklineColor={DASH_SPARK_COLORS.primary}
-                />
-                <DashboardStatCard
-                  label="Branches"
-                  value={home.kpis.branches}
-                  href="/branches"
-                  icon="fa-solid fa-building"
-                  sparkline={flatSparkline(home.kpis.branches)}
-                  sparklineColor={DASH_SPARK_COLORS.slate}
-                />
-                <DashboardStatCard
-                  label="Bornes"
-                  value={home.kpis.kiosks}
-                  href="/kiosks"
-                  icon="fa-solid fa-tablet-screen-button"
-                  sparkline={flatSparkline(home.kpis.kiosks)}
-                  sparklineColor={DASH_SPARK_COLORS.primary}
-                />
-                <DashboardStatCard
-                  label="Couverture (30 j)"
-                  value={home.kpis.coveragePercent == null ? '—' : `${home.kpis.coveragePercent.toLocaleString('fr-FR')} %`}
-                  href="/planning"
-                  icon="fa-solid fa-chart-pie"
-                  hint={
-                    home.kpis.coveragePercent == null
-                      ? 'Pas de planning'
-                      : `${Math.round(home.kpis.workedMinutes / 60)} h / ${Math.round(home.kpis.plannedMinutes / 60)} h`
-                  }
-                  sparkline={
-                    chartData?.kpiSparklines.coverage ??
-                    flatSparkline(home.kpis.coveragePercent ?? 0)
-                  }
-                  sparklineColor={DASH_SPARK_COLORS.primary}
-                />
-              </>
-            ) : null}
             <DashboardStatCard
-              label="Absences non just. (30 j)"
+              label="Heures faites sur heures prévues"
+              value={home.kpis.coveragePercent == null ? '—' : `${home.kpis.coveragePercent.toLocaleString('fr-FR')} %`}
+              href="/planning"
+              icon="fa-solid fa-chart-pie"
+              hint={
+                home.kpis.coveragePercent == null
+                  ? 'Pas de planning'
+                  : `${Math.round(home.kpis.workedMinutes / 60)} h / ${Math.round(home.kpis.plannedMinutes / 60)} h`
+              }
+              sparkline={
+                chartData?.kpiSparklines.coverage ?? flatSparkline(home.kpis.coveragePercent ?? 0)
+              }
+              sparklineColor={DASH_SPARK_COLORS.primary}
+            />
+            <DashboardStatCard
+              label="Absences"
               value={home.kpis.absences30}
               href="/absences"
               icon="fa-solid fa-user-xmark"
@@ -239,33 +150,13 @@ export default function DashboardPage() {
               sparklineColor={DASH_SPARK_COLORS.red}
             />
             <DashboardStatCard
-              label="Retards à justifier (30 j)"
+              label="Retards"
               value={home.kpis.late30}
               href="/late-records"
               icon="fa-solid fa-clock"
               accent="text-amber-500"
               sparkline={chartData?.kpiSparklines.late ?? flatSparkline(home.kpis.late30)}
               sparklineColor={DASH_SPARK_COLORS.amber}
-            />
-            <DashboardStatCard
-              label="Congés en attente"
-              value={home.kpis.pendingLeaves}
-              href={isAdmin ? '/leaves' : '/manager/inbox'}
-              icon="fa-solid fa-plane-departure"
-              accent="text-sky-500"
-              sparkline={flatSparkline(home.kpis.pendingLeaves)}
-              sparklineColor={DASH_SPARK_COLORS.sky}
-            />
-            <DashboardStatCard
-              label="Feuilles de temps (30 j)"
-              value={home.kpis.timesheets30}
-              href="/timesheets"
-              icon="fa-solid fa-file-lines"
-              accent="text-teal-500"
-              sparkline={
-                chartData?.kpiSparklines.timesheets ?? flatSparkline(home.kpis.timesheets30)
-              }
-              sparklineColor={DASH_SPARK_COLORS.teal}
             />
           </div>
 
@@ -353,22 +244,6 @@ export default function DashboardPage() {
           </div>
         </section>
       ) : null}
-
-      <div data-tour="home-quick" className="tg-card p-5 shadow-2xs">
-        <h3 className="mb-4 text-sm font-semibold text-slate-800 dark:text-white">Accès rapide</h3>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {quickLinks.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="flex flex-col items-center justify-center gap-2 rounded-xl border border-slate-200/80 p-4 text-sm text-slate-700 hover:border-primary hover:text-primary dark:border-border-dark dark:text-slate-200"
-            >
-              <i className={`fa-solid ${item.icon} text-lg`} />
-              {item.label}
-            </Link>
-          ))}
-        </div>
-      </div>
     </div>
   )
 }

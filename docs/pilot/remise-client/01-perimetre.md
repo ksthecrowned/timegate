@@ -10,7 +10,7 @@ Valider que TimeGate répond au besoin **pointage de confiance + RH de terrain**
 
 | Paramètre | Valeur suggérée |
 |-----------|-----------------|
-| Durée | **30 jours** |
+| Durée | **2 à 4 semaines** |
 | Sites | **1** (éventuellement 2 branches en lecture) |
 | Utilisateurs | **5–20 employés**, 1–2 managers, 1 admin |
 | Données | Org démo seed **ou** org dédiée isolée (préférable) |
@@ -22,22 +22,21 @@ Valider que TimeGate répond au besoin **pointage de confiance + RH de terrain**
 - Connexion dashboard (ADMIN / MANAGER)
 - Structure : branches, employés, horaires, affectations
 - Pointage kiosk (au moins **une** méthode : PIN et/ou visage et/ou QR)
-- Vue **Équipe du jour** + inbox manager (congés / anomalies)
+- Écran **Aujourd’hui** et liste **À traiter** (congés, réclamations, pointages à vérifier)
 - App employé : congés, historique, (optionnel) QR / reprise pause
 - Consultation timesheets / registre de présence / exports
 - (Optionnel) Console SaaS : création org / clé d’activation — côté TimeGate seulement
 
 ## Exclu / hors scope (sauf accord écrit)
 
-- Paie, échanges de poste, messagerie et missions client : modules masqués pendant l’essai
 - Remplacement de la paie officielle ou export comptable définitif
 - Intégrations legacy (ADP, Sage, etc.)
 - **Intégration SIRH** (interfaçage API TimeGate ↔ SIRH client) — **noté, pas prioritaire** ; à rouvrir après un pilote terrain réussi
 - Accès client à l’API brute / Swagger / Console plateforme (réservé TimeGate ou intégrateur futur)
 - White-label / impersonation / Stripe
-- Équipes de nuit : possibles, à vérifier ensemble avant de compter dessus
+- Shifts qui **chevauchent minuit** (limitation connue v1)
 - Déploiement multi-pays / multi-fuseaux non validés
-- Usage biométrique **sans** information des employés ([modèle fourni](./06-information-employes.md))
+- Usage biométrique **sans** notice / accord employés (responsabilité client)
 
 ## Phases recommandées
 

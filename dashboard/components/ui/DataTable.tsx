@@ -287,9 +287,9 @@ export default function DataTable<T extends Record<string, unknown>>({
         </div>
 
         {/* Table */}
-        <div className="relative overflow-x-auto min-h-[480px]">
+        <div className="relative overflow-x-auto min-h-60 md:min-h-[480px]">
           <div className="min-w-full inline-block align-middle">
-            <div className="overflow-hidden min-h-[480px]">
+            <div className="overflow-hidden min-h-60 md:min-h-[480px]">
               <table className="min-w-full">
                 <thead className="border-b border-slate-200/80 dark:border-border-dark bg-slate-50/80 dark:bg-surface-elevated-dark/50">
                   <tr>
@@ -376,7 +376,7 @@ export default function DataTable<T extends Record<string, unknown>>({
         </div>
 
         {/* Pagination */}
-        <div className="flex items-center mt-4">
+        <div className="mt-4 flex flex-wrap items-center gap-y-2">
           <div className="flex items-center space-x-1">
             <button type="button" onClick={()=>goToPage(Math.max(1,activePage-1))} disabled={activePage===1}
               className={pageBtnClass}>

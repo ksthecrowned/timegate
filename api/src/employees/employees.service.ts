@@ -3,6 +3,7 @@ import { EmployeeStatus, Prisma, TimeGateUserRole } from '@prisma/client';
 import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
 import * as bcrypt from 'bcrypt';
 import { JwtUser } from '../common/decorators/current-user.decorator';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CloudflareR2Service } from '../storage/cloudflare-r2.service';
 import { generateDocId } from '../common/utils/doc-id.util';
@@ -27,6 +28,7 @@ import type { UploadedFile } from '../common/upload/uploaded-file';
 export class EmployeesService {
   constructor(
     private prisma: PrismaService,
+    private readonly managerScope: ManagerScopeService,
     private readonly storage: CloudflareR2Service,
     private readonly subscriptionQuota: SubscriptionQuotaService,
     private readonly payGroups: PayGroupsService,
@@ -188,8 +190,10 @@ export class EmployeesService {
     const branchId = query.branchId;
     const companyId =
       user?.role === PLATFORM_ADMIN ? undefined : user?.companyId ?? undefined;
+    const scopedEmployee = await this.managerScope.employeeFilter(user);
     const where: Prisma.EmployeeWhereInput = {
       ...(companyId ? { companyId } : {}),
+      ...(scopedEmployee ? { AND: [scopedEmployee] } : {}),
       ...(branchId ? { branchId } : {}),
       ...(query.employeeId ? { id: query.employeeId } : {}),
       ...(typeof query.isActive === 'boolean'

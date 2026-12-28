@@ -17,10 +17,7 @@ const HIDDEN_PATHS = [
 ]
 
 function hrefs(items: NavItem[]): string[] {
-  return items.flatMap((item) => [
-    ...(item.href ? [item.href] : []),
-    ...hrefs(item.children ?? []),
-  ])
+  return items.flatMap((item) => item.tabs.map((tab) => tab.href))
 }
 
 describe('modules masqués par défaut', () => {

@@ -59,6 +59,11 @@ export class ManagerScopeService {
     return { scoped: true, locationIds, branchIds };
   }
 
+  /** Filtre à poser sur toute liste d'employés ou de données d'employés ; `undefined` = pas de limite. */
+  async employeeFilter(user?: JwtUser): Promise<Prisma.EmployeeWhereInput | undefined> {
+    return user ? this.employeeWhere(await this.resolve(user)) : undefined;
+  }
+
   /** Prisma filter for Employee — empty scope → impossible match. */
   employeeWhere(scope: ManagerLocationScope): Prisma.EmployeeWhereInput | undefined {
     if (!scope.scoped) return undefined;

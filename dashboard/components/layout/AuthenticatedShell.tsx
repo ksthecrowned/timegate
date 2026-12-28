@@ -6,6 +6,7 @@ import TourResumeModal from '@/components/tour/TourResumeModal'
 import CopilotPanel from '@/components/ai/CopilotPanel'
 import { CopilotProvider } from '@/components/ai/CopilotProvider'
 import Navbar from '@/components/layout/Navbar'
+import SectionTabs from '@/components/layout/SectionTabs'
 import Sidebar from '@/components/layout/Sidebar'
 import SubscriptionBanner from '@/components/layout/SubscriptionBanner'
 import WebPushSetup from '@/components/layout/WebPushSetup'
@@ -35,13 +36,14 @@ export default function AuthenticatedShell({ children }: { children: React.React
                 <WebPushSetup />
                 <TourResumeModal />
                 <TourProgressChip />
-                <div className="w-full min-h-screen bg-surface text-slate-900 dark:bg-surface-dark dark:text-slate-100">
+                <div className="w-full min-h-screen overflow-x-clip bg-surface text-slate-900 dark:bg-surface-dark dark:text-slate-100">
                   <Sidebar />
                   <Navbar />
                   <CopilotPanel />
                   <main className="w-full lg:ps-[260px] mt-24 lg:mt-16">
                     <SubscriptionBanner />
                     <div className="px-4 py-6 sm:py-4 space-y-6 page-enter">
+                      <SectionTabs />
                       <SubscriptionWritePageGuard>{children}</SubscriptionWritePageGuard>
                     </div>
                   </main>

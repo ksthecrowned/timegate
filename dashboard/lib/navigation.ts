@@ -1,17 +1,21 @@
 import { isHiddenModulePath } from '@/lib/modules'
 import type { TimeGateRole } from '@/lib/timegate/types'
 
+export type NavTab = {
+  label: string
+  href: string
+  roles?: TimeGateRole[]
+}
+
+/** Une entrée du menu. Ses écrans voisins s'affichent en onglets en haut de page (`SectionTabs`). */
 export type NavItem = {
   label: string
-  href?: string
-  faIcon?: string
-  roles?: TimeGateRole[]
-  children?: NavItem[]
+  faIcon: string
+  tabs: NavTab[]
 }
 
 export type NavSection = {
   title: string
-  roles?: TimeGateRole[]
   items: NavItem[]
 }
 
@@ -26,315 +30,163 @@ export function stripLegacyTimegatePrefix(pathname: string): string {
   return pathname
 }
 
-/**
- * Navigation dashboard — sections regroupées :
- * Menu · Équipe · Structure & planning · RH · Présence · Préparation de la paie · Administration
- */
+const ADMIN: TimeGateRole[] = ['ADMIN']
+
 export const timegateNavSections: NavSection[] = [
   {
-    title: 'Menu principal',
-    items: [{ label: 'Tableau de bord', href: '/', faIcon: 'fa-solid fa-gauge' }],
-  },
-  {
-    title: 'Équipe',
-    roles: ['ADMIN', 'MANAGER'],
+    title: 'Au quotidien',
     items: [
-      { label: 'Centre de contrôle', href: '/manager/control', faIcon: 'fa-solid fa-tower-broadcast' },
-      { label: 'Équipe du jour', href: '/manager/team', faIcon: 'fa-solid fa-people-group' },
-      { label: 'Boîte de réception', href: '/manager/inbox', faIcon: 'fa-solid fa-inbox' },
-      { label: 'Calendrier des congés', href: '/manager/leaves', faIcon: 'fa-solid fa-umbrella-beach' },
+      { label: "Aujourd'hui", faIcon: 'fa-solid fa-sun', tabs: [{ label: "Aujourd'hui", href: '/' }] },
+      {
+        label: 'À traiter',
+        faIcon: 'fa-solid fa-inbox',
+        tabs: [{ label: 'À traiter', href: '/manager/inbox' }],
+      },
     ],
   },
   {
-    title: 'Structure & planning',
-    roles: ['ADMIN', 'MANAGER'],
+    title: 'Temps',
     items: [
       {
-        label: 'Lieux',
-        faIcon: 'fa-solid fa-map-location-dot',
-        children: [
-          { label: 'Branches', href: '/branches', faIcon: 'fa-solid fa-code-branch' },
-          {
-            label: 'Lieux de pointage',
-            href: '/locations',
-            faIcon: 'fa-solid fa-location-dot',
-          },
-          { label: 'Bornes', href: '/kiosks', faIcon: 'fa-solid fa-tablet-screen-button' },
-          {
-            label: 'Missions client',
-            href: '/client-missions',
-            faIcon: 'fa-solid fa-link',
-            roles: ['ADMIN', 'MANAGER'],
-          },
+        label: 'Présence',
+        faIcon: 'fa-solid fa-clock',
+        tabs: [
+          { label: 'Journées', href: '/attendance/days' },
+          { label: 'Pointages', href: '/attendance/events' },
+          { label: 'Reconnaissances', href: '/face-recognition-logs', roles: ADMIN },
         ],
       },
       {
-        label: 'Organisation',
-        faIcon: 'fa-solid fa-sitemap',
-        roles: ['ADMIN'],
-        children: [
-          {
-            label: 'Départements',
-            href: '/departments',
-            faIcon: 'fa-solid fa-sitemap',
-            roles: ['ADMIN'],
-          },
-          {
-            label: 'Postes',
-            href: '/designations',
-            faIcon: 'fa-solid fa-id-badge',
-            roles: ['ADMIN'],
-          },
-          {
-            label: 'Types de contrat',
-            href: '/employment-types',
-            faIcon: 'fa-solid fa-file-signature',
-            roles: ['ADMIN'],
-          },
+        label: 'Justificatifs',
+        faIcon: 'fa-solid fa-file-circle-check',
+        tabs: [
+          { label: 'Absences', href: '/absences' },
+          { label: 'Retards', href: '/late-records' },
         ],
       },
       {
-        label: 'Temps',
+        label: 'Planning',
         faIcon: 'fa-solid fa-calendar-days',
-        children: [
-          {
-            label: 'Horaires',
-            href: '/shift-types',
-            faIcon: 'fa-solid fa-clock-rotate-left',
-            roles: ['ADMIN'],
-          },
-          {
-            label: 'Affectations',
-            href: '/shift-assignments',
-            faIcon: 'fa-solid fa-user-clock',
-          },
-          {
-            label: 'Planning prévu',
-            href: '/planning',
-            faIcon: 'fa-solid fa-calendar-days',
-          },
-          {
-            label: 'Échanges de poste',
-            href: '/shift-swaps',
-            faIcon: 'fa-solid fa-right-left',
-          },
-          {
-            label: 'Jours fériés',
-            href: '/holidays',
-            faIcon: 'fa-solid fa-calendar-xmark',
-            roles: ['ADMIN'],
-          },
+        tabs: [
+          { label: 'Planning', href: '/planning' },
+          { label: 'Affectations', href: '/shift-assignments' },
+          { label: 'Échanges de poste', href: '/shift-swaps' },
+          { label: 'Horaires', href: '/shift-types', roles: ADMIN },
+          { label: 'Jours fériés', href: '/holidays', roles: ADMIN },
         ],
-      },
-    ],
-  },
-  {
-    title: 'Ressources humaines',
-    roles: ['ADMIN', 'MANAGER'],
-    items: [
-      { label: 'Employés', href: '/employees', faIcon: 'fa-solid fa-users' },
-      {
-        label: 'Contrats',
-        href: '/contracts',
-        faIcon: 'fa-solid fa-file-contract',
-        roles: ['ADMIN'],
       },
       {
         label: 'Congés',
         faIcon: 'fa-solid fa-umbrella-beach',
-        roles: ['ADMIN'],
-        children: [
-          {
-            label: 'Demandes de congé',
-            href: '/leaves',
-            faIcon: 'fa-solid fa-umbrella-beach',
-            roles: ['ADMIN'],
-          },
-          {
-            label: 'Types de congé',
-            href: '/leave-types',
-            faIcon: 'fa-solid fa-list',
-            roles: ['ADMIN'],
-          },
+        tabs: [
+          { label: 'Calendrier', href: '/manager/leaves' },
+          { label: 'Demandes', href: '/leaves', roles: ADMIN },
+          { label: 'Types de congé', href: '/leave-types', roles: ADMIN },
         ],
-      },
-      {
-        label: 'Absences',
-        href: '/absences',
-        faIcon: 'fa-solid fa-user-xmark',
-      },
-      {
-        label: 'Retards à justifier',
-        href: '/late-records',
-        faIcon: 'fa-solid fa-hourglass-half',
       },
     ],
   },
   {
-    title: 'Présence',
-    roles: ['ADMIN', 'MANAGER'],
+    title: 'Entreprise',
     items: [
       {
-        label: 'Pointage',
-        faIcon: 'fa-solid fa-clock',
-        children: [
-          {
-            label: 'Registre de présence',
-            href: '/attendance/days',
-            faIcon: 'fa-solid fa-calendar-day',
-          },
-          {
-            label: 'Événements de pointage',
-            href: '/attendance/events',
-            faIcon: 'fa-solid fa-list-check',
-          },
-          {
-            label: 'Anomalies',
-            href: '/anomalies',
-            faIcon: 'fa-solid fa-triangle-exclamation',
-          },
-          {
-            label: 'Feuilles de temps',
-            href: '/timesheets',
-            faIcon: 'fa-solid fa-file-lines',
-          },
+        label: 'Employés',
+        faIcon: 'fa-solid fa-users',
+        tabs: [
+          { label: 'Employés', href: '/employees' },
+          { label: 'Contrats', href: '/contracts', roles: ADMIN },
+          { label: 'Départements', href: '/departments', roles: ADMIN },
+          { label: 'Postes', href: '/designations', roles: ADMIN },
+          { label: 'Types de contrat', href: '/employment-types', roles: ADMIN },
         ],
       },
       {
-        label: 'Journal des reconnaissances',
-        href: '/face-recognition-logs',
-        faIcon: 'fa-solid fa-face-smile',
-        roles: ['ADMIN'],
+        label: 'Sites et bornes',
+        faIcon: 'fa-solid fa-location-dot',
+        tabs: [
+          { label: 'Branches', href: '/branches' },
+          { label: 'Lieux de pointage', href: '/locations' },
+          { label: 'Bornes', href: '/kiosks' },
+          { label: 'Missions client', href: '/client-missions' },
+        ],
       },
-    ],
-  },
-  {
-    title: 'Préparation de la paie',
-    roles: ['ADMIN'],
-    items: [
       {
-        label: 'Mois à préparer',
-        href: '/payroll-runs',
+        label: 'Préparation de la paie',
         faIcon: 'fa-solid fa-file-invoice-dollar',
-      },
-      {
-        label: 'Grille salariale',
-        href: '/compensation-grid',
-        faIcon: 'fa-solid fa-table-cells',
-      },
-      {
-        label: 'Groupes de paie',
-        href: '/pay-groups',
-        faIcon: 'fa-solid fa-people-arrows',
-      },
-    ],
-  },
-  {
-    title: 'Administration',
-    roles: ['ADMIN', 'MANAGER'],
-    items: [
-      {
-        label: 'Configuration',
-        faIcon: 'fa-solid fa-gears',
-        roles: ['ADMIN'],
-        children: [
-          {
-            label: 'Organisation',
-            href: '/organization',
-            faIcon: 'fa-solid fa-building-circle-check',
-            roles: ['ADMIN'],
-          },
-          {
-            label: 'Paramètres de pointage',
-            href: '/organization/attendance-settings',
-            faIcon: 'fa-solid fa-sliders',
-            roles: ['ADMIN'],
-          },
-          {
-            label: 'Règles d’alertes',
-            href: '/organization/notification-rules',
-            faIcon: 'fa-solid fa-bell',
-            roles: ['ADMIN'],
-          },
-          {
-            label: 'Consommation IA',
-            href: '/organization/ai-usage',
-            faIcon: 'fa-solid fa-wand-magic-sparkles',
-            roles: ['ADMIN'],
-          },
-          {
-            label: 'Statistiques d’usage',
-            href: '/organization/analytics',
-            faIcon: 'fa-solid fa-chart-line',
-            roles: ['ADMIN'],
-          },
+        tabs: [
+          { label: 'Mois à préparer', href: '/payroll-runs', roles: ADMIN },
+          { label: 'Grille salariale', href: '/compensation-grid', roles: ADMIN },
+          { label: 'Groupes de paie', href: '/pay-groups', roles: ADMIN },
         ],
       },
       {
         label: 'Accès',
         faIcon: 'fa-solid fa-shield-halved',
-        children: [
-          {
-            label: 'Utilisateurs',
-            href: '/users',
-            faIcon: 'fa-solid fa-users-gear',
-            roles: ['ADMIN'],
-          },
-          {
-            label: 'Téléphones employés',
-            href: '/trusted-devices',
-            faIcon: 'fa-solid fa-mobile-screen',
-            roles: ['ADMIN', 'MANAGER'],
-          },
-          {
-            label: "Journaux d'audit",
-            href: '/audit-logs',
-            faIcon: 'fa-solid fa-clipboard-list',
-            roles: ['ADMIN'],
-          },
+        tabs: [
+          { label: 'Utilisateurs', href: '/users', roles: ADMIN },
+          { label: 'Téléphones employés', href: '/trusted-devices' },
+          { label: "Journal d'audit", href: '/audit-logs', roles: ADMIN },
         ],
       },
       {
-        label: 'Mon abonnement',
-        href: '/subscriptions',
-        faIcon: 'fa-solid fa-credit-card',
-        roles: ['ADMIN'],
+        label: 'Réglages',
+        faIcon: 'fa-solid fa-gear',
+        tabs: [
+          { label: 'Entreprise', href: '/organization', roles: ADMIN },
+          { label: 'Pointage', href: '/organization/attendance-settings', roles: ADMIN },
+          { label: 'Alertes', href: '/organization/notification-rules', roles: ADMIN },
+          { label: 'Consommation IA', href: '/organization/ai-usage', roles: ADMIN },
+          { label: 'Statistiques d’usage', href: '/organization/analytics', roles: ADMIN },
+          { label: 'Abonnement', href: '/subscriptions', roles: ADMIN },
+        ],
       },
     ],
   },
 ]
 
-function itemVisible(item: NavItem, role?: TimeGateRole | null): boolean {
-  if (item.href && isHiddenModulePath(item.href)) return false
-  if (!item.roles) return true
-  if (!role) return false
-  return item.roles.includes(role)
+/** Écrans absents du menu, rattachés à une entrée pour le titre et la mise en évidence. */
+const RELATED: Record<string, string> = {
+  '/timesheets': '/attendance/days',
+  '/punch-claims': '/manager/inbox',
+  '/anomalies': '/manager/inbox',
 }
 
-function filterItems(items: NavItem[], role?: TimeGateRole | null): NavItem[] {
-  return items
-    .map((item) => {
-      if (item.children) {
-        const children = filterItems(item.children, role)
-        if (children.length === 0) return null
-        if (!itemVisible(item, role)) return null
-        return { ...item, children }
-      }
-      return itemVisible(item, role) ? item : null
-    })
-    .filter((item): item is NavItem => item !== null)
-}
-
+/** Menu d'un rôle : onglets interdits ou masqués retirés, entrées vides aussi. */
 export function getNavSectionsForRole(role?: TimeGateRole | null): NavSection[] {
+  if (role !== 'ADMIN' && role !== 'MANAGER') return []
   return timegateNavSections
-    .filter((section) => {
-      if (!section.roles) return true
-      if (!role) return false
-      return section.roles.includes(role)
-    })
     .map((section) => ({
       ...section,
-      items: filterItems(section.items, role),
+      items: section.items
+        .map((item) => ({
+          ...item,
+          tabs: item.tabs.filter(
+            (tab) => (!tab.roles || tab.roles.includes(role)) && !isHiddenModulePath(tab.href),
+          ),
+        }))
+        .filter((item) => item.tabs.length > 0),
     }))
     .filter((section) => section.items.length > 0)
+}
+
+const covers = (href: string, pathname: string) =>
+  pathname === href || (href !== '/' && pathname.startsWith(`${href}/`))
+
+/** Entrée et onglet de la page ouverte ; l'adresse la plus précise l'emporte. */
+export function findNavEntry(pathname: string, sections: NavSection[] = timegateNavSections) {
+  const related = Object.keys(RELATED).find((href) => covers(href, pathname))
+  const target = related ? RELATED[related] : pathname
+  let best: { item: NavItem; tab: NavTab } | undefined
+  for (const item of sections.flatMap((section) => section.items)) {
+    for (const tab of item.tabs) {
+      if (covers(tab.href, target) && (!best || tab.href.length > best.tab.href.length)) {
+        best = { item, tab }
+      }
+    }
+  }
+  return best
+}
+
+export function navTitleForPath(pathname: string): string {
+  return findNavEntry(pathname)?.item.label ?? 'TimeGate'
 }

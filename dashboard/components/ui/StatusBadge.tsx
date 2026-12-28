@@ -55,7 +55,7 @@ const cfg: Record<string, { label: string; cls: string }> = {
   },
   ["Absent"]: {
     label: "Absent",
-    cls: "bg-blue-100 text-blue-800 dark:bg-blue-500/10 dark:text-blue-500",
+    cls: "bg-red-100 text-red-800 dark:bg-red-500/10 dark:text-red-400",
   },
   ["Demi-journée"]: {
     label: "Demi-journée",
@@ -63,11 +63,11 @@ const cfg: Record<string, { label: string; cls: string }> = {
   },
   ["En congé"]: {
     label: "En congé",
-    cls: "bg-orange-100 text-orange-800 dark:bg-orange-500/10 dark:text-orange-500",
+    cls: "bg-violet-100 text-violet-800 dark:bg-violet-500/10 dark:text-violet-300",
   },
   ["Jour férié"]: {
     label: "Jour férié",
-    cls: "bg-red-100 text-red-800 dark:bg-red-500/10 dark:text-red-500",
+    cls: "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-300",
   },
   ["Accepté"]: {
     label: "Accepté",

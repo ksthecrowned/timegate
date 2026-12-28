@@ -358,6 +358,15 @@ export class AiToolRegistry {
     return resolveOrgTimeZone(company?.timeZone);
   }
 
+  /** La date du jour chez le client : sans elle, le modèle ne peut pas situer « hier » ou « ce mois-ci ». */
+  async today(user: JwtUser, now = new Date()): Promise<string> {
+    const key = dateKeyInTimeZone(now, await this.resolveTimeZone(user));
+    const weekday = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', timeZone: 'UTC' }).format(
+      new Date(`${key}T00:00:00.000Z`),
+    );
+    return `${weekday} ${key}`;
+  }
+
   private toDateOnly(value: unknown | undefined, timeZone: string): string {
     if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
     return dateKeyInTimeZone(new Date(), timeZone);
@@ -434,8 +443,8 @@ export class AiToolRegistry {
 
     const sources: CopilotSource[] = [
       {
-        label: 'Voir l’équipe du jour',
-        href: `/manager/team?date=${result.date}${statusFilter !== 'ALL' ? `&status=${statusFilter}` : ''}`,
+        label: 'Aujourd’hui',
+        href: `/?date=${result.date}${statusFilter !== 'ALL' ? `&status=${statusFilter}` : ''}`,
       },
     ];
     return { data, sources };
@@ -463,7 +472,7 @@ export class AiToolRegistry {
     };
     return {
       data,
-      sources: [{ label: 'Boîte de réception manager', href: '/manager/inbox' }],
+      sources: [{ label: 'À traiter', href: '/manager/inbox' }],
     };
   }
 
@@ -479,7 +488,7 @@ export class AiToolRegistry {
     const stats = await this.managerReport.getWeeklyAnomalyStats(companyId, from, to);
     return {
       data: stats,
-      sources: [{ label: 'Boîte de réception manager', href: '/manager/inbox' }],
+      sources: [{ label: 'À traiter', href: '/manager/inbox' }],
     };
   }
 
@@ -496,7 +505,7 @@ export class AiToolRegistry {
     query.limit = limit;
     query.from = range.from;
     query.to = range.to;
-    const result = await this.lateRecords.findAll(query, companyId);
+    const result = await this.lateRecords.findAll(query, companyId, user);
     return {
       data: {
         period: range,
@@ -528,7 +537,7 @@ export class AiToolRegistry {
     dto.to = range.to;
     if (typeof args.branchId === 'string') dto.branchId = args.branchId;
     const result = await this.dashboard.planningVsActual(dto, user);
-    return { data: result, sources: [{ label: 'Tableau de bord', href: '/' }] };
+    return { data: result, sources: [{ label: 'Aujourd’hui', href: '/' }] };
   }
 
   private async getOvertimeLeaders(args: Record<string, unknown>, user: JwtUser) {
@@ -577,7 +586,7 @@ export class AiToolRegistry {
 
     return {
       data: { period: range, leaders },
-      sources: [{ label: 'Timesheets', href: '/timesheets' }],
+      sources: [{ label: 'Présence', href: '/attendance/days' }],
     };
   }
 
@@ -601,7 +610,7 @@ export class AiToolRegistry {
 
     return {
       data: { total: kiosks.length, kiosks },
-      sources: [{ label: 'Kiosks', href: '/kiosks' }],
+      sources: [{ label: 'Bornes', href: '/kiosks' }],
     };
   }
 

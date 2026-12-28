@@ -94,8 +94,7 @@ export default function TimesheetDetailPage() {
     <div className="space-y-4" data-tour="timesheet-detail">
       <PageHeader
         breadcrumbs={[
-          { label: 'Présence', href: '/timesheets' },
-          { label: 'Feuilles de temps', href: '/timesheets' },
+          { label: 'Présence', href: '/attendance/days' },
           { label: row ? formatApiDate(row.date) : 'Détail' },
         ]}
       />

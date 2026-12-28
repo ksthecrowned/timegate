@@ -1,11 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { JwtUser } from '../common/decorators/current-user.decorator';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SearchQueryDto } from './dto/search-query.dto';
 
 @Injectable()
 export class SearchService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private managerScope: ManagerScopeService,
+  ) {}
 
   async search(query: SearchQueryDto, user: JwtUser) {
     const q = query.q.trim();
@@ -13,8 +17,10 @@ export class SearchService {
     const companyId = user.role === 'PLATFORM_ADMIN' ? undefined : user.companyId ?? undefined;
     const contains = { contains: q, mode: 'insensitive' as const };
 
+    const scopedEmployee = await this.managerScope.employeeFilter(user);
     const employeeWhere = {
       ...(companyId ? { companyId } : {}),
+      ...(scopedEmployee ? { AND: [scopedEmployee] } : {}),
       OR: [
         { firstName: contains },
         { lastName: contains },

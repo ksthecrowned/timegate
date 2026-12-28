@@ -4,32 +4,24 @@ import { fetchAllPages } from '@/lib/fetch-all-pages'
 import AddPageLink from '@/components/timegate/AddPageLink'
 import { dateTableColumn } from '@/components/timegate/date-table-column'
 import { employeeTableColumn } from '@/components/timegate/employee-table-column'
-import { ApiErrorBanner, primaryBtnClass } from '@/components/timegate/ui'
+import { ApiErrorBanner } from '@/components/timegate/ui'
 import ActionButtons from '@/components/ui/ActionButtons'
 import DataTable, { Column } from '@/components/ui/DataTable'
 import PageHeader from '@/components/ui/PageHeader'
 import { HttpError } from '@/lib/http'
-import { deleteLateRecord, listLateRecords, syncLateRecords } from '@/lib/timegate/late-records'
+import { deleteLateRecord, listLateRecords } from '@/lib/timegate/late-records'
+import { formatMinutes } from '@/lib/timegate/timesheets'
 import type { LateRecord } from '@/lib/timegate/types'
 import { useCallback, useEffect, useState } from 'react'
-
-function last30DaysRange() {
-  const to = new Date()
-  const from = new Date()
-  from.setDate(from.getDate() - 30)
-  return {
-    from: from.toISOString().slice(0, 10),
-    to: to.toISOString().slice(0, 10),
-  }
-}
 
 const columns: Column<LateRecord>[] = [
   employeeTableColumn<LateRecord>({ sortable: true }),
   dateTableColumn<LateRecord>('date', 'Date', { sortable: true }),
   {
     key: 'latenessMinutes',
-    label: 'Retard (min)',
+    label: 'Retard',
     sortable: true,
+    render: (_, row) => formatMinutes(row.latenessMinutes),
   },
   {
     key: 'justified',
@@ -53,10 +45,9 @@ const columns: Column<LateRecord>[] = [
 
 export default function LateRecordsPage() {
   const [data, setData] = useState<LateRecord[]>([])
+  const [showAll, setShowAll] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [syncing, setSyncing] = useState(false)
   const [error, setError] = useState('')
-  const [syncMessage, setSyncMessage] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -74,55 +65,33 @@ export default function LateRecordsPage() {
     void load()
   }, [load])
 
-  async function handleSync() {
-    setSyncing(true)
-    setSyncMessage('')
-    setError('')
-    try {
-      const range = last30DaysRange()
-      const res = await syncLateRecords(range)
-      setSyncMessage(
-        `Synchronisation terminée : ${res.created} créé(s), ${res.updated} mise(s) à jour.`,
-      )
-      await load()
-    } catch (err) {
-      setError(err instanceof HttpError ? err.message : 'Synchronisation impossible')
-    } finally {
-      setSyncing(false)
-    }
-  }
+  const pending = data.filter((row) => !row.justified)
 
   return (
     <div>
       <PageHeader
         breadcrumbs={[{ label: 'Retards à justifier' }]}
         action={
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={syncing}
-              onClick={() => void handleSync()}
-              className={primaryBtnClass}
-            >
-              {syncing ? 'Synchronisation…' : 'Synchroniser (30 j)'}
-            </button>
-            <AddPageLink href="/late-records/new" label="Ajouter un retard" />
-          </div>
+          <AddPageLink href="/late-records/new" label="Ajouter un retard" />
         }
       />
       <ApiErrorBanner message={error} />
-      {syncMessage && (
-        <div className="mb-4 p-3 bg-teal-50 border border-teal-200 rounded-lg text-sm text-teal-700 dark:bg-teal-900/20 dark:border-teal-800 dark:text-teal-400">
-          {syncMessage}
-        </div>
-      )}
+      <label className="mb-3 inline-flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+        <input
+          type="checkbox"
+          checked={showAll}
+          onChange={(e) => setShowAll(e.target.checked)}
+          className="rounded border-slate-300 text-primary focus:ring-primary"
+        />
+        Afficher aussi les retards justifiés
+      </label>
       <DataTable
         loading={loading}
-        data={data}
+        data={showAll ? data : pending}
         columns={columns}
         entityLabel="retards"
         tableId="hs-late-records-table"
-        emptyMessage="Aucun retard trouvé."
+        emptyMessage="Aucun retard à justifier."
         actions={(row) => (
           <ActionButtons
             viewHref={`/late-records/${row.id}`}

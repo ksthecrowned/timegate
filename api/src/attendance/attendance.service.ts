@@ -16,6 +16,7 @@ import {
   TimeGateUserRole,
 } from '@prisma/client';
 import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
@@ -42,6 +43,7 @@ import { AuditTrailService } from '../audit/audit-trail.service';
 export class AttendanceService {
   constructor(
     private prisma: PrismaService,
+    private readonly managerScope: ManagerScopeService,
     private config: ConfigService,
     private attendanceDays: AttendanceDaysService,
     private eventStatus: AttendanceEventStatusService,
@@ -210,8 +212,10 @@ export class AttendanceService {
     const branchId = query.resolvedBranchId();
     const companyId = this.resolveCompanyFilter(user);
 
+    const scopedEmployee = await this.managerScope.employeeFilter(user);
     const where: Prisma.TimeGateAttendanceEventWhereInput = {
       ...(companyId ? { companyId } : {}),
+      ...(scopedEmployee ? { employee: scopedEmployee } : {}),
       ...(branchId ? { branchId } : {}),
       ...(query.employeeId ? { employeeId: query.employeeId } : {}),
       ...(query.status ? { status: query.status } : {}),

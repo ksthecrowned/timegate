@@ -19,6 +19,7 @@ import { CompanyCapabilitiesService } from '../saas/company-capabilities.service
 import { AttendanceService } from '../attendance/attendance.service';
 import { PunchClaimsService } from '../punch-claims/punch-claims.service';
 import { AuditTrailService } from '../audit/audit-trail.service';
+import { anomalyFlagLabel, claimTypeLabel } from '../common/utils/labels.util';
 import { ManagerScopeService } from '../manager/manager-scope.service';
 import {
   ANOMALY_KINDS,
@@ -301,7 +302,7 @@ export class AnomaliesService {
       employee: toEmployeeSummary(row.employee) ?? undefined,
       workDate: row.workDate.toISOString().slice(0, 10),
       occurredAt: null,
-      title: `Réclamation : ${row.type}`,
+      title: `Réclamation : ${claimTypeLabel(row.type)}`,
       detail: row.reason,
       href: `/punch-claims/${row.id}`,
       createdAt: row.createdAt.toISOString(),
@@ -357,7 +358,7 @@ export class AnomaliesService {
         workDate: row.workDate.toISOString().slice(0, 10),
         occurredAt: null,
         title: 'Feuille de temps à vérifier',
-        detail: flags.length ? flags.join(', ') : null,
+        detail: flags.length ? flags.map(anomalyFlagLabel).join(', ') : null,
         href: `/timesheets/${row.id}`,
         createdAt: row.updatedAt.toISOString(),
       };
