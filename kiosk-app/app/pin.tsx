@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import * as Speech from "expo-speech";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -19,12 +19,17 @@ import {
   getProvisionState,
   verifyKioskPin,
   classifyError,
+  getVerificationUserMessage,
+  isLikelyNetworkError,
   type ErrorCategory,
 } from "../lib/timegate";
 import { Brand } from "../components/shared/Brand";
 import { MessageBox } from "../components/shared/MessageBox";
 import { PrimaryButton } from "../components/shared/PrimaryButton";
 import { colors, Radius, Spacing } from "../theme/colors";
+
+const SUCCESS_REDIRECT_MS = 2500;
+const IDLE_MS = 60_000;
 
 export default function PinScreen() {
   const router = useRouter();
@@ -36,6 +41,20 @@ export default function PinScreen() {
     | { kind: "success" | "error" | "warn" | "info"; message: string }
     | null
   >(null);
+
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Personne ne touche l'écran : retour à l'accueil, sans laisser de code affiché.
+  useEffect(() => {
+    if (loading) return;
+    leaveTimer.current = setTimeout(
+      () => router.replace("/"),
+      feedback?.kind === "success" ? SUCCESS_REDIRECT_MS : IDLE_MS,
+    );
+    return () => {
+      if (leaveTimer.current) clearTimeout(leaveTimer.current);
+    };
+  }, [employeeId, feedback, loading, pin, router]);
 
   async function onVerify() {
     setLoading(true);
@@ -54,7 +73,7 @@ export default function PinScreen() {
         idempotencyKey: createKioskIdempotencyKey("verify-pin"),
       });
       setFeedback({
-        kind: result.success ? "success" : "error",
+        kind: result.success && result.recorded !== false ? "success" : "warn",
         message: result.message,
       });
       if (result.success) {
@@ -62,7 +81,7 @@ export default function PinScreen() {
           language: "fr-FR",
           onError: () => undefined,
         });
-        setTimeout(() => router.replace("/"), 2000);
+        setPin("");
       }
     } catch (e) {
       const kind: ErrorCategory = classifyError(e);
@@ -73,10 +92,9 @@ export default function PinScreen() {
       };
       setFeedback({
         kind: map[kind],
-        message:
-          e instanceof Error
-            ? e.message
-            : "Vérification impossible. Réessayez.",
+        message: isLikelyNetworkError(e)
+          ? "Pas de réseau. Le PIN a besoin d'une connexion : pointez avec le visage, il sera gardé."
+          : getVerificationUserMessage(e),
       });
     } finally {
       setLoading(false);

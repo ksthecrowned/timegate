@@ -127,7 +127,7 @@ export async function runUc15(ctx) {
   })
   if (
     nfcNoCapturedAt.res.status === 400 &&
-    /capturedAt/i.test(String(nfcNoCapturedAt.json?.message ?? JSON.stringify(nfcNoCapturedAt.json)))
+    /heure du pointage/i.test(String(nfcNoCapturedAt.json?.message ?? JSON.stringify(nfcNoCapturedAt.json)))
   ) {
     pass(ctx, 'UC-15 NFC offline sans capturedAt → 400')
   } else {

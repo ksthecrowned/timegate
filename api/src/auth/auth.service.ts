@@ -9,7 +9,6 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
-  CheckinLogType,
   EmployeeStatus,
   KioskStatus,
   Prisma,
@@ -25,6 +24,8 @@ import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto';
+import { passwordVersion } from '../common/utils/password-version.util';
+import { CLOCK_SKEW_MS } from '../attendance/kiosk-qr-punch.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { FaceEmbeddingService } from '../face/face-embedding.service';
 import {
@@ -91,6 +92,9 @@ import {
 } from './refresh-token.util';
 
 import type { UploadedFile } from '../common/upload/uploaded-file';
+/** Durée pendant laquelle un jeton tout juste remplacé reste accepté. */
+const REFRESH_GRACE_MS = 2 * 60_000;
+
 type MobileTokenPayload = {
   typ: 'mobile_device';
   kioskId: string;
@@ -111,6 +115,8 @@ type AttendanceDecision =
 
 type AttendanceFeedback = {
   message: string;
+  /** Faux si la personne est reconnue mais que rien n'a été enregistré. */
+  recorded?: boolean;
   eventStatus?: string | null;
   reviewReason?: { code: string; label: string } | null;
   location?: {
@@ -125,6 +131,7 @@ type VerifyMobileResult = {
   success: boolean;
   confidence: number | null;
   message: string;
+  recorded: boolean;
   offlineSync: boolean;
   capturedAt: string | null;
   employee: { id: string; firstName: string; lastName: string } | null;
@@ -142,6 +149,7 @@ type VerifyMobileResult = {
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
+  private readonly verifyInFlight = new Map<string, Promise<VerifyMobileResult>>();
   private readonly verifyIdempotencyCache = new Map<
     string,
     { expiresAt: number; response: VerifyMobileResult }
@@ -363,31 +371,19 @@ export class AuthService {
         throw new UnauthorizedException('Invalid refresh token');
       }
 
-      // Reuse of an already-rotated / revoked token → revoke the whole family.
-      if (existing.replacedById || existing.revokedAt) {
-        await tx.timeGateRefreshToken.updateMany({
-          where: {
-            subjectId: existing.subjectId,
-            kind: existing.kind,
-            revokedAt: null,
-          },
-          data: { revokedAt: now },
-        });
-        throw new UnauthorizedException('Invalid refresh token');
-      }
-
-      // Atomic claim — only one concurrent refresher wins.
       const claimed = await tx.timeGateRefreshToken.updateMany({
-        where: {
-          id: existing.id,
-          revokedAt: null,
-          replacedById: null,
-        },
+        where: { id: existing.id, revokedAt: null, replacedById: null },
         data: { revokedAt: now, replacedById: newId },
       });
       if (claimed.count !== 1) {
-        // Lost the race; do not family-revoke the winner's new token.
-        throw new UnauthorizedException('Invalid refresh token');
+        const current = await tx.timeGateRefreshToken.findUniqueOrThrow({ where: { id: existing.id } });
+        // Déconnexion volontaire.
+        if (!current.replacedById) throw new UnauthorizedException('Invalid refresh token');
+        const replacement = await tx.timeGateRefreshToken.findUnique({ where: { id: current.replacedById } });
+        const justNow = now.getTime() - (current.revokedAt?.getTime() ?? 0) < REFRESH_GRACE_MS;
+        // Deux onglets au même instant, ou nouveau jeton jamais arrivé : la session continue.
+        if (!justNow && (!replacement || replacement.revokedAt)) return null;
+        await tx.timeGateRefreshToken.update({ where: { id: existing.id }, data: { replacedById: newId } });
       }
 
       await tx.timeGateRefreshToken.create({
@@ -403,6 +399,12 @@ export class AuthService {
 
       return existing;
     });
+    if (!rotated) {
+      // Ancien jeton rejoué alors que la suite a déjà servi : copie probable. Hors transaction, sinon annulé.
+      const stolen = await this.prisma.timeGateRefreshToken.findUniqueOrThrow({ where: { tokenHash } });
+      await this.revokeAllRefreshTokens(stolen.subjectId, stolen.kind as 'admin' | 'user');
+      throw new UnauthorizedException('Invalid refresh token');
+    }
 
     const account = await this.resolveRefreshSubject(rotated.kind, rotated.subjectId);
     const access_token = await this.signToken(
@@ -531,13 +533,7 @@ export class AuthService {
         : null;
 
     return {
-      access_token: await this.signToken(
-        user.id,
-        user.email,
-        user.timeGateRole!,
-        user.companyId ?? null,
-        { deviceInstallId: dto.deviceInstallId.trim(), deviceTrust: trust },
-      ),
+      access_token: await this.signEmployeeToken(user, dto.deviceInstallId.trim(), trust),
       deviceTrust: trust,
       deviceTrustMessage,
       employee: {
@@ -1412,11 +1408,11 @@ export class AuthService {
         select: { id: true, passwordHash: true },
       });
       if (!admin?.passwordHash) {
-        throw new UnauthorizedException('Mot de passe actuel incorrect');
+        throw new BadRequestException('Mot de passe actuel incorrect');
       }
       const okAdmin = await bcrypt.compare(dto.currentPassword, admin.passwordHash);
       if (!okAdmin) {
-        throw new UnauthorizedException('Mot de passe actuel incorrect');
+        throw new BadRequestException('Mot de passe actuel incorrect');
       }
       await this.prisma.admin.update({
         where: { id: admin.id },
@@ -1431,11 +1427,11 @@ export class AuthService {
       select: { id: true, passwordHash: true, companyId: true },
     });
     if (!dbUser?.passwordHash) {
-      throw new UnauthorizedException('Mot de passe actuel incorrect');
+      throw new BadRequestException('Mot de passe actuel incorrect');
     }
     const ok = await bcrypt.compare(dto.currentPassword, dbUser.passwordHash);
     if (!ok) {
-      throw new UnauthorizedException('Mot de passe actuel incorrect');
+      throw new BadRequestException('Mot de passe actuel incorrect');
     }
     const passwordHash = await bcrypt.hash(dto.newPassword, 10);
     await this.prisma.user.update({
@@ -1456,7 +1452,16 @@ export class AuthService {
         },
       });
     }
-    return { ok: true as const };
+    if (user.role !== TimeGateUserRole.EMPLOYEE) return { ok: true as const };
+    // Les autres appareils sont déconnectés ; celui-ci reçoit une nouvelle session.
+    return {
+      ok: true as const,
+      access_token: await this.signEmployeeToken(
+        { id: dbUser.id, email: user.email, companyId: dbUser.companyId, passwordHash },
+        user.deviceInstallId ?? undefined,
+        user.deviceTrust,
+      ),
+    };
   }
 
   async getSubscriptionStatus(user: JwtUser) {
@@ -1644,6 +1649,27 @@ export class AuthService {
       role: user.timeGateRole,
       companyId: user.companyId,
     };
+  }
+
+  /** L'app employé n'a pas de renouvellement : une session de 8 h obligerait à se reconnecter chaque jour. */
+  private signEmployeeToken(
+    user: { id: string; email: string; companyId: string | null; passwordHash: string | null },
+    deviceInstallId?: string,
+    deviceTrust?: 'TRUSTED' | 'PENDING',
+  ) {
+    return this.jwt.signAsync(
+      {
+        sub: user.id,
+        email: user.email,
+        role: TimeGateUserRole.EMPLOYEE,
+        kind: 'user',
+        companyId: user.companyId,
+        pv: passwordVersion(user.passwordHash),
+        ...(deviceInstallId ? { deviceInstallId } : {}),
+        ...(deviceTrust ? { deviceTrust } : {}),
+      },
+      { expiresIn: (this.config.get<string>('EMPLOYEE_JWT_EXPIRES_IN') ?? '30d') as '30d' },
+    );
   }
 
   private signToken(
@@ -1953,7 +1979,22 @@ export class AuthService {
       latitude?: number;
       longitude?: number;
     },
-  ) {
+  ): Promise<VerifyMobileResult> {
+    return this.once(token, options?.idempotencyKey, () => this.verifyMobilePhotoOnce(token, file, options));
+  }
+
+  private async verifyMobilePhotoOnce(
+    token: string,
+    file: UploadedFile,
+    options?: {
+      offlineSync?: boolean;
+      capturedAt?: Date;
+      idempotencyKey?: string;
+      requestId?: string;
+      latitude?: number;
+      longitude?: number;
+    },
+  ): Promise<VerifyMobileResult> {
     const verifyId = randomBytes(4).toString('hex');
     const startedAt = Date.now();
     const reqTag = options?.requestId ? ` reqId=${options.requestId}` : '';
@@ -1982,6 +2023,7 @@ export class AuthService {
           branchId: true,
           shiftLocationId: true,
           isActive: true,
+          kioskName: true,
         },
       });
       if (!kiosk) {
@@ -2092,6 +2134,35 @@ export class AuthService {
         });
       }
 
+      if (!matched) {
+        await this.punchAttemptLog.logAttempt({
+          companyId: kiosk.companyId,
+          branchId: kiosk.branchId,
+          kioskId: kiosk.id,
+          source: options?.offlineSync
+            ? TimeGateAttendanceEventSource.KIOSK_OFFLINE_SYNC
+            : TimeGateAttendanceEventSource.KIOSK_ONLINE,
+          authMethod: TimeGateAttendanceAuthMethod.FACE,
+          outcome: 'REJECTED',
+          message: 'Visage non reconnu',
+          occurredAt: options?.capturedAt ?? new Date(),
+          meta: { faceRecognitionLogId: log.id },
+        });
+        // La borne a dit « enregistré » à la personne, repartie depuis : quelqu'un doit le savoir.
+        if (options?.offlineSync) {
+          await this.notifications
+            .notifyOfflineFaceUnmatched({
+              companyId: kiosk.companyId,
+              branchId: kiosk.branchId,
+              kioskId: kiosk.id,
+              kioskName: kiosk.kioskName,
+              occurredAt: options.capturedAt ?? new Date(),
+              logId: log.id,
+            })
+            .catch((err: unknown) => this.logger.warn(`Offline mismatch notification failed: ${String(err)}`));
+        }
+      }
+
       let attendanceFeedback: AttendanceFeedback | null = null;
       let birthdayMessage: string | null = null;
       if (success && matched) {
@@ -2126,6 +2197,7 @@ export class AuthService {
         success,
         confidence,
         message,
+        recorded: attendanceFeedback?.recorded ?? false,
         offlineSync: Boolean(options?.offlineSync),
         capturedAt: options?.capturedAt?.toISOString() ?? null,
         employee: success
@@ -2270,6 +2342,7 @@ export class AuthService {
       success: true,
       confidence: 1,
       message,
+      recorded: attendanceFeedback.recorded ?? false,
       offlineSync: Boolean(options?.offlineSync),
       capturedAt: options?.capturedAt?.toISOString() ?? null,
       employee: { id: employee.id, firstName, lastName },
@@ -2298,7 +2371,15 @@ export class AuthService {
     token: string,
     dto: MobileVerifyNfcDto,
     options?: { idempotencyKey?: string; requestId?: string; offlineSync?: boolean; capturedAt?: Date },
-  ) {
+  ): Promise<VerifyMobileResult> {
+    return this.once(token, options?.idempotencyKey, () => this.verifyMobileNfcOnce(token, dto, options));
+  }
+
+  private async verifyMobileNfcOnce(
+    token: string,
+    dto: MobileVerifyNfcDto,
+    options?: { idempotencyKey?: string; requestId?: string; offlineSync?: boolean; capturedAt?: Date },
+  ): Promise<VerifyMobileResult> {
     const badgeUid = this.normalizeNfcBadgeUid(dto.badgeUid);
     if (badgeUid.length < 4) {
       throw new BadRequestException('Identifiant de badge invalide');
@@ -2429,6 +2510,7 @@ export class AuthService {
       success: true,
       confidence: 1,
       message,
+      recorded: attendanceFeedback.recorded ?? false,
       offlineSync: Boolean(params.offlineSync),
       capturedAt: params.capturedAt?.toISOString() ?? null,
       employee: { id: params.employee.id, firstName, lastName },
@@ -2451,6 +2533,21 @@ export class AuthService {
       });
     }
     return response;
+  }
+
+  /** Même passage renvoyé pendant que le premier envoi est encore traité (réseau lent) : une seule exécution. */
+  private once(
+    token: string,
+    key: string | undefined,
+    run: () => Promise<VerifyMobileResult>,
+  ): Promise<VerifyMobileResult> {
+    if (!key?.trim()) return run();
+    const id = `${token}:${key.trim()}`;
+    const running = this.verifyInFlight.get(id);
+    if (running) return running;
+    const started = run().finally(() => this.verifyInFlight.delete(id));
+    this.verifyInFlight.set(id, started);
+    return started;
   }
 
   private compactVerifyIdempotencyCache() {
@@ -2476,12 +2573,12 @@ export class AuthService {
       throw new BadRequestException('L’envoi des pointages hors ligne est désactivé pour cette organisation');
     }
     if (!capturedAt || Number.isNaN(capturedAt.getTime())) {
-      throw new BadRequestException('capturedAt est requis pour un pointage hors ligne');
+      throw new BadRequestException('Heure du pointage hors ligne manquante');
     }
     const maxAgeMinutes = settings?.offlineSyncMaxAgeMinutes ?? 720;
     const ageMs = Date.now() - capturedAt.getTime();
-    if (ageMs < 0) {
-      throw new BadRequestException('capturedAt invalide (futur)');
+    if (ageMs < -CLOCK_SKEW_MS) {
+      throw new BadRequestException('L’heure de la borne est en avance. Réglez-la sur automatique.');
     }
     if (ageMs > maxAgeMinutes * 60_000) {
       throw new BadRequestException('Pointage hors ligne trop ancien pour être envoyé');
@@ -2514,10 +2611,10 @@ export class AuthService {
       },
     });
     if (!employee || employee.status !== EmployeeStatus.ACTIVE) {
-      return { message: 'Employe introuvable ou inactif pour le pointage.' };
+      return { message: 'Employé introuvable ou inactif. Pointage non enregistré.' };
     }
     if (!employee.branchId && !employee.homeLocationId) {
-      return { message: "Employe sans site d'affectation. Pointage non enregistre." };
+      return { message: 'Aucun site d’affectation. Pointage non enregistré.' };
     }
     if (
       params.latitude != null &&
@@ -2593,18 +2690,23 @@ export class AuthService {
     );
     const windows = punchCtx.windows;
     if (!windows) {
-      const legacyMessage = await this.applyLegacyAttendanceFromVerification(
+      return this.applyLegacyAttendanceFromVerification(
         params,
         occurredAt,
         employee.branchId ?? params.branchId,
       );
-      return { message: legacyMessage };
     }
 
     const todaysEvents = await this.prisma.timeGateAttendanceEvent.findMany({
       where: {
         employeeId: params.employeeId,
-        status: TimeGateAttendanceEventStatus.ACCEPTED,
+        // Un passage encore à valider compte : sinon le départ du soir serait refusé.
+        status: {
+          in: [
+            TimeGateAttendanceEventStatus.ACCEPTED,
+            TimeGateAttendanceEventStatus.REVIEW_REQUIRED,
+          ],
+        },
         occurredAt: { gte: punchCtx.bounds.start, lte: punchCtx.bounds.end },
       },
       orderBy: { occurredAt: 'asc' },
@@ -2717,6 +2819,7 @@ export class AuthService {
 
     return {
       message: messages.filter(Boolean).join(' '),
+      recorded: true,
       eventStatus: mainResult.status,
       reviewReason:
         mainResult.reviewReasonCode && mainResult.reviewReasonLabel
@@ -2774,22 +2877,25 @@ export class AuthService {
     },
     occurredAt: Date,
     employeeBranchId: string,
-  ): Promise<string> {
+  ): Promise<AttendanceFeedback> {
     const timeZone = await this.punchWindows.timeZoneForEmployee(params.employeeId);
     const dayKey = dateKeyInTimeZone(occurredAt, timeZone);
     const bounds = dayBoundsForDateKeyInTimeZone(dayKey, timeZone);
 
-    const todaysCheckins = await this.prisma.employeeCheckin.findMany({
-      where: { employeeId: params.employeeId, time: { gte: bounds.start, lte: bounds.end } },
-      orderBy: { time: 'asc' },
-      select: { logType: true },
+    const todaysEvents = await this.prisma.timeGateAttendanceEvent.findMany({
+      where: {
+        employeeId: params.employeeId,
+        status: { not: TimeGateAttendanceEventStatus.REJECTED },
+        occurredAt: { gte: bounds.start, lte: bounds.end },
+      },
+      select: { type: true },
     });
-    const hasCheckIn = todaysCheckins.some((c) => c.logType === CheckinLogType.IN);
-    const hasCheckOut = todaysCheckins.some((c) => c.logType === CheckinLogType.OUT);
+    const hasCheckIn = todaysEvents.some((e) => e.type === TimeGateAttendanceEventType.CHECK_IN);
+    const hasCheckOut = todaysEvents.some((e) => e.type === TimeGateAttendanceEventType.CHECK_OUT);
 
     const decision = this.decideAttendance({ hasCheckIn, hasCheckOut });
     if (decision.kind === 'NONE') {
-      return decision.message;
+      return { message: decision.message, recorded: false };
     }
 
     const eventType =
@@ -2797,7 +2903,7 @@ export class AuthService {
         ? TimeGateAttendanceEventType.CHECK_IN
         : TimeGateAttendanceEventType.CHECK_OUT;
 
-    return this.recordPunchEvent({
+    const message = await this.recordPunchEvent({
       ...params,
       occurredAt,
       eventType,
@@ -2805,6 +2911,7 @@ export class AuthService {
       wrongSite: employeeBranchId !== params.branchId,
       idempotencySuffix: decision.kind.toLowerCase(),
     });
+    return { message, recorded: true };
   }
 
   private decideAttendance(params: { hasCheckIn: boolean; hasCheckOut: boolean }): AttendanceDecision {
@@ -2812,9 +2919,9 @@ export class AuthService {
       return { kind: 'NONE', message: "Départ déjà enregistré pour aujourd’hui." };
     }
     if (params.hasCheckIn) {
-      return { kind: 'CHECK_OUT', message: 'Pointage de fin enregistre.' };
+      return { kind: 'CHECK_OUT', message: 'Départ enregistré.' };
     }
-    return { kind: 'CHECK_IN', message: "Pointage d'arrivee enregistre." };
+    return { kind: 'CHECK_IN', message: 'Arrivée enregistrée.' };
   }
 
   private async buildBirthdayMessage(employeeId: string): Promise<string | null> {
@@ -2864,37 +2971,29 @@ export class AuthService {
     return { kioskId: payload.kioskId, branchId: payload.branchId };
   }
 
+  /** Un 401 efface la configuration de la borne : jamais pour une panne passagère de la base. */
   private async verifyMobileToken(token: string): Promise<MobileTokenPayload> {
-    try {
-      const payload = await this.jwt.verifyAsync<MobileTokenPayload>(token);
-      if (payload?.typ !== 'mobile_device' || !payload.kioskId) {
-        throw new UnauthorizedException('Invalid mobile token');
-      }
-
-      const kiosk = await this.prisma.timeGateKiosk.findUnique({
-        where: { id: payload.kioskId },
-        select: { deviceToken: true, isActive: true },
-      });
-      if (!kiosk?.isActive) {
-        throw new UnauthorizedException('Borne inactive ou introuvable');
-      }
-      if (!kiosk.deviceToken) {
-        throw new UnauthorizedException(
-          'Accès de la borne réinitialisé. Installez-la de nouveau.',
-        );
-      }
-      const hash = createHash('sha256').update(token).digest('hex');
-      if (kiosk.deviceToken !== hash) {
-        throw new UnauthorizedException(
-          'Cette borne est liee a un autre appareil. Reinitialisez les acces depuis l\'admin.',
-        );
-      }
-
-      return payload;
-    } catch (error) {
-      if (error instanceof UnauthorizedException) throw error;
-      throw new UnauthorizedException('Invalid mobile token');
+    const payload = await this.jwt.verifyAsync<MobileTokenPayload>(token).catch(() => null);
+    if (payload?.typ !== 'mobile_device' || !payload.kioskId) {
+      throw new UnauthorizedException('Accès de la borne invalide');
     }
+
+    const kiosk = await this.prisma.timeGateKiosk.findUnique({
+      where: { id: payload.kioskId },
+      select: { deviceToken: true, isActive: true },
+    });
+    if (!kiosk?.isActive) {
+      throw new UnauthorizedException('Borne inactive ou introuvable');
+    }
+    if (!kiosk.deviceToken) {
+      throw new UnauthorizedException('Accès de la borne réinitialisé. Installez-la de nouveau.');
+    }
+    if (kiosk.deviceToken !== createHash('sha256').update(token).digest('hex')) {
+      throw new UnauthorizedException(
+        'Cette borne est liée à un autre appareil. Réinitialisez ses accès depuis le tableau de bord.',
+      );
+    }
+    return payload;
   }
 
   private async createProvisionedKiosk(

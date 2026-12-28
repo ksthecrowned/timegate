@@ -12,9 +12,8 @@ import { Brand, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { ScreenLayout } from '@/components/ScreenLayout';
 import { useTheme } from '@/hooks/use-theme';
-import { dispatchLogout } from '@/lib/authEvents';
+import { signOut } from '@/lib/session';
 import { getMeCached } from '@/lib/meCache';
-import { removeToken } from '@/lib/api';
 import type { Profile } from '@/lib/types';
 
 const S = Spacing;
@@ -50,10 +49,7 @@ export default function ProfileScreen() {
     loadProfile();
   }, []);
 
-  const handleLogout = async () => {
-    await removeToken().catch(() => undefined);
-    dispatchLogout();
-  };
+  const handleLogout = () => void signOut();
 
   const getInitials = (firstName?: string, lastName?: string) => {
     const f = (firstName || '?').charAt(0).toUpperCase();

@@ -22,6 +22,7 @@ import {
   DEFAULT_BRANCH_CHECKIN_RADIUS_M,
   isWithinBranchRadius,
 } from '../common/utils/geo.util';
+import { TrustedDevicesService } from '../trusted-devices/trusted-devices.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 export type BreakResumeStatus = {
@@ -43,10 +44,13 @@ export class EmployeeBreakPunchService {
     private readonly prisma: PrismaService,
     private readonly punchWindows: PunchWindowService,
     private readonly punchRecorder: AttendancePunchRecorderService,
+    private readonly trustedDevices: TrustedDevicesService,
   ) {}
 
   async getBreakResumeStatus(user: JwtUser): Promise<BreakResumeStatus> {
-    if (user.deviceTrust && user.deviceTrust !== 'TRUSTED') {
+    // Lu en base : la session garde l'état du jour de la connexion.
+    const trust = await this.trustedDevices.resolveTrustLevel(user);
+    if (trust && trust !== 'TRUSTED') {
       return {
         eligible: false,
         reason: 'Appareil en attente de validation. Reprise de pause indisponible.',
@@ -74,7 +78,7 @@ export class EmployeeBreakPunchService {
       }
       return {
         eligible: false,
-        reason: 'Géolocalisation du site non configurée. Utilisez le kiosk.',
+        reason: 'Géolocalisation du site non configurée. Reprenez à la borne.',
         requiresGeo: false,
         branch: branchGeo,
       };
@@ -230,7 +234,12 @@ export class EmployeeBreakPunchService {
     const todaysEvents = await this.prisma.timeGateAttendanceEvent.findMany({
       where: {
         employeeId,
-        status: TimeGateAttendanceEventStatus.ACCEPTED,
+        status: {
+          in: [
+            TimeGateAttendanceEventStatus.ACCEPTED,
+            TimeGateAttendanceEventStatus.REVIEW_REQUIRED,
+          ],
+        },
         occurredAt: { gte: punchCtx.bounds.start, lte: punchCtx.bounds.end },
       },
       orderBy: { occurredAt: 'asc' },

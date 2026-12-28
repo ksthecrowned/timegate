@@ -76,7 +76,9 @@ function OfflineBadge({ pendingSyncCount }: { pendingSyncCount: number }) {
         color={colors.warnText}
       />
       <Text style={styles.offlineText}>
-        {`${pendingSyncCount} vérification(s) en attente de synchro`}
+        {pendingSyncCount > 1
+          ? `${pendingSyncCount} passages à envoyer`
+          : "1 passage à envoyer"}
       </Text>
     </View>
   );

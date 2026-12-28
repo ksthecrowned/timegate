@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import HmacSHA256 from 'crypto-js/hmac-sha256';
 import Base64 from 'crypto-js/enc-base64';
 import Utf8 from 'crypto-js/enc-utf8';
-import { API_BASE, clearProvisioning, getLifetimeToken } from './timegate';
+import { API_BASE, getLifetimeToken, kioskFetch } from './timegate';
 
 const QR_SECRET_KEY = 'timegate_kiosk_qr_challenge_secret';
 const KIOSK_ID_KEY = 'timegate_mobile_device_id';
@@ -38,6 +38,14 @@ function randomNonce(): string {
     bin += String.fromCharCode(b);
   });
   return toBase64Url(globalThis.btoa(bin));
+}
+
+/**
+ * Temps d'affichage d'un code. Borné : si l'horloge de la tablette est décalée, le code
+ * paraîtrait déjà périmé et la borne en redemanderait un sans arrêt.
+ */
+export function qrDisplayMs(expiresAt: Date, now = Date.now()): number {
+  return Math.min(KIOSK_QR_SLOT_MS, Math.max(5_000, expiresAt.getTime() - now));
 }
 
 export function kioskQrSlot(at: Date): number {
@@ -98,10 +106,12 @@ export async function createQrChallenge(): Promise<QrChallenge> {
 
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}/auth/kiosk/qr-challenge`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    // Au-delà de 6 s, mieux vaut le code signé par la borne : il est valable aussi.
+    res = await kioskFetch(
+      `${API_BASE}/auth/kiosk/qr-challenge`,
+      { method: 'POST', headers: { Authorization: `Bearer ${token}` } },
+      6_000,
+    );
   } catch {
     // Network failure only — allow locally signed challenge.
     return offlineOrThrow();
@@ -125,7 +135,8 @@ export async function createQrChallenge(): Promise<QrChallenge> {
 
   // Auth / policy denial: never fall back to a locally cached signing secret.
   if (res.status === 401) {
-    await clearProvisioning();
+    const { forceKioskLogout } = await import('./kiosk-sse');
+    await forceKioskLogout('unauthorized');
     throw new Error('Session de la borne expirée. Reconfigurez-la.');
   }
   if (res.status === 403) {
@@ -135,7 +146,7 @@ export async function createQrChallenge(): Promise<QrChallenge> {
     return offlineOrThrow();
   }
 
-  throw new Error(`Impossible de créer un challenge QR (${res.status}).`);
+  throw new Error(`Impossible d’afficher le QR code (${res.status}).`);
 }
 
 export async function pollQrChallengeResult(
@@ -145,10 +156,12 @@ export async function pollQrChallengeResult(
   if (!token) {
     return { status: 'PENDING', result: null };
   }
-  const res = await fetch(`${API_BASE}/auth/kiosk/qr-challenge/${challengeId}/result`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) {
+  const res = await kioskFetch(
+    `${API_BASE}/auth/kiosk/qr-challenge/${challengeId}/result`,
+    { headers: { Authorization: `Bearer ${token}` } },
+    5_000,
+  ).catch(() => null);
+  if (!res?.ok) {
     return { status: 'PENDING', result: null };
   }
   return (await res.json()) as QrChallengePollResult;

@@ -17,6 +17,7 @@ import { BRAND_FONTS } from '@/components/ui/Text';
 import { TOKEN_KEY } from '@/lib/api';
 import { onLogout } from '@/lib/authEvents';
 import { getMeCached, invalidateMeCache } from '@/lib/meCache';
+import { syncQrOfflineQueue } from '@/lib/qr-offline-queue';
 import { DrawerMenu } from '@/components/DrawerMenu';
 import { PushNotificationSetup } from '@/components/PushNotificationSetup';
 import { QuickActionsSetup } from '@/components/QuickActionsSetup';
@@ -40,15 +41,9 @@ export default function RootLayout() {
         if (!cancelled) setLoading(false);
         return;
       }
-      // Validate the token by calling /employee/me. If it fails, the fetchApi
-      // 401 handler clears the token and dispatches auth:logout.
-      try {
-        await getMeCached();
-      } catch {
-        invalidateMeCache();
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+      // L'app s'ouvre sans attendre le réseau. Session refusée : le 401 ramène à la connexion.
+      if (!cancelled) setLoading(false);
+      await getMeCached().catch(() => invalidateMeCache());
     };
     checkAuth();
     return () => {
@@ -79,6 +74,20 @@ export default function RootLayout() {
       })();
     });
     return () => sub.remove();
+  }, []);
+
+  // Les scans gardés pendant une coupure partent dès que possible, quel que soit l'écran.
+  useEffect(() => {
+    const send = () => {
+      if (AppState.currentState === 'active') void syncQrOfflineQueue().catch(() => undefined);
+    };
+    send();
+    const timer = setInterval(send, 60_000);
+    const sub = AppState.addEventListener('change', send);
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
   }, []);
 
   if (loading || (!fontsLoaded && !fontsError)) return <AnimatedSplashOverlay />;
@@ -146,4 +155,4 @@ export default function RootLayout() {
       </Drawer>
     </ThemeProvider>
   );
-}
+}

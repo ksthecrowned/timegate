@@ -13,6 +13,15 @@ export class NfcReaderError extends Error {
   }
 }
 
+const BADGE_TECHS = [
+  NfcTech.NfcA,
+  NfcTech.NfcB,
+  NfcTech.NfcF,
+  NfcTech.NfcV,
+  NfcTech.IsoDep,
+  NfcTech.Ndef,
+];
+
 let nfcStarted = false;
 
 async function ensureNfcStarted(): Promise<void> {
@@ -69,8 +78,9 @@ export async function readNfcBadgeUid(timeoutMs = 10_000): Promise<string> {
   try {
     const uid = await Promise.race<string>([
       (async () => {
-        await NfcManager.requestTechnology(NfcTech.Ndef, {
-          alertMessage: "Presentez votre badge NFC",
+        // Un badge d'accès courant n'est pas formaté NDEF : on accepte toutes les puces lisibles.
+        await NfcManager.requestTechnology(BADGE_TECHS, {
+          alertMessage: "Approchez votre badge",
         });
         const tag = await NfcManager.getTag();
         if (!tag?.id) {

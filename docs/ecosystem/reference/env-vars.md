@@ -10,7 +10,7 @@ Ne pas committer de `.env` locaux. Templates : `*/.env.example`.
 | `E2E_DATABASE_URL` | Postgres **local** pour UC — jamais AlwaysData |
 | `TIMEGATE_E2E_DB` | Posé par `start:e2e` → `health.e2eDb=true` |
 | `TIMEGATE_UC_ALLOW_ANY_API` | Contournement urgence (éviter) |
-| `JWT_SECRET`, `JWT_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` | Auth |
+| `JWT_SECRET`, `JWT_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN`, `EMPLOYEE_JWT_EXPIRES_IN` (30 j) | Auth |
 | `PORT` | Défaut `4001` — bind `0.0.0.0` |
 | `CORS_ORIGIN` | Ex. `http://localhost:3000,http://localhost:3002` (+ origins mobiles) |
 | `FACE_ENGINE_PYTHON_BIN`, `FACE_ENGINE_SCRIPT_PATH`, `FACE_ENGINE_TIMEOUT_MS`, `FACE_VERIFY_THRESHOLD`, `FACE_MATCH_MARGIN` | Face |

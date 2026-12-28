@@ -6,7 +6,6 @@ import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, View } from
 import { Text } from "../components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
-  classifyError,
   createKioskIdempotencyKey,
   getCooldownState,
   getProvisionState,
@@ -15,7 +14,9 @@ import {
   recordFailure,
   recordSuccess,
   verifyNfcBadge,
-  VERIFY_FAILURE_LIMIT,
+  getKioskFeatures,
+  getVerifyFailureLimit,
+  shouldQueueLivePunch,
   type ErrorCategory,
 } from "../lib/timegate";
 import { enqueueOfflineNfcVerification } from "../lib/offline-verify-queue";
@@ -27,7 +28,8 @@ type NfcState = "idle" | "reading" | "verifying" | "success" | "error";
 const PULSE_DURATION_MS = 1200;
 const READING_PULSE_DURATION_MS = 400;
 const READ_TIMEOUT_MS = 10_000;
-const RETRY_DELAY_MS = 1500;
+const RETRY_DELAY_MS = 2500;
+const READER_OFF_RETRY_MS = 15_000;
 const SUCCESS_REDIRECT_SECONDS = 2;
 
 function speakMessage(message: string, useFallback = false) {
@@ -55,7 +57,8 @@ export default function NfcScreen() {
   const [statusVariant, setStatusVariant] =
     useState<ErrorCategory | "success" | "info">("info");
   const [attempts, setAttempts] = useState(0);
-  const [lastBadgeUid, setLastBadgeUid] = useState<string | null>(null);
+  const [notRecorded, setNotRecorded] = useState(false);
+  const mountedRef = useRef(true);
   const [provisioned, setProvisioned] = useState(true);
   const [cooldownHint, setCooldownHint] = useState<string | null>(null);
   const scaleAnim = useRef(new Animated.Value(1)).current;
@@ -120,7 +123,9 @@ export default function NfcScreen() {
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       clearTimers();
       stopPulse();
     };
@@ -162,99 +167,86 @@ export default function NfcScreen() {
     else stopPulse();
   }, [nfcState, startPulse, stopPulse]);
 
+  /** Badge présenté mais refusé : seul cas qui compte comme un essai. */
+  const showRefusal = useCallback((message: string) => {
+    const limit = getVerifyFailureLimit();
+    const verdict = recordFailure("nfc");
+    setNfcState("error");
+    setStatusVariant("error");
+    if (verdict.locked) {
+      const secs = Math.ceil(verdict.cooldownMsLeft / 1000);
+      setAttempts(limit);
+      setStatusMessage(`Trop d'essais. Réessayez dans ${secs} secondes.`);
+      speakMessage("Trop d'essais. Veuillez patienter.");
+      redirectTimer.current = setTimeout(() => {
+        setAttempts(0);
+        setNfcState("idle");
+      }, verdict.cooldownMsLeft);
+      return;
+    }
+    setAttempts((count) => count + 1);
+    setStatusMessage(message);
+    speakMessage(message);
+    retryTimer.current = setTimeout(() => setNfcState("idle"), RETRY_DELAY_MS);
+  }, []);
+
   const runVerify = useCallback(
     async (uid: string) => {
       setNfcState("verifying");
       setStatusVariant("info");
       setStatusMessage("Vérification du badge...");
+      const attempt = { id: createKioskIdempotencyKey("verify-nfc"), capturedAt: new Date() };
+      const finish = (message: string, variant: "success" | "info" | "warn", seconds: number) => {
+        setNfcState("success");
+        setStatusVariant(variant);
+        setStatusMessage(message);
+        speakMessage(message);
+        redirectTimer.current = setTimeout(() => router.replace("/"), seconds * 1000);
+      };
       try {
-        const result = await verifyNfcBadge(uid, {
-          idempotencyKey: createKioskIdempotencyKey("verify-nfc"),
-        });
-        if (result.success) {
-          recordSuccess();
-          setAttempts(0);
-          setNfcState("success");
-          setStatusVariant("success");
-          const message = result.message?.trim() || "Pointage enregistré";
-          setStatusMessage(message);
-          setLastBadgeUid(uid);
-          speakMessage(message);
-          redirectTimer.current = setTimeout(() => {
-            router.replace("/");
-          }, SUCCESS_REDIRECT_SECONDS * 1000);
-        } else {
-          const verdict = recordFailure("nfc");
-          const newCount = verdict.locked ? VERIFY_FAILURE_LIMIT : attempts + 1;
-          setAttempts(newCount);
-          if (verdict.locked) {
-            const secs = Math.ceil(verdict.cooldownMsLeft / 1000);
-            setNfcState("error");
-            setStatusVariant("error");
-            setStatusMessage(
-              `Trop d'échecs (${VERIFY_FAILURE_LIMIT}/${VERIFY_FAILURE_LIMIT}). Réessayez dans ${secs}s.`,
-            );
-            speakMessage("Trop d'échecs. Veuillez patienter.");
-            redirectTimer.current = setTimeout(() => {
-              setAttempts(0);
-              setNfcState("idle");
-            }, verdict.cooldownMsLeft);
-          } else {
-            setNfcState("error");
-            setStatusVariant("error");
-            setStatusMessage(
-              `Badge non reconnu (${newCount}/${VERIFY_FAILURE_LIMIT}). Réessayez.`,
-            );
-            speakMessage("Badge non reconnu.");
-            retryTimer.current = setTimeout(() => {
-              setNfcState("idle");
-            }, RETRY_DELAY_MS);
-          }
+        const result = await verifyNfcBadge(uid, { idempotencyKey: attempt.id });
+        if (!mountedRef.current) return;
+        if (!result.success) {
+          showRefusal("Badge non reconnu. Réessayez.");
+          return;
         }
+        recordSuccess();
+        setAttempts(0);
+        const recorded = result.recorded !== false;
+        setNotRecorded(!recorded);
+        finish(
+          result.message?.trim() || "Pointage enregistré",
+          recorded ? "success" : "warn",
+          recorded ? SUCCESS_REDIRECT_SECONDS : 4,
+        );
       } catch (error) {
-        const isNetwork =
-          error instanceof Error &&
-          (error.message.toLowerCase().includes("network") ||
-            error.message.toLowerCase().includes("failed to fetch"));
-        if (isNetwork) {
-          const pending = await enqueueOfflineNfcVerification(uid);
-          setNfcState("success");
-          setStatusVariant("info");
-          setStatusMessage(
-            `Mode hors ligne: badge enregistré. Synchronisation dès que le réseau revient (${pending} en attente).`,
+        const features = await getKioskFeatures();
+        if (shouldQueueLivePunch(error) && features.allowOfflineSync !== false) {
+          await enqueueOfflineNfcVerification(uid, attempt);
+          if (!mountedRef.current) return;
+          finish(
+            "Pas de réseau. Votre passage est gardé, il partira dès que le réseau revient.",
+            "info",
+            4,
           );
-          redirectTimer.current = setTimeout(() => {
-            router.replace("/");
-          }, SUCCESS_REDIRECT_SECONDS * 1000);
-        } else {
-          const verdict = recordFailure("nfc");
-          const newCount = verdict.locked
-            ? VERIFY_FAILURE_LIMIT
-            : attempts + 1;
-          setAttempts(newCount);
-          if (verdict.locked) {
-            const secs = Math.ceil(verdict.cooldownMsLeft / 1000);
-            setNfcState("error");
-            setStatusVariant("error");
-            setStatusMessage(
-              `Trop d'échecs (${VERIFY_FAILURE_LIMIT}/${VERIFY_FAILURE_LIMIT}). Réessayez dans ${secs}s.`,
-            );
-            redirectTimer.current = setTimeout(() => {
-              setAttempts(0);
-              setNfcState("idle");
-            }, verdict.cooldownMsLeft);
-          } else {
-            setNfcState("error");
-            setStatusVariant(classifyError(error));
-            setStatusMessage(getVerificationUserMessage(error));
-            retryTimer.current = setTimeout(() => {
-              setNfcState("idle");
-            }, RETRY_DELAY_MS);
-          }
+          return;
         }
+        if (!mountedRef.current) return;
+        const status = (error as { status?: number }).status;
+        const message = getVerificationUserMessage(error, features);
+        if (status === 400) {
+          showRefusal(message);
+          return;
+        }
+        // Panne ou réglage : la personne n'y est pour rien, l'essai ne compte pas.
+        setNfcState("error");
+        setStatusVariant("warn");
+        setStatusMessage(message);
+        speakMessage(message);
+        retryTimer.current = setTimeout(() => setNfcState("idle"), RETRY_DELAY_MS * 2);
       }
     },
-    [attempts, router],
+    [router, showRefusal],
   );
 
   const runRead = useCallback(async () => {
@@ -263,51 +255,32 @@ export default function NfcScreen() {
     readInFlight.current = true;
     setNfcState("reading");
     setStatusVariant("info");
-    setStatusMessage("Lecture en cours...");
+    setStatusMessage("Approchez votre badge du lecteur.");
     try {
       const uid = await readNfcBadge(READ_TIMEOUT_MS);
-      setLastBadgeUid(uid);
+      if (!mountedRef.current) return;
       await runVerify(uid);
     } catch (error) {
-      const verdict = recordFailure("nfc");
-      const newCount = verdict.locked ? VERIFY_FAILURE_LIMIT : attempts + 1;
-      setAttempts(newCount);
-      const nfcHint =
-        error instanceof Error && error.message === "NFC_DISABLED"
-          ? "Activez le NFC dans les paramètres de l'appareil."
-          : error instanceof Error && error.message === "NFC_UNSUPPORTED"
-            ? "Lecteur NFC indisponible sur cet appareil."
-            : error instanceof Error && error.message === "NFC_TIMEOUT"
-              ? "Aucun badge detecte. Presentez votre badge."
-              : null;
-      if (verdict.locked) {
-        const secs = Math.ceil(verdict.cooldownMsLeft / 1000);
+      if (!mountedRef.current) return;
+      const code = error instanceof Error ? error.message : "";
+      if (code === "NFC_DISABLED" || code === "NFC_UNSUPPORTED") {
         setNfcState("error");
-        setStatusVariant("error");
-        setStatusMessage(
-          `Trop d'échecs (${VERIFY_FAILURE_LIMIT}/${VERIFY_FAILURE_LIMIT}). Réessayez dans ${secs}s.`,
-        );
-        redirectTimer.current = setTimeout(() => {
-          setAttempts(0);
-          setNfcState("idle");
-        }, verdict.cooldownMsLeft);
+        setStatusVariant("warn");
+        setStatusMessage(getVerificationUserMessage(error));
+        retryTimer.current = setTimeout(() => setNfcState("idle"), READER_OFF_RETRY_MS);
+      } else if (code === "NFC_TIMEOUT" || code === "NFC_CANCELLED") {
+        // Personne n'a présenté de badge : on continue d'attendre, ce n'est pas un échec.
+        retryTimer.current = setTimeout(() => setNfcState("idle"), 300);
       } else {
         setNfcState("error");
         setStatusVariant("warn");
-        setStatusMessage(
-          nfcHint ??
-            (error instanceof Error
-              ? `Aucun badge détecté (${newCount}/${VERIFY_FAILURE_LIMIT}). Réessayez.`
-              : `Aucun badge détecté (${newCount}/${VERIFY_FAILURE_LIMIT}).`),
-        );
-        retryTimer.current = setTimeout(() => {
-          setNfcState("idle");
-        }, RETRY_DELAY_MS);
+        setStatusMessage("Badge mal lu. Approchez-le de nouveau.");
+        retryTimer.current = setTimeout(() => setNfcState("idle"), RETRY_DELAY_MS);
       }
     } finally {
       readInFlight.current = false;
     }
-  }, [attempts, nfcState, router, runVerify]);
+  }, [nfcState, runVerify]);
 
   // Auto-start reading on mount (and after each error retry).
   useEffect(() => {
@@ -413,19 +386,18 @@ export default function NfcScreen() {
               : nfcState === "verifying"
                 ? "Vérification du badge..."
                 : nfcState === "success"
-                  ? "Pointage enregistré"
+                  ? notRecorded
+                    ? "Pointage non enregistré"
+                    : statusVariant === "info"
+                      ? "Passage gardé"
+                      : "Pointage enregistré"
                   : "Échec de la lecture"}
         </Text>
-        {lastBadgeUid ? (
-          <Text style={styles.stageSub} numberOfLines={1}>
-            Dernier UID: {lastBadgeUid}
-          </Text>
-        ) : null}
       </View>
 
       <View style={styles.footer}>
         <View style={styles.attemptsRow}>
-          {Array.from({ length: VERIFY_FAILURE_LIMIT }, (_, i) => i).map((i) => (
+          {Array.from({ length: getVerifyFailureLimit() }, (_, i) => i).map((i) => (
             <View
               key={i}
               style={[
@@ -435,7 +407,7 @@ export default function NfcScreen() {
             />
           ))}
           <Text style={styles.attemptLabel}>
-            {attempts}/{VERIFY_FAILURE_LIMIT} tentative
+            {attempts}/{getVerifyFailureLimit()} essai
             {attempts > 1 ? "s" : ""}
           </Text>
         </View>

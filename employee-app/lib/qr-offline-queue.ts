@@ -1,18 +1,20 @@
 import * as SecureStore from 'expo-secure-store';
 
-import { ApiError, employeeApi } from './api';
+import { ApiError, employeeApi, getSessionUserId } from './api';
 
 export { isNetworkishError } from './networkError';
 
 const QUEUE_KEY = 'timegate_qr_offline_queue_v2';
-const ACK_KEY = 'timegate_qr_offline_acks_v1';
 const MAX_QUEUE = 100;
-const MAX_ATTEMPTS = 25;
+/** Au-delà, le serveur refuse de toute façon : l'ancienneté acceptée va jusqu'à 7 jours. */
+const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const SYNC_BATCH = 50;
 
 export type QrOfflineItem = {
   clientId: string;
   payload: string;
+  /** Compte qui a scanné : un autre compte sur le même téléphone ne doit pas l'envoyer. */
+  userId?: string;
   scannedAt: string;
   attempts: number;
   lastAttemptAt?: string;
@@ -81,167 +83,107 @@ async function writeQueue(items: QrOfflineItem[]): Promise<void> {
   await SecureStore.setItemAsync(QUEUE_KEY, JSON.stringify(items.slice(-MAX_QUEUE)));
 }
 
-async function readAcks(): Promise<Record<string, string>> {
-  const raw = await SecureStore.getItemAsync(ACK_KEY);
-  if (!raw) return {};
-  try {
-    const parsed = JSON.parse(raw) as Record<string, string>;
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
+/** Une modification à la fois : un scan fait pendant un envoi ne doit pas être effacé. */
+let queueLock: Promise<unknown> = Promise.resolve();
+function updateQueue(change: (items: QrOfflineItem[]) => QrOfflineItem[]): Promise<QrOfflineItem[]> {
+  const run = queueLock.then(async () => {
+    const next = change(await readQueue());
+    await writeQueue(next);
+    return next;
+  });
+  queueLock = run.catch(() => undefined);
+  return run;
 }
 
-async function writeAck(clientId: string, challengeId: string): Promise<void> {
-  const acks = await readAcks();
-  acks[clientId] = challengeId;
-  const keys = Object.keys(acks);
-  if (keys.length > 200) {
-    for (const key of keys.slice(0, keys.length - 200)) {
-      delete acks[key];
-    }
-  }
-  await SecureStore.setItemAsync(ACK_KEY, JSON.stringify(acks));
+async function myQueue(): Promise<QrOfflineItem[]> {
+  const userId = await getSessionUserId();
+  return (await readQueue()).filter((item) => !item.userId || item.userId === userId);
 }
 
 export async function getQrOfflineQueueCount(): Promise<number> {
-  return (await readQueue()).length;
+  return (await myQueue()).length;
 }
 
 export async function listQrOfflineQueue(): Promise<QrOfflineItem[]> {
-  return readQueue();
+  return myQueue();
 }
 
 export async function enqueueQrOfflineScan(payload: string): Promise<QrOfflineItem> {
   const trimmed = payload.trim();
-  const queue = await readQueue();
   const fingerprint = payloadFingerprint(trimmed);
-  const existing = queue.find(
-    (item) => payloadFingerprint(item.payload) === fingerprint,
-  );
-  if (existing) {
-    return existing;
-  }
-
   const item: QrOfflineItem = {
     clientId: randomClientId(),
     payload: trimmed,
+    userId: (await getSessionUserId()) ?? undefined,
     scannedAt: new Date().toISOString(),
     attempts: 0,
   };
-  queue.push(item);
-  await writeQueue(queue);
-  return item;
+  const same = (row: QrOfflineItem) =>
+    row.userId === item.userId && payloadFingerprint(row.payload) === fingerprint;
+  const queue = await updateQueue((items) => (items.some(same) ? items : [...items, item]));
+  return queue.find(same) ?? item;
 }
 
 let syncInFlight: Promise<QrSyncSummary> | null = null;
 
+/** Refus définitifs : renvoyer le même scan ne changerait rien. */
+const FINAL_ERRORS = new Set(['ALREADY_USED', 'INVALID_OR_EXPIRED', 'INVALID_SCANNED_AT']);
+
+async function syncOnce(): Promise<QrSyncSummary> {
+  const queue = await myQueue();
+  if (queue.length === 0) return { synced: 0, failed: 0, pending: 0 };
+
+  const batch = [...queue]
+    .sort((a, b) => a.scannedAt.localeCompare(b.scannedAt))
+    .slice(0, SYNC_BATCH);
+  const settled = new Set<string>();
+  const errors = new Map<string, string | undefined>();
+  const summary: QrSyncSummary = { synced: 0, failed: 0, pending: 0 };
+
+  try {
+    const { results } = await employeeApi.syncQrPunches(
+      batch.map(({ clientId, payload, scannedAt }) => ({ clientId, payload, scannedAt })),
+    );
+    for (const result of results) {
+      summary.lastMessage = result.message;
+      if (result.ok) {
+        summary.synced += 1;
+        settled.add(result.clientId);
+        continue;
+      }
+      summary.failed += 1;
+      summary.lastErrorCode = result.errorCode;
+      if (FINAL_ERRORS.has(result.errorCode)) settled.add(result.clientId);
+      else errors.set(result.clientId, result.errorCode);
+    }
+  } catch (err) {
+    summary.lastMessage = err instanceof ApiError ? err.message : 'Envoi impossible pour le moment';
+    summary.lastErrorCode = err instanceof ApiError && err.status === 403 ? 'FORBIDDEN' : 'ERROR';
+  }
+
+  const now = Date.now();
+  await updateQueue((items) =>
+    items
+      .filter((item) => !settled.has(item.clientId))
+      .filter((item) => now - new Date(item.scannedAt).getTime() <= MAX_AGE_MS)
+      .map((item) =>
+        batch.some((row) => row.clientId === item.clientId)
+          ? {
+              ...item,
+              attempts: item.attempts + 1,
+              lastAttemptAt: new Date(now).toISOString(),
+              lastErrorCode: errors.get(item.clientId) ?? item.lastErrorCode,
+            }
+          : item,
+      ),
+  );
+  summary.pending = (await myQueue()).length;
+  return summary;
+}
+
 export async function syncQrOfflineQueue(): Promise<QrSyncSummary> {
   if (syncInFlight) return syncInFlight;
-  syncInFlight = (async () => {
-    const queue = await readQueue();
-    if (queue.length === 0) {
-      return { synced: 0, failed: 0, pending: 0 };
-    }
-
-    const batch = [...queue]
-      .sort((a, b) => a.scannedAt.localeCompare(b.scannedAt))
-      .slice(0, SYNC_BATCH);
-
-    try {
-      const { results } = await employeeApi.syncQrPunches(
-        batch.map(({ clientId, payload, scannedAt }) => ({
-          clientId,
-          payload,
-          scannedAt,
-        })),
-      );
-      const byId = new Map(results.map((r) => [r.clientId, r]));
-      const remaining: QrOfflineItem[] = [];
-      let synced = 0;
-      let failed = 0;
-      let lastMessage: string | undefined;
-      let lastErrorCode: string | undefined;
-      const nowIso = new Date().toISOString();
-
-      for (const item of queue) {
-        const inBatch = batch.some((b) => b.clientId === item.clientId);
-        if (!inBatch) {
-          remaining.push(item);
-          continue;
-        }
-        const result = byId.get(item.clientId);
-        if (!result) {
-          remaining.push({
-            ...item,
-            attempts: item.attempts + 1,
-            lastAttemptAt: nowIso,
-          });
-          continue;
-        }
-        if (result.ok) {
-          synced += 1;
-          lastMessage = result.message;
-          if (result.challengeId) {
-            await writeAck(item.clientId, result.challengeId);
-          }
-          continue;
-        }
-        if (
-          result.errorCode === 'ALREADY_USED' ||
-          result.errorCode === 'INVALID_OR_EXPIRED' ||
-          result.errorCode === 'INVALID_SCANNED_AT'
-        ) {
-          failed += 1;
-          lastMessage = result.message;
-          lastErrorCode = result.errorCode;
-          continue;
-        }
-
-        const attempts = item.attempts + 1;
-        if (attempts >= MAX_ATTEMPTS) {
-          failed += 1;
-          lastMessage = result.message ?? 'Trop de tentatives — pointage abandonné';
-          lastErrorCode = result.errorCode ?? 'MAX_ATTEMPTS';
-          continue;
-        }
-
-        remaining.push({
-          ...item,
-          attempts,
-          lastAttemptAt: nowIso,
-          lastErrorCode: result.errorCode,
-        });
-        failed += 1;
-        lastMessage = result.message;
-        lastErrorCode = result.errorCode;
-      }
-
-      await writeQueue(remaining);
-      return {
-        synced,
-        failed,
-        pending: remaining.length,
-        lastMessage,
-        lastErrorCode,
-      };
-    } catch (err) {
-      const nowIso = new Date().toISOString();
-      const bumped = queue.map((item) =>
-        batch.some((b) => b.clientId === item.clientId)
-          ? { ...item, attempts: item.attempts + 1, lastAttemptAt: nowIso }
-          : item,
-      );
-      await writeQueue(bumped);
-      return {
-        synced: 0,
-        failed: 0,
-        pending: bumped.length,
-        lastMessage: err instanceof ApiError ? err.message : 'Sync hors ligne impossible',
-        lastErrorCode: err instanceof ApiError && err.status === 403 ? 'FORBIDDEN' : 'ERROR',
-      };
-    }
-  })();
+  syncInFlight = syncOnce();
 
   try {
     return await syncInFlight;

@@ -184,10 +184,10 @@ export class AttendancePunchRecorderService {
 
     const defaultMessage =
       params.eventType === TimeGateAttendanceEventType.CHECK_IN
-        ? "Pointage d'arrivee enregistre."
+        ? 'Arrivée enregistrée.'
         : params.eventType === TimeGateAttendanceEventType.BREAK_END
-          ? 'Reprise de pause enregistree.'
-          : 'Pointage de fin enregistre.';
+          ? 'Reprise de pause enregistrée.'
+          : 'Départ enregistré.';
 
     const locationName = location
       ? location.clientLabel

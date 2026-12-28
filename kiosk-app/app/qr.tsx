@@ -16,6 +16,7 @@ import { PunchModeHeader } from "../components/shared/PunchModeHeader";
 import {
   createQrChallenge,
   pollQrChallengeResult,
+  qrDisplayMs,
   type QrChallenge,
 } from "../lib/qr-challenge";
 import { getProvisionState } from "../lib/timegate";
@@ -26,6 +27,7 @@ type StatusVariant = "error" | "success" | "warn" | "info";
 
 const POLL_MS = 1500;
 const SUCCESS_REDIRECT_MS = 3000;
+const RETRY_MS = 5000;
 
 function speakMessage(message: string, useFallback = false) {
   const text = message.trim();
@@ -53,9 +55,11 @@ export default function QrScreen() {
   const [provisioned, setProvisioned] = useState(true);
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const tickTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refreshing = useRef(false);
   const hasChallengeRef = useRef(false);
+  const currentIdRef = useRef<string | null>(null);
   const refreshChallengeRef = useRef<() => Promise<void>>(async () => {});
 
   const clearTimers = useCallback(() => {
@@ -67,6 +71,10 @@ export default function QrScreen() {
       clearInterval(tickTimer.current);
       tickTimer.current = null;
     }
+    if (retryTimer.current) {
+      clearTimeout(retryTimer.current);
+      retryTimer.current = null;
+    }
     if (redirectTimer.current) {
       clearTimeout(redirectTimer.current);
       redirectTimer.current = null;
@@ -76,6 +84,7 @@ export default function QrScreen() {
   const refreshChallenge = useCallback(async () => {
     if (refreshing.current) return;
     refreshing.current = true;
+    currentIdRef.current = null;
     clearTimers();
     // Keep the previous QR visible until the next payload is ready (no loading flash).
     if (!hasChallengeRef.current) {
@@ -92,11 +101,9 @@ export default function QrScreen() {
           ? "Mode hors ligne — scannez avec l'app employé"
           : "Scannez ce QR avec l'application employé",
       );
+      const hideAt = Date.now() + qrDisplayMs(next.expiresAt);
       const updateCountdown = () => {
-        const secs = Math.max(
-          0,
-          Math.ceil((next.expiresAt.getTime() - Date.now()) / 1000),
-        );
+        const secs = Math.max(0, Math.ceil((hideAt - Date.now()) / 1000));
         setCountdown(secs);
         if (secs <= 0) {
           void refreshChallengeRef.current();
@@ -107,9 +114,16 @@ export default function QrScreen() {
 
       if (next.id) {
         const challengeId = next.id;
+        currentIdRef.current = challengeId;
+        let polling = false;
         pollTimer.current = setInterval(() => {
+          if (polling) return;
+          polling = true;
           void (async () => {
             const poll = await pollQrChallengeResult(challengeId);
+            polling = false;
+            // Un autre code est affiché, ou l'écran est fermé.
+            if (currentIdRef.current !== challengeId) return;
             if (poll.status === "REDEEMED") {
               clearTimers();
               const name = poll.result?.employee
@@ -138,17 +152,17 @@ export default function QrScreen() {
         setQrState("error");
         setStatusVariant("error");
         setStatusMessage(
-          err instanceof Error ? err.message : "Erreur challenge QR",
+          err instanceof Error ? err.message : "QR code indisponible",
         );
       } else {
         setStatusVariant("warn");
         setStatusMessage(
-          err instanceof Error
-            ? `Actualisation impossible: ${err.message}`
-            : "Actualisation impossible. Conservez le code affiché.",
+          "Nouveau code en préparation, un instant…",
         );
         setQrState("showing");
       }
+      // Sans nouvel essai, un code périmé resterait affiché jusqu'au redémarrage.
+      retryTimer.current = setTimeout(() => void refreshChallengeRef.current(), RETRY_MS);
     } finally {
       refreshing.current = false;
     }
@@ -157,7 +171,10 @@ export default function QrScreen() {
   refreshChallengeRef.current = refreshChallenge;
 
   useEffect(() => {
-    return () => clearTimers();
+    return () => {
+      currentIdRef.current = null;
+      clearTimers();
+    };
   }, [clearTimers]);
 
   useEffect(() => {

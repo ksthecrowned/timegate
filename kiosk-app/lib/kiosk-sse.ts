@@ -4,6 +4,8 @@ import { API_BASE, clearProvisioning, getLifetimeToken } from "./timegate";
 export const KIOSK_SESSION_CHANGED = "kiosk:session_changed";
 export const KIOSK_ACCESS_REVOKED = "kiosk:access_revoked";
 
+const MAX_STREAM_CHARS = 200_000;
+
 type SseHandlers = {
   onAccessRevoked: (reason: string) => void;
 };
@@ -95,6 +97,8 @@ export function startKioskEventStream(handlers: SseHandlers): () => void {
     request.setRequestHeader("Cache-Control", "no-cache");
 
     request.onprogress = () => {
+      // La connexion est bonne : la prochaine reprise sera rapide.
+      retryMs = 2_000;
       const chunk = request.responseText.slice(processed);
       processed = request.responseText.length;
       if (!chunk) return;
@@ -104,12 +108,14 @@ export function startKioskEventStream(handlers: SseHandlers): () => void {
       for (const part of parts) {
         handleBlock(part);
       }
+      // `responseText` garde tout depuis l'ouverture : sur une borne allumée des semaines, la mémoire se remplirait.
+      if (!stopped && processed > MAX_STREAM_CHARS) void connect();
     };
 
     request.onloadend = () => {
       if (stopped) return;
       // Auth failure — do not hammer reconnect with a dead token.
-      if (request.status === 401 || request.status === 403) {
+      if (request.status === 401) {
         handlers.onAccessRevoked("unauthorized");
         return;
       }

@@ -51,8 +51,7 @@ export class PunchCronService {
 
   /** Fin fenêtre arrivée : absent auto si pas de CHECK_IN. */
   @Cron(CronExpression.EVERY_HOUR)
-  async processMissedCheckIns() {
-    const now = new Date();
+  async processMissedCheckIns(now = new Date()) {
 
     const employees = await this.prisma.employee.findMany({
       where: { status: EmployeeStatus.ACTIVE },
@@ -138,7 +137,13 @@ export class PunchCronService {
           employeeId_attendanceDate: { employeeId: employee.id, attendanceDate: dayStart },
         },
       });
-      if (existingAttendance?.status === AttendanceStatus.PRESENT) continue;
+      // Présence, congé ou demi-journée déjà saisis : on n'y touche pas.
+      if (existingAttendance && existingAttendance.status !== AttendanceStatus.ABSENT) continue;
+      const alreadyRecorded = await this.prisma.timeGateAbsenceRecord.findUnique({
+        where: { employeeId_recordDate: { employeeId: employee.id, recordDate: dayStart } },
+        select: { id: true },
+      });
+      if (existingAttendance && alreadyRecorded) continue;
 
       const employeeName =
         `${employee.firstName ?? ''} ${employee.lastName ?? ''}`.trim() ||
@@ -202,12 +207,11 @@ export class PunchCronService {
 
   /**
    * Hourly sweep for unclosed check-ins on the previous local work date.
-   * Day shifts: claimed at local hour 0.
+   * Day shifts: from local midnight, all day long, in case the server was down at midnight.
    * Overnight: claimed only after the morning checkout window has ended.
    */
   @Cron(CronExpression.EVERY_HOUR)
-  async processUnclosedCheckIns() {
-    const now = new Date();
+  async processUnclosedCheckIns(now = new Date()) {
     // « Hier » n'est pas le même jour partout : un passage par fuseau de site.
     const employeeIdsByTimeZone = new Map<string, string[]>();
     for (const employee of await this.prisma.employee.findMany({
@@ -220,7 +224,6 @@ export class PunchCronService {
     let flaggedTotal = 0;
     for (const [timeZone, employeeIds] of employeeIdsByTimeZone) {
       const atMin = dateToMinutesInTimeZone(now, timeZone);
-      const hourLocal = Math.floor(atMin / 60);
 
       const yesterdayKey = dateKeyAddDays(dateKeyInTimeZone(now, timeZone), -1);
       const workDate = new Date(`${yesterdayKey}T00:00:00.000Z`);
@@ -248,9 +251,14 @@ export class PunchCronService {
           windows && isOvernightShift(windows.shiftStartMin, windows.shiftEndMin),
         );
 
-        if (overnight) {
-          if (atMin <= windows!.checkOutEndMin) continue;
-        } else if (hourLocal !== 0) {
+        if (overnight && atMin <= windows!.checkOutEndMin) continue;
+
+        // Déjà signalée, ou corrigée par un responsable : ne pas rouvrir la journée.
+        const sheet = await this.prisma.timeGateTimesheetDay.findUnique({
+          where: { employeeId_workDate: { employeeId: checkIn.employeeId, workDate } },
+          select: { anomalyFlags: true, overrides: { select: { id: true }, take: 1 } },
+        });
+        if (sheet?.overrides.length || JSON.stringify(sheet?.anomalyFlags ?? null).includes('CHECKOUT_INFERRED')) {
           continue;
         }
 
@@ -259,7 +267,7 @@ export class PunchCronService {
           where: {
             employeeId: checkIn.employeeId,
             type: TimeGateAttendanceEventType.CHECK_OUT,
-            status: TimeGateAttendanceEventStatus.ACCEPTED,
+            status: { not: TimeGateAttendanceEventStatus.REJECTED },
             occurredAt: { gte: eventBounds.start, lte: eventBounds.end },
           },
         });
@@ -420,7 +428,7 @@ export class PunchCronService {
         where: {
           employeeId: employee.id,
           type: TimeGateAttendanceEventType.CHECK_OUT,
-          status: TimeGateAttendanceEventStatus.ACCEPTED,
+          status: { not: TimeGateAttendanceEventStatus.REJECTED },
           occurredAt: { gte: punchCtx.bounds.start, lte: punchCtx.bounds.end },
         },
       });

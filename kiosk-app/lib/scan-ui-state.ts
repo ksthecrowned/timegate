@@ -58,7 +58,7 @@ export function resolveCoachMessage(input: {
   coachSignal: ScanCoachSignal;
 }): string {
   if (input.coachSignal === "offline_queued") {
-    return "Enregistré hors ligne — synchro automatique";
+    return "Passage gardé, envoi au retour du réseau";
   }
   if (input.verifyState === "verifying") {
     return "Vérification en cours…";

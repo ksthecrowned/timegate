@@ -95,15 +95,19 @@ export async function getPendingVerifyCount(): Promise<number> {
   return queue.length;
 }
 
+/** Reprend l'identifiant et l'heure de l'essai en direct : s'il était arrivé quand même, il ne compte qu'une fois. */
+type LiveAttempt = { id?: string; capturedAt?: Date };
+
 export async function enqueueOfflineFaceVerification(
   photoUri: string,
+  live: LiveAttempt = {},
 ): Promise<number> {
   await ensurePhotosDir();
-  const id = makeId();
+  const id = live.id ?? makeId();
   const photoPath = `${PHOTOS_DIR}/${id}.jpg`;
   await FileSystem.copyAsync({ from: photoUri, to: photoPath });
 
-  const capturedAt = new Date().toISOString();
+  const capturedAt = (live.capturedAt ?? new Date()).toISOString();
   const queue = await updateQueue((items) => [
     ...items,
     { id, kind: "face", photoPath, capturedAt, attempts: 0 },
@@ -113,19 +117,21 @@ export async function enqueueOfflineFaceVerification(
 
 export async function enqueueOfflineNfcVerification(
   badgeUid: string,
+  live: LiveAttempt = {},
 ): Promise<number> {
-  const capturedAt = new Date().toISOString();
+  const capturedAt = (live.capturedAt ?? new Date()).toISOString();
   const queue = await updateQueue((items) => [
     ...items,
-    { id: makeId(), kind: "nfc", badgeUid: badgeUid.trim(), capturedAt, attempts: 0 },
+    { id: live.id ?? makeId(), kind: "nfc", badgeUid: badgeUid.trim(), capturedAt, attempts: 0 },
   ]);
   return queue.length;
 }
 
 export async function enqueueOfflineVerification(
   photoUri: string,
+  live: LiveAttempt = {},
 ): Promise<number> {
-  return enqueueOfflineFaceVerification(photoUri);
+  return enqueueOfflineFaceVerification(photoUri, live);
 }
 
 async function syncOne(

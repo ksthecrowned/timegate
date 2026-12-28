@@ -16,6 +16,7 @@ import {
 import { Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
 import { employeeApi } from '@/lib/api';
+import { getStoredBiometricCredentials, saveBiometricCredentials } from '@/lib/biometricAuth';
 
 const S = Spacing;
 const MIN_PASSWORD_LENGTH = 8;
@@ -48,6 +49,8 @@ export default function ChangePasswordScreen() {
     setSaving(true);
     try {
       await employeeApi.changePassword(current, next);
+      const stored = await getStoredBiometricCredentials().catch(() => null);
+      if (stored) await saveBiometricCredentials({ ...stored, password: next }).catch(() => undefined);
       router.back();
     } catch (err: unknown) {
       setError(

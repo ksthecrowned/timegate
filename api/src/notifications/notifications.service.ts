@@ -844,6 +844,43 @@ export class NotificationsService {
     });
   }
 
+  /** Photo prise pendant une coupure, impossible à relier à quelqu'un au retour du réseau. */
+  async notifyOfflineFaceUnmatched(params: {
+    companyId: string;
+    branchId: string;
+    kioskId: string;
+    kioskName: string;
+    occurredAt: Date;
+    logId: string;
+  }) {
+    const managerIds = await this.recipients.resolveManagers(params.companyId, params.branchId);
+    if (managerIds.length === 0) return;
+    const branch = await this.prisma.branch.findUnique({
+      where: { id: params.branchId },
+      select: { timeZone: true },
+    });
+    const company = await this.prisma.company.findUnique({
+      where: { id: params.companyId },
+      select: { timeZone: true },
+    });
+    const when = params.occurredAt.toLocaleString('fr-FR', {
+      timeZone: resolveOrgTimeZone(branch?.timeZone ?? company?.timeZone),
+      day: 'numeric',
+      month: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    await this.emit({
+      companyId: params.companyId,
+      userIds: managerIds,
+      type: TimeGateNotificationType.VERIFY_FAILURE_SPIKE,
+      title: 'Pointage hors ligne à identifier',
+      body: `${params.kioskName}, ${when} : visage non reconnu, aucun pointage enregistré. La photo est dans l’historique des reconnaissances.`,
+      meta: { kioskId: params.kioskId, branchId: params.branchId, faceRecognitionLogId: params.logId },
+      dedupeKey: `offline-face:${params.logId}`,
+    });
+  }
+
   /** Relance managers : pointages / journées encore en REVIEW_REQUIRED (Lot D #13). */
   async notifyReviewRequiredManagerReminder(params: {
     companyId: string;

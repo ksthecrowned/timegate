@@ -24,6 +24,13 @@ import { DashboardService } from '../../dist/dashboard/dashboard.service.js'
 import { AiToolRegistry } from '../../dist/ai/ai-tool.registry.js'
 import { PlanningService } from '../../dist/planning/planning.service.js'
 import { PayrollRunsService } from '../../dist/payroll-runs/payroll-runs.service.js'
+import { AuthService } from '../../dist/auth/auth.service.js'
+import { JwtStrategy } from '../../dist/auth/strategies/jwt.strategy.js'
+import { KioskQrPunchService } from '../../dist/attendance/kiosk-qr-punch.service.js'
+import { buildKioskQrChallengePayload } from '../../dist/common/utils/kiosk-qr-challenge.util.js'
+import { JwtService } from '@nestjs/jwt'
+import bcrypt from 'bcrypt'
+import { createHash } from 'crypto'
 import { PunchClaimsService } from '../../dist/punch-claims/punch-claims.service.js'
 
 if (!/localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL ?? '')) throw new Error('Base locale uniquement.')
@@ -456,6 +463,131 @@ await group('Calcul automatique, sans « Recalculer »', async () => {
   await punch(g.id, 'CHECK_OUT', at(D, '17:00'))
   await auto.closeFinishedDays(at('2026-12-15', '02:00'))
   check('Journée finie sans calcul : rattrapée', (await row(g.id))?.status, 'CLOSED')
+})
+
+await group('Passages à la borne', async () => {
+  const auth = app.get(AuthService) as any
+  const qr = app.get(KioskQrPunchService)
+  await db.timeGateSystemSettings.update({ where: { companyId: company.id }, data: { offlineSyncMaxAgeMinutes: 7 * 24 * 60, allowOfflineSync: true } })
+  const token = app.get(JwtService).sign({ typ: 'mobile_device', kioskId: kiosk.id, branchId: branch.id })
+  const secret = 'secret-de-test'
+  await db.timeGateKiosk.update({ where: { id: kiosk.id }, data: { deviceToken: createHash('sha256').update(token).digest('hex'), nfcEnabled: true, qrEnabled: true, isActive: true, qrChallengeSecret: secret, branchId: branch.id } })
+  const Y = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+  const badge = async (id: string) => {
+    const badgeUid = `AB${uid().toUpperCase().replace(/[^A-Z0-9]/g, '0')}`
+    await db.employee.update({ where: { id }, data: { nfcBadgeUid: badgeUid } })
+    return (when: Date, key = uid()) => auth.verifyMobileNfc(token, { badgeUid }, { offlineSync: true, capturedAt: when, idempotencyKey: key })
+  }
+  const events = async (employeeId: string) =>
+    (await db.timeGateAttendanceEvent.findMany({ where: { employeeId }, orderBy: { occurredAt: 'asc' } })).map((x) => `${x.type}:${x.status}`)
+
+  let e = await person(day.id)
+  let tap = await badge(e.id)
+  await tap(at(Y, '12:10'))
+  await tap(at(Y, '17:05'))
+  check('Arrivée très en retard, encore à valider : le départ du soir est bien enregistré', (await events(e.id)).filter((x) => !x.startsWith('BREAK')), ['CHECK_IN:REVIEW_REQUIRED', 'CHECK_OUT:ACCEPTED'])
+
+  e = await person(day.id); tap = await badge(e.id)
+  await Promise.all([tap(at(Y, '08:00'), 'meme-cle'), tap(at(Y, '08:00'), 'meme-cle')])
+  check('Même passage envoyé deux fois en même temps : compté une fois', await events(e.id), ['CHECK_IN:ACCEPTED'])
+  const refusedTap = await tap(at(Y, '15:00')).then(() => tap(at(Y, '15:10')))
+  check('Rien d’enregistré : la borne le sait', refusedTap.recorded, false)
+
+  const ahead = await tap(new Date(Date.now() + 20_000)).then(() => 'accepté', (x: Error) => x.message)
+  check('Horloge de la tablette en avance de 20 s : passage accepté', ahead, 'accepté')
+
+  const scanner = async (employeeId: string) => {
+    const u = await db.user.create({ data: { id: `T-USR-${uid()}`, email: `${uid()}@test.cg`, firstName: 'T', timeGateRole: 'EMPLOYEE', companyId: company.id } as never })
+    await db.employee.update({ where: { id: employeeId }, data: { userId: u.id } })
+    return { sub: u.id, role: 'EMPLOYEE', companyId: company.id, employeeId } as never
+  }
+  const allDay = await shift('00:00', '23:59', null, null, 0)
+  await db.shiftType.update({ where: { id: allDay.id }, data: { checkInWindowStart: clock('00:00'), checkInWindowEnd: clock('23:59') } })
+  e = await person(allDay.id)
+  const who = await scanner(e.id)
+  const code = buildKioskQrChallengePayload(kiosk.id, secret)
+  await qr.scan(who, code.payload)
+  const again = await qr.sync(who, [{ clientId: uid(), payload: code.payload, scannedAt: new Date().toISOString() }])
+  check('QR déjà compté mais réponse perdue : l’app reçoit une confirmation', again.results[0]!.ok, true)
+  const old = buildKioskQrChallengePayload(kiosk.id, secret, new Date(Date.now() - 600_000))
+  check('QR périmé : refus simple, sans déconnecter l’employé', await qr.scan(who, old.payload).then(() => 200, (x: any) => x.getStatus()), 400)
+
+  const realDb = auth.prisma
+  auth.prisma = { timeGateKiosk: { findUnique: async () => { throw new Error('base injoignable') } } }
+  const outage = await auth.heartbeatMobile(token).then(() => 200, (x: any) => (x.getStatus ? x.getStatus() : 500))
+  auth.prisma = realDb
+  check('Base coupée un instant : la borne ne perd pas sa configuration', outage, 500)
+
+  const real = auth.face
+  auth.face = { embedFromBuffer: async () => [0, 0, 1], cosineSimilarity: () => 0.1 }
+  await db.employee.update({ where: { id: e.id }, data: { faceEmbedding: [1, 0, 0] } })
+  await db.timeGateNotification.deleteMany({ where: { companyId: company.id, type: 'VERIFY_FAILURE_SPIKE' } })
+  await db.timeGatePunchAttemptLog.deleteMany({ where: { companyId: company.id } })
+  for (let i = 0; i < 5; i++) await auth.verifyMobilePhoto(token, { buffer: Buffer.from('x'), mimetype: 'image/jpeg' }, {})
+  await app.get(PunchCronService).sendVerifyFailureSpikeAlerts()
+  const alerts = () => db.timeGateNotification.count({ where: { companyId: company.id, type: 'VERIFY_FAILURE_SPIKE', userId: admin.id } })
+  check('Cinq visages non reconnus en une heure : alerte', await alerts(), 1)
+  await auth.verifyMobilePhoto(token, { buffer: Buffer.from('x'), mimetype: 'image/jpeg' }, { offlineSync: true, capturedAt: at(Y, '08:01') })
+  check('Photo hors ligne non reconnue : le responsable est prévenu', await alerts(), 2)
+  auth.face = real
+})
+
+await group('Suivi automatique', async () => {
+  const cron = app.get(PunchCronService)
+  const row = (id: string, key = D) => db.timeGateTimesheetDay.findFirst({ where: { employeeId: id, workDate: new Date(`${key}T00:00:00Z`) } })
+  const e = await person(day.id)
+  await punch(e.id, 'CHECK_IN', at(D, '08:00'))
+  await cron.processUnclosedCheckIns(at('2026-12-15', '03:10'))
+  check('Serveur arrêté à minuit : le départ oublié est quand même signalé', (await row(e.id))?.status, 'REVIEW_REQUIRED')
+  await app.get(TimesheetsService).override((await row(e.id))!.id, { workedMinutes: 400, lateMinutes: 0, reason: 'Vu avec le chef' } as never, user)
+  await cron.processUnclosedCheckIns(at('2026-12-15', '04:10'))
+  check('Journée corrigée par le responsable : pas rouverte une heure après', [(await row(e.id))?.workedMinutes, (await row(e.id))?.status], [400, 'CLOSED'])
+  await sheet(e.id, D)
+  check('… ni par un recalcul du mois', [(await row(e.id))?.workedMinutes, (await row(e.id))?.status], [400, 'CLOSED'])
+
+  const f = await person(day.id)
+  await punch(f.id, 'CHECK_IN', at(D, '08:00'))
+  await db.timeGateAttendanceEvent.update({ where: { id: (await punch(f.id, 'CHECK_OUT', at(D, '17:00'))).id }, data: { status: 'REVIEW_REQUIRED' } })
+  await cron.processUnclosedCheckIns(at('2026-12-15', '00:10'))
+  check('Départ à valider : pas annoncé comme oublié', ((await row(f.id))?.anomalyFlags as unknown[] | null)?.length ?? 0, 0)
+
+  const g = await person(day.id)
+  await cron.processMissedCheckIns(at(D, '13:00'))
+  const absence = () => db.timeGateAbsenceRecord.findFirst({ where: { employeeId: g.id } })
+  await db.timeGateAbsenceRecord.update({ where: { id: (await absence())!.id }, data: { justified: true, reason: 'Hôpital' } })
+  await cron.processMissedCheckIns(at(D, '14:00'))
+  check('Motif d’absence saisi : gardé à l’heure suivante', (await absence())?.reason, 'Hôpital')
+})
+
+await group('Connexion', async () => {
+  const auth = app.get(AuthService) as any
+  const password = 'Motdepasse1!'
+  const e = await person(day.id)
+  const u = await db.user.create({ data: { id: `T-USR-${uid()}`, email: `${uid()}@test.cg`, firstName: 'T', timeGateRole: 'EMPLOYEE', companyId: company.id, passwordHash: await bcrypt.hash(password, 4) } as never })
+  await db.employee.update({ where: { id: e.id }, data: { userId: u.id } })
+  const login = await auth.employeeLogin({ email: u.email, password, deviceInstallId: 'appareil-test', platform: 'ANDROID' })
+  const claims = app.get(JwtService).decode(login.access_token) as { iat: number; exp: number }
+  check('Employé : connecté 30 jours, pas 8 heures', Math.round((claims.exp - claims.iat) / 86400), 30)
+  const strategy = app.get(JwtStrategy)
+  const alive = (t: string) => strategy.validate(app.get(JwtService).decode(t) as never).then(() => true, () => false)
+  check('Session valable', await alive(login.access_token), true)
+  const me = { sub: u.id, kind: 'user', role: 'EMPLOYEE', companyId: company.id, employeeId: e.id, deviceInstallId: 'appareil-test' } as never
+  check('Mot de passe actuel faux : refus sans déconnexion', await auth.changePassword(me, { currentPassword: 'faux-mot', newPassword: 'Nouveau123!' }).then(() => 200, (x: any) => x.getStatus()), 400)
+  const changed = await auth.changePassword(me, { currentPassword: password, newPassword: 'Nouveau123!' })
+  check('Mot de passe changé : les autres sessions tombent, celle-ci continue', [await alive(login.access_token), await alive(changed.access_token)], [false, true])
+
+  const first = await auth.issueAuthTokens({ id: admin.id, email: admin.email, role: 'ADMIN', companyId: company.id, kind: 'user' })
+  const status = (raw: string) => auth.refresh({ refresh_token: raw }).then((r: any) => r.refresh_token as string, () => null)
+  const second = await status(first.refresh_token)
+  const twin = await status(first.refresh_token)
+  check('Deux onglets renouvellent la session en même temps : personne n’est déconnecté', [Boolean(second), Boolean(twin)], [true, true])
+  const third = await status(twin!)
+  await db.timeGateRefreshToken.updateMany({ where: { subjectId: admin.id, revokedAt: { not: null } }, data: { revokedAt: new Date(Date.now() - 3600_000) } })
+  check('Ancien jeton rejoué plus tard : refusé, et les sessions sont coupées', [Boolean(third), await status(first.refresh_token), await status(second!)], [true, null, null])
+  const lost = await auth.issueAuthTokens({ id: admin.id, email: admin.email, role: 'ADMIN', companyId: company.id, kind: 'user' })
+  await status(lost.refresh_token)
+  await db.timeGateRefreshToken.updateMany({ where: { subjectId: admin.id, revokedAt: { not: null } }, data: { revokedAt: new Date(Date.now() - 3600_000) } })
+  check('Réponse perdue au renouvellement : la session continue', Boolean(await status(lost.refresh_token)), true)
 })
 
 console.log(failed ? `\n${failed} écart(s)` : '\nToutes les règles sont respectées')

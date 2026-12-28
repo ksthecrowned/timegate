@@ -50,7 +50,7 @@ import {
   getKioskFeatures,
   getProvisionState,
   getVerificationUserMessage,
-  isLikelyNetworkError,
+  shouldQueueLivePunch,
   verifyFacePhoto,
 } from "../lib/timegate";
 import { colors, Radius, Spacing } from "../theme/colors";
@@ -59,9 +59,12 @@ type VerifyState = "idle" | "verifying" | "success" | "error";
 const VERIFY_TIMEOUT_SECONDS = 60;
 /** Lower JPEG quality keeps uploads small; server resizes to 800px max anyway. */
 const VERIFY_PHOTO_QUALITY = 0.62;
-const AUTO_RESET_SECONDS = 10;
+/** En direct : au-delà, la photo part dans la file et la personne n'attend plus. */
+const LIVE_TIMEOUT_MS = 25_000;
+const AUTO_RESET_SECONDS = 5;
 const SUCCESS_REDIRECT_SECONDS = 2;
-const LOCAL_DETECTION_COOLDOWN_MS = 10000;
+const OFFLINE_REDIRECT_SECONDS = 4;
+const LOCAL_DETECTION_COOLDOWN_MS = 3000;
 const OFFLINE_SYNC_INTERVAL_MS = 15000;
 /** Laisse le temps de lire le message avant une nouvelle tentative. */
 const BLINK_RETRY_DELAY_MS = 4000;
@@ -139,6 +142,16 @@ export default function ScanScreen() {
   const facePresenceRef = useRef(new FacePresenceSmoother());
   const blinkRef = useRef(new BlinkChallenge());
   const blinkRetryAtRef = useRef(0);
+  const mountedRef = useRef(true);
+  const nextStepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (nextStepTimer.current) clearTimeout(nextStepTimer.current);
+    };
+  }, []);
 
   const resetToIdle = useCallback(() => {
     captureInFlight.current = false;
@@ -175,13 +188,14 @@ export default function ScanScreen() {
     console.log("[TimeGateKiosk][scan] live detection triggered verification");
     captureInFlight.current = true;
     let shouldAutoReset = false;
-    let shouldRedirectHome = false;
+    let redirectSeconds = 0;
     let capturedPhotoForRetry: string | null = null;
+    const attempt = { id: createKioskIdempotencyKey("verify"), capturedAt: new Date() };
 
     try {
       setVerifyState("verifying");
       setCoachSignal("none");
-      setStatusMessage("Visage détecté en direct. Capture et envoi au serveur...");
+      setStatusMessage("Vérification en cours, un instant…");
       const photo = await cameraRef.current.takePictureAsync({
         skipProcessing: false,
         quality: VERIFY_PHOTO_QUALITY,
@@ -192,9 +206,11 @@ export default function ScanScreen() {
       capturedPhotoForRetry = photo.uri;
       setCapturedPhotoUri(photo.uri);
 
-      const result = await verifyFacePhoto(photo.uri, VERIFY_TIMEOUT_SECONDS * 1000, {
-        idempotencyKey: createKioskIdempotencyKey("verify-online"),
+      attempt.capturedAt = new Date();
+      const result = await verifyFacePhoto(photo.uri, LIVE_TIMEOUT_MS, {
+        idempotencyKey: attempt.id,
       });
+      if (!mountedRef.current) return;
       setEmployeeName(result.employeeName);
       const resultMessage = result.message?.trim()
         ? result.message
@@ -205,9 +221,9 @@ export default function ScanScreen() {
 
       console.log("[TimeGateKiosk][scan] verification result", result);
 
-      if (result.success) {
+      if (result.success && result.recorded !== false) {
         setVerifyState("success");
-        shouldRedirectHome = true;
+        redirectSeconds = SUCCESS_REDIRECT_SECONDS;
         console.log("[TimeGateKiosk][scan] verification success", {
           confidence: result.confidence,
           message: result.message,
@@ -217,28 +233,35 @@ export default function ScanScreen() {
         setVerifyState("error");
         shouldAutoReset = true;
         speakMessage(resultMessage);
-        console.warn("[TimeGateKiosk][scan] verification failed (not matched)", {
+        console.warn("[TimeGateKiosk][scan] verification not recorded", {
           confidence: result.confidence,
           message: resultMessage,
         });
       }
     } catch (error) {
-      if (isLikelyNetworkError(error) && capturedPhotoForRetry) {
-        const pending = await enqueueOfflineVerification(capturedPhotoForRetry);
+      const features = await getKioskFeatures();
+      if (
+        shouldQueueLivePunch(error) &&
+        capturedPhotoForRetry &&
+        features.allowOfflineSync !== false
+      ) {
+        const pending = await enqueueOfflineVerification(capturedPhotoForRetry, attempt);
+        if (!mountedRef.current) return;
         setPendingSyncCount(pending);
         setCoachSignal("offline_queued");
         setVerifyState("success");
-        shouldAutoReset = true;
-        setStatusMessage(
-          `Mode hors ligne: capture enregistrée. Synchronisation automatique dès que le réseau revient (${pending} en attente).`,
-        );
+        redirectSeconds = OFFLINE_REDIRECT_SECONDS;
+        const message =
+          "Pas de réseau. Votre passage est gardé, il partira dès que le réseau revient.";
+        setStatusMessage(message);
+        speakMessage(message);
         console.warn("[TimeGateKiosk][scan] network unavailable, verification queued offline", {
           pending,
         });
       } else {
+        if (!mountedRef.current) return;
         setVerifyState("error");
         shouldAutoReset = true;
-        const features = await getKioskFeatures();
         const friendlyMessage = getVerificationUserMessage(error, features);
         setStatusMessage(friendlyMessage);
         speakMessage(friendlyMessage);
@@ -246,15 +269,10 @@ export default function ScanScreen() {
       }
     } finally {
       captureInFlight.current = false;
-      if (shouldRedirectHome) {
-        setTimeout(() => {
-          router.replace("/");
-        }, SUCCESS_REDIRECT_SECONDS * 1000);
-      }
-      if (shouldAutoReset) {
-        setTimeout(() => {
-          resetToIdle();
-        }, AUTO_RESET_SECONDS * 1000);
+      if (mountedRef.current && redirectSeconds > 0) {
+        nextStepTimer.current = setTimeout(() => router.replace("/"), redirectSeconds * 1000);
+      } else if (mountedRef.current && shouldAutoReset) {
+        nextStepTimer.current = setTimeout(resetToIdle, AUTO_RESET_SECONDS * 1000);
       }
     }
   }, [resetToIdle, router, verifyState]);

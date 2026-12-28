@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { HolidaysModule } from '../holidays/holidays.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { TrustedDevicesModule } from '../trusted-devices/trusted-devices.module';
 import { AttendanceController } from './attendance.controller';
 import { AttendanceDaysService } from './attendance-days.service';
 import { AttendanceEventStatusService } from './attendance-event-status.service';
@@ -15,7 +16,7 @@ import { ActionableNotificationsCronService } from './actionable-notifications-c
 import { PunchWindowService } from './punch-window.service';
 
 @Module({
-  imports: [HolidaysModule, NotificationsModule],
+  imports: [HolidaysModule, NotificationsModule, TrustedDevicesModule],
   controllers: [AttendanceController],
   providers: [
     AttendanceService,

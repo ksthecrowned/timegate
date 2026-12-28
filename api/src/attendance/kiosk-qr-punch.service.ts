@@ -34,6 +34,12 @@ import {
 import { PunchAttemptLogService } from './punch-attempt-log.service';
 import { isArchivedLocationPunch, isExpiredAssignmentPunch, isWrongSitePunch } from '../common/utils/wrong-site.util';
 
+/** Écart toléré entre l'horloge de l'appareil et celle du serveur. */
+export const CLOCK_SKEW_MS = 2 * 60_000;
+
+/** Le temps que le scan arrive : un code lu à sa dernière seconde reste bon. */
+const QR_GRACE_MS = 15_000;
+
 export type QrPunchLocation = {
   id: string;
   name: string;
@@ -101,7 +107,7 @@ export class KioskQrPunchService {
             clientId: item.clientId,
             ok: false,
             errorCode: 'INVALID_SCANNED_AT',
-            message: 'scannedAt invalide',
+            message: 'Heure du scan invalide',
           });
           continue;
         }
@@ -214,7 +220,8 @@ export class KioskQrPunchService {
       params.scannedAt,
     );
     if (!macOk) {
-      throw new UnauthorizedException('QR code expiré ou invalide');
+      // Pas de 401 : l'app le comprend comme « session expirée » et déconnecte l'employé.
+      throw new BadRequestException('QR code expiré. Scannez celui qui est affiché maintenant.');
     }
 
     if (params.offlineSync) {
@@ -225,24 +232,8 @@ export class KioskQrPunchService {
       const byClient = await this.prisma.timeGateQrChallenge.findUnique({
         where: { clientId: params.clientId },
       });
-      if (byClient?.redeemedAt) {
-        const result = byClient.resultJson as { message?: string; eventType?: string } | null;
-        return {
-          ok: true as const,
-          message: result?.message ?? 'Pointage déjà envoyé',
-          eventType: result?.eventType ?? 'UNKNOWN',
-          occurredAt:
-            (result as { occurredAt?: string } | null)?.occurredAt ??
-            byClient.redeemedAt?.toISOString(),
-          kiosk: (result as { kiosk?: { id: string; name: string; branchName: string | null } } | null)
-            ?.kiosk,
-          employee: {
-            id: employee.id,
-            firstName: employee.firstName ?? employee.employeeName,
-            lastName: employee.lastName ?? '',
-          },
-          challengeId: byClient.id,
-        };
+      if (byClient?.redeemedAt && byClient.employeeId === employee.id) {
+        return this.replay(byClient, employee);
       }
     }
 
@@ -253,6 +244,8 @@ export class KioskQrPunchService {
     });
 
     if (challenge?.redeemedAt) {
+      // Compté, mais la réponse s'est perdue en route : on confirme au lieu de refuser.
+      if (challenge.employeeId === employee.id) return this.replay(challenge, employee);
       throw new ConflictException('QR code déjà utilisé');
     }
 
@@ -293,7 +286,7 @@ export class KioskQrPunchService {
       });
     }
 
-    if (params.scannedAt.getTime() > challenge.expiresAt.getTime()) {
+    if (params.scannedAt.getTime() > challenge.expiresAt.getTime() + QR_GRACE_MS) {
       throw new BadRequestException('QR code expiré');
     }
 
@@ -389,6 +382,29 @@ export class KioskQrPunchService {
     };
   }
 
+  private replay(
+    challenge: { id: string; redeemedAt: Date | null; resultJson: unknown },
+    employee: { id: string; firstName: string | null; lastName: string | null; employeeName: string },
+  ): QrRedeemResult {
+    const result = (challenge.resultJson ?? {}) as Partial<QrRedeemResult>;
+    return {
+      ok: true,
+      message: result.message ?? 'Pointage déjà envoyé',
+      eventType: result.eventType ?? 'UNKNOWN',
+      occurredAt: result.occurredAt ?? challenge.redeemedAt?.toISOString(),
+      eventStatus: result.eventStatus,
+      reviewReason: result.reviewReason,
+      location: result.location,
+      kiosk: result.kiosk,
+      employee: {
+        id: employee.id,
+        firstName: employee.firstName ?? employee.employeeName,
+        lastName: employee.lastName ?? '',
+      },
+      challengeId: challenge.id,
+    };
+  }
+
   private async assertOfflineAge(companyId: string, scannedAt: Date) {
     const settings = await this.prisma.timeGateSystemSettings.findUnique({
       where: { companyId },
@@ -399,8 +415,8 @@ export class KioskQrPunchService {
     }
     const maxAgeMinutes = settings?.offlineSyncMaxAgeMinutes ?? 720;
     const ageMs = Date.now() - scannedAt.getTime();
-    if (ageMs < 0) {
-      throw new BadRequestException('scannedAt invalide (futur)');
+    if (ageMs < -CLOCK_SKEW_MS) {
+      throw new BadRequestException('L’heure du téléphone est en avance. Réglez-la sur automatique.');
     }
     if (ageMs > maxAgeMinutes * 60_000) {
       throw new BadRequestException('QR code hors ligne trop ancien');
@@ -450,7 +466,13 @@ export class KioskQrPunchService {
     const todaysEvents = await this.prisma.timeGateAttendanceEvent.findMany({
       where: {
         employeeId: params.employee.id,
-        status: TimeGateAttendanceEventStatus.ACCEPTED,
+        // Un passage encore à valider compte : sinon le départ du soir serait refusé.
+        status: {
+          in: [
+            TimeGateAttendanceEventStatus.ACCEPTED,
+            TimeGateAttendanceEventStatus.REVIEW_REQUIRED,
+          ],
+        },
         occurredAt: { gte: punchCtx.bounds.start, lte: punchCtx.bounds.end },
       },
       orderBy: { occurredAt: 'asc' },

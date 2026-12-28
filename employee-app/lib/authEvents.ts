@@ -4,20 +4,29 @@
  * to navigate to /login without prop-drilling.
  */
 
-const AUTH_LOGOUT_EVENT = 'auth:logout';
+// Simple listes : `EventTarget` n'existe pas sur tous les téléphones.
+const logoutHandlers = new Set<() => void>();
+const loginHandlers = new Set<() => void>();
 
-const target =
-  typeof globalThis !== 'undefined' && 'EventTarget' in globalThis
-    ? new EventTarget()
-    : null;
+function subscribe(handlers: Set<() => void>, handler: () => void): () => void {
+  handlers.add(handler);
+  return () => {
+    handlers.delete(handler);
+  };
+}
 
 export function dispatchLogout(): void {
-  if (!target) return;
-  target.dispatchEvent(new Event(AUTH_LOGOUT_EVENT));
+  for (const handler of [...logoutHandlers]) handler();
 }
 
 export function onLogout(handler: () => void): () => void {
-  if (!target) return () => undefined;
-  target.addEventListener(AUTH_LOGOUT_EVENT, handler);
-  return () => target.removeEventListener(AUTH_LOGOUT_EVENT, handler);
+  return subscribe(logoutHandlers, handler);
+}
+
+export function dispatchLogin(): void {
+  for (const handler of [...loginHandlers]) handler();
+}
+
+export function onLogin(handler: () => void): () => void {
+  return subscribe(loginHandlers, handler);
 }

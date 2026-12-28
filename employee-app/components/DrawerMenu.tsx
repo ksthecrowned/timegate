@@ -11,9 +11,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useColorScheme } from 'react-native';
 import { Brand, Colors, Spacing } from '@/constants/theme';
 import { STRINGS } from '@/constants/strings';
-import { removeToken } from '@/lib/api';
 import { isModuleEnabled } from '@/lib/modules';
-import { dispatchLogout } from '@/lib/authEvents';
+import { signOut } from '@/lib/session';
 import { getMeCached } from '@/lib/meCache';
 import { useEffect, useState } from 'react';
 import type { Profile } from '@/lib/types';
@@ -153,8 +152,7 @@ export function DrawerMenu({ onNavigate }: DrawerMenuProps) {
         style: 'destructive',
         onPress: async () => {
           onNavigate?.();
-          await removeToken().catch(() => undefined);
-          dispatchLogout();
+          await signOut();
         },
       },
     ]);

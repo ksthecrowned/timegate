@@ -60,9 +60,11 @@ export async function runUc10(ctx) {
     ctx.tokens.employee = relogin
   } else fail(ctx, 'UC-10 Re-login employé')
 
-  await request('/auth/me/password', {
+  const back = await request('/auth/me/password', {
     method: 'PATCH',
     headers: authHeader(ctx.tokens.employee),
     body: JSON.stringify({ currentPassword: NEW_EMP_PASS, newPassword: PASS }),
   })
+  // Changer de mot de passe renouvelle la session.
+  if (back.json?.access_token) ctx.tokens.employee = back.json.access_token
 }

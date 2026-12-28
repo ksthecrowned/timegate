@@ -144,7 +144,7 @@ export async function runUc01(ctx) {
       headers: authHeader(ctx.tokens.admin),
       body: JSON.stringify({ currentPassword: 'wrong', newPassword: 'AnotherPass1!' }),
     })
-    if (badCurrent.res.status === 401) pass(ctx, 'UC-01 Change password mauvais actuel')
+    if (badCurrent.res.status === 400) pass(ctx, 'UC-01 Change password mauvais actuel')
     else fail(ctx, 'UC-01 Change password mauvais actuel', String(badCurrent.res.status))
 
     const short = await request('/auth/me/password', {

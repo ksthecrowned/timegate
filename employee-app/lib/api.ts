@@ -2,7 +2,7 @@ import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 import { NativeModules } from "react-native";
 
-import { dispatchLogout } from "./authEvents";
+import { dispatchLogin, dispatchLogout } from "./authEvents";
 import { getDeviceInstallId, setDeviceTrust } from "./deviceInstallId";
 import { getPushPlatform } from "./push";
 import type { PlanningCalendarDay } from "./planning";
@@ -81,7 +81,7 @@ function resolveApiUrl(): string {
 
   const extra = (Constants.expoConfig?.extra ?? {}) as { apiUrl?: string };
   if (extra.apiUrl) return extra.apiUrl.replace(/\/$/, "");
-  return "/api";
+  return FALLBACK_API_URL;
 }
 
 const API_URL = resolveApiUrl();
@@ -103,6 +103,19 @@ export const storeToken = async (token: string): Promise<void> => {
 
 export const getToken = async (): Promise<string | null> => {
   return SecureStore.getItemAsync(TOKEN_KEY);
+};
+
+/** Identifiant du compte connecté, lu dans le jeton (disponible sans réseau). */
+export const getSessionUserId = async (): Promise<string | null> => {
+  const part = (await getToken())?.split(".")[1];
+  if (!part) return null;
+  try {
+    const json = globalThis.atob(part.replace(/-/g, "+").replace(/_/g, "/"));
+    const id = (JSON.parse(json) as { sub?: unknown }).sub;
+    return typeof id === "string" ? id : null;
+  } catch {
+    return null;
+  }
 };
 
 export const removeToken = async (): Promise<void> => {
@@ -136,32 +149,65 @@ function extractMessage(payload: unknown, fallback: string): string {
   return fallback;
 }
 
+/** Au-delà, mieux vaut un message clair qu'un écran qui tourne sans fin. */
+const REQUEST_TIMEOUT_MS = 20_000;
+const UPLOAD_TIMEOUT_MS = 90_000;
+/** Connexion et mot de passe oublié : un 401 y parle des identifiants, pas de la session. */
+const PUBLIC_ENDPOINT = /^\/auth\/(?!me)/;
+
 export async function fetchApi<T>(
   endpoint: string,
   options: RequestInit = {},
 ): Promise<T> {
   const url = `${API_URL}${endpoint}`;
-  const token = await getToken();
+  const isPublic = PUBLIC_ENDPOINT.test(endpoint);
+  const token = isPublic ? null : await getToken();
+  const isUpload = options.body instanceof FormData;
 
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers ?? {}),
-    },
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(),
+    isUpload ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS,
+  );
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        ...(isUpload ? {} : { "Content-Type": "application/json" }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(options.headers ?? {}),
+      },
+    });
+  } catch {
+    throw new ApiError(
+      controller.signal.aborted
+        ? "Le réseau est trop lent. Réessayez dans un instant."
+        : "Pas de réseau. Vérifiez votre connexion et réessayez.",
+      0,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
 
   // 401: token expired/invalid. Clear it and broadcast a logout.
-  if (response.status === 401) {
+  if (response.status === 401 && !isPublic) {
     await removeToken().catch(() => undefined);
     dispatchLogout();
     throw new ApiError("Session expirée. Veuillez vous reconnecter.", 401);
   }
 
+  if (response.status >= 500) {
+    throw new ApiError(
+      "Service momentanément indisponible. Réessayez dans quelques minutes.",
+      response.status,
+    );
+  }
+
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
-    const message = extractMessage(payload, `API error: ${response.status}`);
+    const message = extractMessage(payload, `Demande refusée (${response.status}).`);
     throw new ApiError(message, response.status, payload);
   }
 
@@ -214,12 +260,8 @@ export const employeeApi = {
     const token = data.access_token ?? data.token;
     if (token) await storeToken(token);
     if (data.deviceTrust) await setDeviceTrust(data.deviceTrust);
+    if (token) dispatchLogin();
     return { token, user: data.employee ?? data.user, deviceTrust: data.deviceTrust };
-  },
-
-  logout: async () => {
-    await removeToken().catch(() => undefined);
-    await setDeviceTrust(null);
   },
 
   forgotPassword: (email: string) =>
@@ -243,11 +285,14 @@ export const employeeApi = {
       body: JSON.stringify({ resetToken, newPassword }),
     }),
 
-  changePassword: (currentPassword: string, newPassword: string) =>
-    fetchApi<{ ok: true }>("/auth/me/password", {
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    const data = await fetchApi<{ ok: true; access_token?: string }>("/auth/me/password", {
       method: "PATCH",
       body: JSON.stringify({ currentPassword, newPassword }),
-    }),
+    });
+    // L'ancienne session s'arrête avec l'ancien mot de passe.
+    if (data.access_token) await storeToken(data.access_token);
+  },
 
   // ----- Profile -----
   getMe: () => fetchApi<Profile>("/employee/me"),
@@ -349,7 +394,6 @@ export const employeeApi = {
     reason?: string;
     file?: { uri: string; name: string; mimeType?: string };
   }) => {
-    const token = await getToken();
     const form = new FormData();
     form.append("startDate", data.startDate);
     form.append("endDate", data.endDate);
@@ -362,27 +406,7 @@ export const employeeApi = {
         type: data.file.mimeType ?? "application/octet-stream",
       } as unknown as Blob);
     }
-    const response = await fetch(`${API_URL}/employee/leaves`, {
-      method: "POST",
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: form,
-    });
-    if (response.status === 401) {
-      await removeToken().catch(() => undefined);
-      dispatchLogout();
-      throw new ApiError("Session expirée. Veuillez vous reconnecter.", 401);
-    }
-    if (!response.ok) {
-      const payload = await response.json().catch(() => ({}));
-      throw new ApiError(
-        extractMessage(payload, `API error: ${response.status}`),
-        response.status,
-        payload,
-      );
-    }
-    return (await response.json()) as LeaveApplication;
+    return fetchApi<LeaveApplication>("/employee/leaves", { method: "POST", body: form });
   },
 
   getLeaveBalances: (query: Record<string, unknown> = {}) =>

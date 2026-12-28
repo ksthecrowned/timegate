@@ -1,18 +1,17 @@
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
-import * as SecureStore from "expo-secure-store";
 import { useRouter } from "expo-router";
 import * as Notifications from "expo-notifications";
 
-import { employeeApi, TOKEN_KEY } from "@/lib/api";
+import { employeeApi, getSessionUserId } from "@/lib/api";
+import { onLogin } from "@/lib/authEvents";
 import { resolveNotificationHref } from "@/lib/notificationDeepLink";
 import {
   getPushPlatform,
   listenFcmForeground,
   registerForPushNotificationsAsync,
 } from "@/lib/push";
-
-const SYNC_KEY_PREFIX = "timegate_push_sync:";
+import { isPushSynced, markPushSynced } from "@/lib/push-sync";
 
 function dataFromNotification(
   content: Notifications.NotificationContent,
@@ -31,23 +30,20 @@ export function PushNotificationSetup() {
 
     const syncPushToken = async () => {
       if (syncingRef.current || !mounted) return;
-      const token = await SecureStore.getItemAsync(TOKEN_KEY);
-      if (!token) return;
-
       syncingRef.current = true;
       try {
+        const userId = await getSessionUserId();
+        if (!userId) return;
         const pushToken = await registerForPushNotificationsAsync();
         if (!pushToken) return;
 
-        const syncKey = `${SYNC_KEY_PREFIX}${pushToken}`;
-        const already = await SecureStore.getItemAsync(syncKey);
-        if (already === "1") return;
+        if (await isPushSynced(pushToken, userId)) return;
 
         await employeeApi.registerDevice({
           token: pushToken,
           platform: getPushPlatform(),
         });
-        await SecureStore.setItemAsync(syncKey, "1");
+        await markPushSynced(pushToken, userId);
       } catch {
         // Permissions refusées ou API indisponible — silencieux
       } finally {
@@ -84,15 +80,23 @@ export function PushNotificationSetup() {
       });
     })();
 
+    let lastOpenedId: string | null = null;
+    const openOnce = (response: Notifications.NotificationResponse) => {
+      const { identifier, content } = response.notification.request;
+      if (identifier === lastOpenedId) return;
+      lastOpenedId = identifier;
+      openFromData(dataFromNotification(content));
+      // Sinon la même notification se rouvre au prochain lancement.
+      Notifications.clearLastNotificationResponse();
+    };
+
     const responseSub = Notifications.addNotificationResponseReceivedListener(
-      (response) => {
-        openFromData(dataFromNotification(response.notification.request.content));
-      },
+      openOnce,
     );
 
     void Notifications.getLastNotificationResponseAsync().then((last) => {
       if (!last || !mounted) return;
-      openFromData(dataFromNotification(last.notification.request.content));
+      openOnce(last);
     });
 
     const sub = AppState.addEventListener("change", (state) => {
@@ -101,8 +105,12 @@ export function PushNotificationSetup() {
       }
     });
 
+    // Le composant est affiché avant la connexion : on enregistre le téléphone dès qu'elle réussit.
+    const offLogin = onLogin(() => void syncPushToken());
+
     return () => {
       mounted = false;
+      offLogin();
       sub.remove();
       responseSub.remove();
       unsubFcm?.();
@@ -110,14 +118,4 @@ export function PushNotificationSetup() {
   }, [router]);
 
   return null;
-}
-
-export async function unregisterPushOnLogout(pushToken?: string | null) {
-  if (!pushToken) return;
-  try {
-    await employeeApi.removeDevice({ token: pushToken });
-  } catch {
-    // ignore
-  }
-  await SecureStore.deleteItemAsync(`${SYNC_KEY_PREFIX}${pushToken}`);
 }

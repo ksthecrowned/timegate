@@ -12,7 +12,7 @@ type RefreshResponse = {
 
 /**
  * Rotate refresh token via `POST /auth/refresh` and return updated JWT fields.
- * On failure, sets `error = RefreshAccessTokenError` so the UI can force re-login.
+ * When the API refuses the token, sets `error = RefreshAccessTokenError` so the UI can force re-login.
  */
 export async function refreshAccessToken(token: JWT): Promise<JWT> {
   if (!isRefreshEnabled()) {
@@ -35,7 +35,11 @@ export async function refreshAccessToken(token: JWT): Promise<JWT> {
       },
       body: JSON.stringify({ refresh_token: token.refreshToken }),
       cache: 'no-store',
+      signal: AbortSignal.timeout(15_000),
     })
+
+    // Serveur en redémarrage : la session reste, le prochain appel réessaiera.
+    if (res.status >= 500 || res.status === 429) return token
 
     if (!res.ok) {
       return { ...token, error: REFRESH_TOKEN_ERROR }
@@ -55,7 +59,8 @@ export async function refreshAccessToken(token: JWT): Promise<JWT> {
     delete next.error
     return next
   } catch {
-    return { ...token, error: REFRESH_TOKEN_ERROR }
+    // Pas de réseau : ce n'est pas une session refusée.
+    return token
   }
 }
 

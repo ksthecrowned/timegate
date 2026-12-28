@@ -17,17 +17,49 @@ const DEVICE_ID_KEY = "timegate_mobile_device_id";
 const DEVICE_NAME_KEY = "timegate_mobile_device_name";
 const KIOSK_FEATURES_KEY = "timegate_mobile_kiosk_features";
 
-// Feature flags
-// Simple key-value store in SecureStore for experimental features.
-// In production, this should come from the backend (e.g., /kiosks/:id/features).
-// TODO backend: Replace this with actual feature flags from POST /auth/kiosk/provision
-// or a dedicated endpoint like GET /kiosks/:id/features.
+/** Le serveur n'a pas répondu : coupure, ou réseau trop lent. */
+export class KioskNetworkError extends Error {
+  constructor(message = "Pas de réseau. Réessayez dans un instant.") {
+    super(message);
+    this.name = "KioskNetworkError";
+  }
+}
+
+const REQUEST_TIMEOUT_MS = 15_000;
+
+/** Sans délai maximum, une borne sur un réseau lent reste bloquée sur l'écran d'attente. */
+export async function kioskFetch(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = REQUEST_TIMEOUT_MS,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch {
+    throw new KioskNetworkError(
+      controller.signal.aborted ? "Réseau trop lent. Réessayez dans un instant." : undefined,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Accès retiré par un administrateur : retour à l'écran de configuration, où qu'on soit. */
+async function handleUnauthorized(): Promise<void> {
+  const { forceKioskLogout } = await import("./kiosk-sse");
+  await forceKioskLogout("unauthorized");
+}
+
+// Dernière configuration reçue du serveur, gardée pour les démarrages sans réseau.
 const DEFAULT_FEATURES: KioskFeatures = {
   faceEnabled: true,
   nfcEnabled: false,
   qrEnabled: false,
   pinFailureThreshold: 3,
   pinFailureCooldownSeconds: 30,
+  allowOfflineSync: true,
 };
 
 export type KioskFeatures = {
@@ -36,6 +68,8 @@ export type KioskFeatures = {
   qrEnabled: boolean;
   pinFailureThreshold: number;
   pinFailureCooldownSeconds: number;
+  /** Réglage de l'entreprise : garder les pointages faits pendant une coupure. */
+  allowOfflineSync?: boolean;
 };
 
 export function getKioskFeatures(): Promise<KioskFeatures> {
@@ -62,11 +96,11 @@ export function setKioskFeatures(features: KioskFeatures): Promise<void> {
 export async function fetchKioskConfig(): Promise<KioskFeatures | null> {
   const token = await getLifetimeToken();
   if (!token) return null;
-  const res = await fetch(`${API_BASE}/auth/kiosk/config`, {
+  const res = await kioskFetch(`${API_BASE}/auth/kiosk/config`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (res.status === 401) {
-    await clearProvisioning();
+    await handleUnauthorized();
     return null;
   }
   if (!res.ok) return null;
@@ -113,7 +147,9 @@ let lastMode: AttemptKey | null = null;
 export function recordFailure(
   mode: AttemptKey,
 ): { locked: boolean; cooldownMsLeft: number } {
-  if (lastMode !== mode) {
+  // La pause est finie : on repart de zéro, sinon le premier raté rebloquerait la borne.
+  if (lastMode !== mode || (cooldownUntil > 0 && Date.now() >= cooldownUntil)) {
+    cooldownUntil = 0;
     failureCount = 0;
     lastMode = mode;
   }
@@ -168,7 +204,8 @@ function formatVerifyDisplayMessage(
     } | null;
   },
 ): string {
-  const parts = [base];
+  // Le serveur sépare par « | », que la voix lirait tel quel.
+  const parts = [base.replace(/[.!]?\s*\|\s*/g, ". ")];
   if (extra?.location?.name) {
     const loc = extra.location.clientLabel
       ? `${extra.location.name} (${extra.location.clientLabel})`
@@ -182,6 +219,8 @@ function formatVerifyDisplayMessage(
 }
 
 export type VerifyFaceResult = {
+  /** Faux : personne reconnue, mais rien n'a été enregistré (trop tôt, déjà parti…). */
+  recorded?: boolean;
   success: boolean;
   confidence: number | null;
   message: string;
@@ -268,7 +307,7 @@ export async function bootstrapOperator(
   operatorToken: string;
   branches: TimeGateBranch[];
 }> {
-  const res = await fetch(`${API_BASE}/auth/kiosk/bootstrap`, {
+  const res = await kioskFetch(`${API_BASE}/auth/kiosk/bootstrap`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -279,7 +318,7 @@ export async function bootstrapOperator(
   });
   if (!res.ok) {
     const message = await parseErrorBody(res);
-    throw new KioskApiError(`Connexion impossible: ${message}`, res.status);
+    throw new KioskApiError(`Connexion impossible : ${message}`, res.status);
   }
   const json = (await res.json()) as {
     operator_token?: string;
@@ -287,7 +326,7 @@ export async function bootstrapOperator(
   };
   if (!json.operator_token) {
     throw new Error(
-      "Token opérateur manquant dans la réponse /auth/kiosk/bootstrap.",
+      "Connexion incomplète. Réessayez.",
     );
   }
   const branches = Array.isArray(json.branches) ? json.branches : [];
@@ -302,13 +341,13 @@ export async function fetchKiosksForBranch(
   branchId: string,
 ): Promise<TimeGateKiosk[]> {
   const url = `${API_BASE}/kiosks?branchId=${encodeURIComponent(branchId)}&page=1&limit=100`;
-  const res = await fetch(url, {
+  const res = await kioskFetch(url, {
     headers: { Authorization: `Bearer ${operatorToken}` },
   });
   if (!res.ok) {
     const message = await parseErrorBody(res);
     throw new KioskApiError(
-      `Impossible de charger les kiosks: ${message}`,
+      `Impossible de charger les bornes : ${message}`,
       res.status,
     );
   }
@@ -360,7 +399,7 @@ export async function getProvisionState(): Promise<ProvisionState> {
 export async function provisionKiosk(
   input: ProvisionInput,
 ): Promise<ProvisionState> {
-  const res = await fetch(`${API_BASE}/auth/kiosk/provision`, {
+  const res = await kioskFetch(`${API_BASE}/auth/kiosk/provision`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${input.operatorToken}`,
@@ -386,7 +425,7 @@ export async function provisionKiosk(
     qrChallengeSecret?: string;
   };
   if (!json.lifetime_token) {
-    throw new Error("Token lifetime manquant dans la reponse de provision.");
+    throw new Error("Configuration incomplète. Réessayez.");
   }
   const deviceName = json.kiosk?.name?.trim() || null;
   const deviceId = json.kiosk?.id?.trim() || null;
@@ -409,7 +448,7 @@ export async function provisionKiosk(
 export async function sendKioskHeartbeat(): Promise<void> {
   const token = await getLifetimeToken();
   if (!token) return;
-  const res = await fetch(`${API_BASE}/auth/kiosk/heartbeat`, {
+  const res = await kioskFetch(`${API_BASE}/auth/kiosk/heartbeat`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -452,6 +491,7 @@ function buildPhotoUploadPart(photoUri: string): ReactNativeFormDataFile {
 }
 
 export function isLikelyNetworkError(error: unknown): boolean {
+  if (error instanceof KioskNetworkError) return true;
   const msg =
     error instanceof Error
       ? error.message.toLowerCase()
@@ -469,6 +509,16 @@ export function shouldKeepForLater(error: unknown): boolean {
   if (error instanceof KioskApiError) return error.status === 401 || error.status === 408;
   const msg = error instanceof Error ? error.message.toLowerCase() : "";
   return msg.includes("trop longue") || msg.includes("timeout") || msg.includes("non configur");
+}
+
+/** Pointage en direct : à garder dans la file plutôt qu'à refuser (coupure, ou serveur qui redémarre). */
+export function shouldQueueLivePunch(error: unknown): boolean {
+  if (isLikelyNetworkError(error)) return true;
+  return (
+    error instanceof KioskApiError &&
+    [502, 503, 504].includes(error.status) &&
+    !isFaceEngineUnavailableError(error)
+  );
 }
 
 export function isRetryableVerificationError(error: unknown): boolean {
@@ -572,14 +622,16 @@ export function getVerificationUserMessage(
     return "NFC désactivé. Activez-le dans les paramètres de l'appareil.";
   }
   if (msg.includes("nfc_timeout")) {
-    return "Aucun badge detecte a temps. Presentez votre badge pres du lecteur.";
+    return "Aucun badge détecté. Approchez votre badge du lecteur.";
   }
   if (msg.includes("nfc_unsupported")) {
     return "Cet appareil ne dispose pas de lecteur NFC.";
   }
   if (msg.includes("nfc_cancelled")) {
-    return "Lecture NFC annulee.";
+    return "Lecture du badge annulée.";
   }
+
+  if (error instanceof KioskNetworkError) return error.message;
 
   // Timing
   if (msg.includes("timeout") || msg.includes("verification trop longue")) {
@@ -591,7 +643,7 @@ export function getVerificationUserMessage(
     msg.includes("network request failed") ||
     msg.includes("failed to fetch")
   ) {
-    return "Impossible de joindre le serveur. Vérifiez le réseau et l'adresse de l'API.";
+    return "Pas de réseau. Réessayez dans un instant.";
   }
 
   // Auth/provisioning
@@ -602,6 +654,9 @@ export function getVerificationUserMessage(
     if (error.status === 401) {
       return "Session expirée. Un administrateur doit réinitialiser les accès puis reconfigurer la borne.";
     }
+    // Le serveur explique déjà le refus en français (borne désactivée, PIN bloqué 15 minutes…).
+    const explained = raw.trim() && !/^(http \d|forbidden|not found|cannot |throttler|too many)/i.test(raw.trim());
+    if (explained && [403, 404, 429].includes(error.status)) return raw.trim();
     if (error.status === 403) {
       return "Accès refusé. Vérifiez les droits de cet appareil auprès de votre administrateur.";
     }
@@ -660,12 +715,9 @@ export async function verifyFacePhoto(
     formData.append("capturedAt", options.capturedAt);
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-  let res: Response;
-  try {
-    res = await fetch(`${API_BASE}/auth/kiosk/verify`, {
+  const res = await kioskFetch(
+    `${API_BASE}/auth/kiosk/verify`,
+    {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -674,27 +726,11 @@ export async function verifyFacePhoto(
           : {}),
       },
       body: formData,
-      signal: controller.signal,
-    });
-  } catch (error) {
-    if (error instanceof Error && error.name === "AbortError") {
-      kioskLog("error", "verifyFacePhoto timeout", {
-        elapsedMs: Date.now() - startedAt,
-      });
-      throw new Error(
-        "Vérification trop longue (délai dépassé). Vérifiez la connexion réseau et l'API.",
-      );
-    }
-    kioskLog("error", "verifyFacePhoto fetch failed", {
-      elapsedMs: Date.now() - startedAt,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    throw error;
-  } finally {
-    clearTimeout(timeoutId);
-  }
+    },
+    timeoutMs,
+  );
 
-  if (res.status === 401) await clearProvisioning();
+  if (res.status === 401) await handleUnauthorized();
 
   if (!res.ok) {
     const message = await parseErrorBody(res);
@@ -709,6 +745,7 @@ export async function verifyFacePhoto(
 
   const json = (await res.json()) as {
     success: boolean;
+    recorded?: boolean;
     confidence?: number | null;
     message?: string;
     offlineSync?: boolean;
@@ -730,6 +767,7 @@ export async function verifyFacePhoto(
 
   const result: VerifyFaceResult = {
     success: Boolean(json.success),
+    recorded: json.recorded,
     confidence: typeof json.confidence === "number" ? json.confidence : null,
     employeeName,
     offlineSync: Boolean(json.offlineSync),
@@ -772,7 +810,7 @@ export async function verifyKioskPin(
       "Borne non configurée. Terminez l'installation avant de pointer.",
     );
   }
-  const res = await fetch(`${API_BASE}/auth/kiosk/verify-pin`, {
+  const res = await kioskFetch(`${API_BASE}/auth/kiosk/verify-pin`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -783,7 +821,7 @@ export async function verifyKioskPin(
     },
     body: JSON.stringify({ employeeId: employeeId.trim(), pin }),
   });
-  if (res.status === 401) await clearProvisioning();
+  if (res.status === 401) await handleUnauthorized();
   if (!res.ok) {
     const message = await parseErrorBody(res);
     throw new KioskApiError(
@@ -793,6 +831,7 @@ export async function verifyKioskPin(
   }
   const json = (await res.json()) as {
     success: boolean;
+    recorded?: boolean;
     confidence?: number | null;
     message?: string;
     employee?: { firstName?: string; lastName?: string };
@@ -810,6 +849,7 @@ export async function verifyKioskPin(
     null;
   return {
     success: Boolean(json.success),
+    recorded: json.recorded,
     confidence: typeof json.confidence === "number" ? json.confidence : null,
     employeeName,
     offlineSync: false,
@@ -838,6 +878,8 @@ export async function verifyKioskPin(
 // ---------------------------------------------------------------------------
 
 export type NfcVerifyResult = {
+  /** Faux : personne reconnue, mais rien n'a été enregistré (trop tôt, déjà parti…). */
+  recorded?: boolean;
   success: boolean;
   badgeUid: string;
   message: string;
@@ -868,7 +910,7 @@ export async function verifyNfcBadge(
       "Borne non configurée. Terminez l'installation avant de pointer.",
     );
   }
-  const res = await fetch(`${API_BASE}/auth/kiosk/verify-nfc`, {
+  const res = await kioskFetch(`${API_BASE}/auth/kiosk/verify-nfc`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -883,7 +925,7 @@ export async function verifyNfcBadge(
       ...(options?.capturedAt ? { capturedAt: options.capturedAt } : {}),
     }),
   });
-  if (res.status === 401) await clearProvisioning();
+  if (res.status === 401) await handleUnauthorized();
   if (!res.ok) {
     const message = await parseErrorBody(res);
     throw new KioskApiError(
@@ -893,6 +935,7 @@ export async function verifyNfcBadge(
   }
   const json = (await res.json()) as {
     success: boolean;
+    recorded?: boolean;
     message?: string;
     employee?: { firstName?: string; lastName?: string };
     eventStatus?: string | null;
@@ -909,6 +952,7 @@ export async function verifyNfcBadge(
     null;
   return {
     success: Boolean(json.success),
+    recorded: json.recorded,
     badgeUid: badgeUid.trim(),
     message: formatVerifyDisplayMessage(
       json.message ??

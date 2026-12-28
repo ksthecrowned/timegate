@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AppState,
   View,
   StyleSheet,
   Alert,
@@ -7,7 +8,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Text } from '@/components/ui/Text';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
@@ -92,14 +93,15 @@ export default function HomeScreen() {
           employeeApi.getUnreadNotificationCount().catch(() => null),
         ]);
 
-      setProfile(me);
-      setPendingLeaves(leaves?.meta?.total ?? leaves?.data?.length ?? 0);
-      setTodaySchedule(schedule);
-      setDayEvents(events?.data ?? []);
-      setBreakEligible(Boolean(breakStatus?.eligible));
+      // Sans réseau, on garde ce qui est affiché : « pas encore pointé » serait faux.
+      if (me) setProfile(me);
+      if (leaves) setPendingLeaves(leaves.meta?.total ?? leaves.data?.length ?? 0);
+      if (schedule) setTodaySchedule(schedule);
+      if (events) setDayEvents(events.data ?? []);
+      if (breakStatus) setBreakEligible(Boolean(breakStatus.eligible));
       setOfflinePending(offlineCount);
-      setInsights(home);
-      setUnread(notifications?.count ?? 0);
+      if (home) setInsights(home);
+      if (notifications) setUnread(notifications.count);
     } catch {
       // Soft-fail home metrics
     } finally {
@@ -108,9 +110,16 @@ export default function HomeScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+  // À chaque retour sur l'accueil : le pointage qu'on vient de faire doit s'y voir.
+  useFocusEffect(
+    useCallback(() => {
+      void loadData();
+      const sub = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void loadData();
+      });
+      return () => sub.remove();
+    }, [loadData]),
+  );
 
   const dayStatus = useMemo(
     () => (breakEligible ? 'on_break' : deriveDayStatus(dayEvents, todaySchedule)),

@@ -221,7 +221,11 @@ export default function QrPunchScreen() {
           locationName,
           eventStatus: res.eventStatus,
           reviewReasonLabel: res.reviewReason?.label ?? null,
-          punctuality: await resolvePunctuality(res.eventType, res.occurredAt),
+          // Le pointage est fait : la confirmation n'attend pas un réseau lent.
+          punctuality: await Promise.race([
+            resolvePunctuality(res.eventType, res.occurredAt),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
+          ]),
         };
         setSuccess(details);
         setPhase('success');

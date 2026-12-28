@@ -2,6 +2,8 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
+import { EmployeeStatus } from '@prisma/client';
+import { passwordVersion } from '../../common/utils/password-version.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PLATFORM_ADMIN } from '../../common/constants/platform-admin';
 import { JwtUser } from '../../common/decorators/current-user.decorator';
@@ -14,6 +16,7 @@ type JwtPayload = {
   companyId: string | null;
   deviceInstallId?: string;
   deviceTrust?: 'TRUSTED' | 'PENDING';
+  pv?: string;
 };
 
 @Injectable()
@@ -49,9 +52,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      include: { employee: { select: { id: true } } },
+      include: { employee: { select: { id: true, status: true } } },
     });
     if (!user || !user.timeGateRole || !user.enabled) {
+      throw new UnauthorizedException();
+    }
+    // Session longue de l'app employé : coupée au changement de mot de passe et au départ de l'entreprise.
+    if (payload.pv && payload.pv !== passwordVersion(user.passwordHash)) {
+      throw new UnauthorizedException();
+    }
+    if (payload.pv && user.employee && user.employee.status !== EmployeeStatus.ACTIVE) {
       throw new UnauthorizedException();
     }
     return {
