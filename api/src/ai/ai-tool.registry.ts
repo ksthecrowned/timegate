@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   KioskStatus,
+  LeaveApplicationStatus,
   PayrollLinePaymentStatus,
   TimeGatePayrollRunStatus,
   TimeGateUserRole,
@@ -21,6 +22,8 @@ import { EmployeeCompensationService } from '../employee-compensation/employee-c
 import { KiosksService } from '../kiosks/kiosks.service';
 import { KioskQueryDto } from '../kiosks/dto/kiosk-query.dto';
 import { LateRecordsService } from '../late-records/late-records.service';
+import { LeaveBalancesService } from '../leaves/leave-balances.service';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { ManagerReportService } from '../manager/manager-report.service';
 import { ManagerService, TeamMemberStatus } from '../manager/manager.service';
 import { ManagerInboxQueryDto, ManagerTeamTodayQueryDto } from '../manager/dto/manager-query.dto';
@@ -31,7 +34,7 @@ import { PayrollRunsService } from '../payroll-runs/payroll-runs.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SearchService } from '../search/search.service';
 import { SearchQueryDto } from '../search/dto/search-query.dto';
-import type { CopilotSource, CopilotToolDefinition } from './ai.types';
+import type { CopilotAction, CopilotSource, CopilotToolDefinition } from './ai.types';
 
 /** Names of read-only ADMIN-only payroll tools. Never exposed to / executable by MANAGER. */
 const PAYROLL_TOOL_NAMES = new Set([
@@ -45,6 +48,46 @@ const PAYROLL_TOOL_NAMES = new Set([
   'get_employee_compensation',
   'get_upcoming_pay_dues',
 ]);
+
+/** Réservés aux administrateurs, comme les écrans correspondants. */
+const ADMIN_TOOL_NAMES = new Set(['get_contracts', 'prepare_leave_decision']);
+
+const PERSON = { employeeName: { type: 'string', description: 'Nom ou prénom de la personne' } };
+const PERIOD = {
+  from: { type: 'string', description: 'YYYY-MM-DD' },
+  to: { type: 'string', description: 'YYYY-MM-DD' },
+};
+
+/** Le modèle recopie ce qu'il lit : on lui donne des mots, pas des codes. */
+const TEAM_STATUS: Record<TeamMemberStatus, string> = {
+  PRESENT: 'présent',
+  ABSENT: 'absent',
+  LATE: 'pas encore arrivé',
+  ON_BREAK: 'en pause',
+  ON_LEAVE: 'en congé',
+  REVIEW_REQUIRED: 'à valider',
+  OFF: 'repos',
+  EXPECTED: 'attendu plus tard',
+};
+const LEAVE_STATUS: Record<string, string> = {
+  OPEN: 'en attente',
+  APPROVED: 'accepté',
+  REJECTED: 'refusé',
+  CANCELLED: 'annulé',
+};
+
+export function durationLabel(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  return rest ? `${Math.floor(minutes / 60)} h ${String(rest).padStart(2, '0')}` : `${minutes / 60} h`;
+}
+
+const normalize = (value: string) =>
+  value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+const dayKey = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
+const frenchDay = (key: string) => key.split('-').reverse().join('/');
+
+type ToolResult = { data: unknown; sources: CopilotSource[]; actions?: CopilotAction[] };
 
 /** Module paie masqué par défaut : TIMEGATE_MODULES=payroll pour le rendre au copilote. */
 function isPayrollModuleEnabled(): boolean {
@@ -67,6 +110,8 @@ export class AiToolRegistry {
     private readonly payGroups: PayGroupsService,
     private readonly compensationGrid: CompensationGridService,
     private readonly employeeCompensation: EmployeeCompensationService,
+    private readonly managerScope: ManagerScopeService,
+    private readonly leaveBalances: LeaveBalancesService,
   ) {}
 
   getDefinitions(user?: JwtUser): CopilotToolDefinition[] {
@@ -160,6 +205,37 @@ export class AiToolRegistry {
         },
       },
       {
+        name: 'get_employee_hours',
+        description:
+          'Heures d’UNE personne sur une période : travaillées, retards, heures sup, absences, et le détail par jour',
+        parameters: {
+          type: 'object',
+          properties: { ...PERSON, ...PERIOD },
+          required: ['employeeName'],
+        },
+      },
+      {
+        name: 'get_leave_balance',
+        description: 'Solde de congés d’UNE personne par type (acquis, pris, restant), et ses demandes de l’année',
+        parameters: { type: 'object', properties: PERSON, required: ['employeeName'] },
+      },
+      {
+        name: 'get_leave_requests',
+        description: 'Congés de l’équipe sur une période : en attente, acceptés, refusés. Sans période : les demandes en attente',
+        parameters: {
+          type: 'object',
+          properties: {
+            status: { type: 'string', enum: ['OPEN', 'APPROVED', 'REJECTED', 'ALL'] },
+            ...PERIOD,
+          },
+        },
+      },
+      {
+        name: 'get_absences',
+        description: 'Absences sur une période, justifiées ou non, pour l’équipe ou une personne',
+        parameters: { type: 'object', properties: { ...PERSON, ...PERIOD } },
+      },
+      {
         name: 'search_entities',
         description: 'Rechercher employé, branche, département, kiosk',
         parameters: {
@@ -169,6 +245,33 @@ export class AiToolRegistry {
         },
       },
     ];
+
+    if (user?.role === TimeGateUserRole.ADMIN) {
+      definitions.push(
+        {
+          name: 'get_contracts',
+          description: 'Contrats qui se terminent dans les prochains jours, et contrats déjà expirés',
+          parameters: {
+            type: 'object',
+            properties: { days: { type: 'number', description: 'Horizon en jours (défaut 60)' } },
+          },
+        },
+        {
+          name: 'prepare_leave_decision',
+          description:
+            'Prépare l’acceptation ou le refus d’une demande de congé EN ATTENTE. N’exécute rien : la personne confirme avec un bouton',
+          parameters: {
+            type: 'object',
+            properties: {
+              ...PERSON,
+              leaveId: { type: 'string', description: 'Si la personne a plusieurs demandes en attente' },
+              decision: { type: 'string', enum: ['APPROVED', 'REJECTED'] },
+            },
+            required: ['decision'],
+          },
+        },
+      );
+    }
 
     if (user?.role === TimeGateUserRole.ADMIN && isPayrollModuleEnabled()) {
       definitions.push(...this.payrollToolDefinitions());
@@ -295,7 +398,10 @@ export class AiToolRegistry {
     name: string,
     args: Record<string, unknown>,
     user: JwtUser,
-  ): Promise<{ data: unknown; sources: CopilotSource[] }> {
+  ): Promise<ToolResult> {
+    if (ADMIN_TOOL_NAMES.has(name) && user.role !== TimeGateUserRole.ADMIN) {
+      throw new ForbiddenException('Réservé aux administrateurs.');
+    }
     if (PAYROLL_TOOL_NAMES.has(name) && user.role !== TimeGateUserRole.ADMIN) {
       throw new ForbiddenException(`Outil réservé aux administrateurs: ${name}`);
     }
@@ -319,6 +425,18 @@ export class AiToolRegistry {
         return this.getOvertimeLeaders(args, user);
       case 'get_kiosk_status':
         return this.getKioskStatus(args, user);
+      case 'get_employee_hours':
+        return this.getEmployeeHours(args, user);
+      case 'get_leave_balance':
+        return this.getLeaveBalance(args, user);
+      case 'get_leave_requests':
+        return this.getLeaveRequests(args, user);
+      case 'get_absences':
+        return this.getAbsences(args, user);
+      case 'get_contracts':
+        return this.getContracts(args, user);
+      case 'prepare_leave_decision':
+        return this.prepareLeaveDecision(args, user);
       case 'search_entities':
         return this.searchEntities(args, user);
       case 'get_payroll_mass':
@@ -432,11 +550,11 @@ export class AiToolRegistry {
       members: members.map((m) => ({
         employeeId: m.employeeId,
         name: m.employeeName,
-        status: m.status,
+        status: TEAM_STATUS[m.status],
         branch: m.branch?.name ?? null,
         department: m.department,
-        lateMinutes: m.lateMinutes,
-        workedMinutes: m.workedMinutes,
+        late: m.lateMinutes ? durationLabel(m.lateMinutes) : null,
+        worked: m.workedMinutes ? durationLabel(m.workedMinutes) : null,
       })),
       count: members.length,
     };
@@ -485,7 +603,12 @@ export class AiToolRegistry {
         : this.weekRange(timeZone);
     const from = new Date(`${range.from}T00:00:00.000Z`);
     const to = new Date(`${range.to}T00:00:00.000Z`);
-    const stats = await this.managerReport.getWeeklyAnomalyStats(companyId, from, to);
+    const stats = await this.managerReport.getWeeklyAnomalyStats(
+      companyId,
+      from,
+      to,
+      await this.managerScope.employeeFilter(user),
+    );
     return {
       data: stats,
       sources: [{ label: 'À traiter', href: '/manager/inbox' }],
@@ -518,7 +641,7 @@ export class AiToolRegistry {
             lastName: row.employee?.lastName,
           }),
           date: row.date,
-          latenessMinutes: row.latenessMinutes,
+          late: durationLabel(row.latenessMinutes),
           justified: row.justified,
         })),
       },
@@ -554,6 +677,7 @@ export class AiToolRegistry {
     const rows = await this.prisma.timeGateTimesheetDay.findMany({
       where: {
         companyId,
+        employee: await this.managerScope.employeeFilter(user),
         workDate: { gte: from, lte: to },
         overtimeMinutes: { gt: 0 },
       },
@@ -579,10 +703,12 @@ export class AiToolRegistry {
     const leaders = [...totals.entries()]
       .map(([employeeId, value]) => ({
         employee: this.sanitizeEmployee(value.employee ?? { id: employeeId }),
-        overtimeMinutes: value.minutes,
+        minutes: value.minutes,
+        overtime: durationLabel(value.minutes),
       }))
-      .sort((a, b) => b.overtimeMinutes - a.overtimeMinutes)
-      .slice(0, limit);
+      .sort((a, b) => b.minutes - a.minutes)
+      .slice(0, limit)
+      .map(({ employee, overtime }) => ({ employee, overtime }));
 
     return {
       data: { period: range, leaders },
@@ -611,6 +737,269 @@ export class AiToolRegistry {
     return {
       data: { total: kiosks.length, kiosks },
       sources: [{ label: 'Bornes', href: '/kiosks' }],
+    };
+  }
+
+  /** Personne citée par son nom, sans tenir compte des accents ni de l'ordre des mots. */
+  private async findPerson(args: Record<string, unknown>, user: JwtUser) {
+    const words = normalize(String(args.employeeName ?? '')).split(/\s+/).filter(Boolean);
+    if (!words.length) throw new BadRequestException('Précisez le nom de la personne.');
+    const employees = await this.prisma.employee.findMany({
+      where: {
+        companyId: this.requireCompanyId(user),
+        ...((await this.managerScope.employeeFilter(user)) ?? {}),
+      },
+      select: { id: true, firstName: true, lastName: true, employeeName: true },
+    });
+    const matches = employees
+      .map((row) => this.sanitizeEmployee(row)! as { id: string; name: string })
+      .filter((row) => {
+        const name = normalize(row.name);
+        return words.every((word) => name.includes(word));
+      });
+    const exact = matches.filter((row) => normalize(row.name).split(/\s+/).sort().join(' ') === [...words].sort().join(' '));
+    const found = exact.length === 1 ? exact : matches;
+    if (found.length === 1) return { person: found[0] };
+    return {
+      problem: found.length
+        ? { message: 'Plusieurs personnes correspondent. Demande laquelle.', candidates: found.slice(0, 8).map((row) => row.name) }
+        : { message: 'Personne ne correspond à ce nom, ou cette personne n’est pas dans le périmètre.' },
+    };
+  }
+
+  private async periodOf(args: Record<string, unknown>, user: JwtUser) {
+    const range = this.monthRange(await this.resolveTimeZone(user));
+    const valid = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+    const from = valid(args.from) ? String(args.from) : range.from;
+    const to = valid(args.to) ? String(args.to) : range.to;
+    return from <= to ? { from, to } : { from: to, to: from };
+  }
+
+  private async getEmployeeHours(args: Record<string, unknown>, user: JwtUser): Promise<ToolResult> {
+    const { person, problem } = await this.findPerson(args, user);
+    if (!person) return { data: problem, sources: [] };
+    const period = await this.periodOf(args, user);
+    const between = { gte: new Date(period.from), lte: new Date(period.to) };
+    const [days, absences] = await Promise.all([
+      this.prisma.timeGateTimesheetDay.findMany({
+        where: { employeeId: person.id, workDate: between },
+        orderBy: { workDate: 'asc' },
+      }),
+      this.prisma.timeGateAbsenceRecord.count({ where: { employeeId: person.id, recordDate: between } }),
+    ]);
+    const worked = days.filter((day) => day.workedMinutes > 0 || day.lateMinutes > 0);
+    const sum = (pick: (day: (typeof days)[number]) => number) =>
+      durationLabel(days.reduce((total, day) => total + pick(day), 0));
+    return {
+      data: {
+        employee: person.name,
+        period,
+        daysWorked: worked.length,
+        worked: sum((day) => day.workedMinutes),
+        overtime: sum((day) => day.overtimeMinutes),
+        late: sum((day) => day.lateMinutes),
+        lateCount: days.filter((day) => day.lateMinutes > 0).length,
+        absences,
+        days: worked.slice(-31).map((day) => ({
+          date: dayKey(day.workDate),
+          worked: durationLabel(day.workedMinutes),
+          ...(day.lateMinutes ? { late: durationLabel(day.lateMinutes) } : {}),
+          ...(day.overtimeMinutes ? { overtime: durationLabel(day.overtimeMinutes) } : {}),
+          ...(day.status === 'REVIEW_REQUIRED' ? { toReview: true } : {}),
+        })),
+      },
+      sources: [{ label: person.name, href: `/employees/${person.id}` }, { label: 'Présence', href: '/attendance/days' }],
+    };
+  }
+
+  private async getLeaveBalance(args: Record<string, unknown>, user: JwtUser): Promise<ToolResult> {
+    const { person, problem } = await this.findPerson(args, user);
+    if (!person) return { data: problem, sources: [] };
+    const year = Number(this.monthRange(await this.resolveTimeZone(user)).to.slice(0, 4));
+    const [{ balances }, requests] = await Promise.all([
+      this.leaveBalances.getEmployeeBalances(person.id, year),
+      this.prisma.leaveApplication.findMany({
+        where: { employeeId: person.id, toDate: { gte: new Date(`${year}-01-01`) } },
+        orderBy: { fromDate: 'desc' },
+        take: 10,
+        include: { leaveType: { select: { leaveTypeName: true } } },
+      }),
+    ]);
+    return {
+      data: {
+        employee: person.name,
+        year,
+        balances: balances.map((row) =>
+          row.unlimited
+            ? { type: row.leaveTypeName, limit: 'sans plafond' }
+            : { type: row.leaveTypeName, allocatedDays: row.allocated, usedDays: row.used, remainingDays: row.remaining },
+        ),
+        requests: requests.map((row) => ({
+          type: row.leaveType.leaveTypeName,
+          from: dayKey(row.fromDate),
+          to: dayKey(row.toDate),
+          status: LEAVE_STATUS[row.status] ?? row.status,
+        })),
+      },
+      sources: [{ label: person.name, href: `/employees/${person.id}` }, { label: 'Congés', href: '/manager/leaves' }],
+    };
+  }
+
+  private async getLeaveRequests(args: Record<string, unknown>, user: JwtUser): Promise<ToolResult> {
+    const dated = Boolean(args.from || args.to);
+    const status = String(args.status ?? (dated ? 'ALL' : 'OPEN'));
+    const period = dated ? await this.periodOf(args, user) : null;
+    const scoped = await this.managerScope.employeeFilter(user);
+    const where = {
+      companyId: this.requireCompanyId(user),
+      ...(scoped ? { employee: scoped } : {}),
+      ...(status in LEAVE_STATUS ? { status: status as LeaveApplicationStatus } : {}),
+      ...(period ? { fromDate: { lte: new Date(period.to) }, toDate: { gte: new Date(period.from) } } : {}),
+    };
+    const [total, rows] = await Promise.all([
+      this.prisma.leaveApplication.count({ where }),
+      this.prisma.leaveApplication.findMany({
+        where,
+        orderBy: { fromDate: 'asc' },
+        take: 30,
+        include: { employee: { select: employeeSummarySelect }, leaveType: { select: { leaveTypeName: true } } },
+      }),
+    ]);
+    return {
+      data: {
+        period,
+        total,
+        requests: rows.map((row) => ({
+          leaveId: row.id,
+          employee: this.sanitizeEmployee(row.employee)?.name,
+          type: row.leaveType.leaveTypeName,
+          from: dayKey(row.fromDate),
+          to: dayKey(row.toDate),
+          status: LEAVE_STATUS[row.status] ?? row.status,
+        })),
+      },
+      sources: [{ label: 'Congés', href: '/manager/leaves' }],
+    };
+  }
+
+  private async getAbsences(args: Record<string, unknown>, user: JwtUser): Promise<ToolResult> {
+    const period = await this.periodOf(args, user);
+    let employeeId: string | undefined;
+    if (args.employeeName) {
+      const { person, problem } = await this.findPerson(args, user);
+      if (!person) return { data: problem, sources: [] };
+      employeeId = person.id;
+    }
+    const scoped = await this.managerScope.employeeFilter(user);
+    const rows = await this.prisma.timeGateAbsenceRecord.findMany({
+      where: {
+        companyId: this.requireCompanyId(user),
+        ...(scoped ? { employee: scoped } : {}),
+        ...(employeeId ? { employeeId } : {}),
+        recordDate: { gte: new Date(period.from), lte: new Date(period.to) },
+      },
+      orderBy: { recordDate: 'desc' },
+      include: { employee: { select: employeeSummarySelect } },
+    });
+    return {
+      data: {
+        period,
+        total: rows.length,
+        unjustified: rows.filter((row) => !row.justified).length,
+        absences: rows.slice(0, 40).map((row) => ({
+          employee: this.sanitizeEmployee(row.employee)?.name,
+          date: dayKey(row.recordDate),
+          justified: row.justified,
+        })),
+      },
+      sources: [{ label: 'Absences', href: '/absences' }],
+    };
+  }
+
+  private async getContracts(args: Record<string, unknown>, user: JwtUser): Promise<ToolResult> {
+    const days = typeof args.days === 'number' ? Math.min(Math.max(Math.round(args.days), 1), 730) : 60;
+    const today = dateKeyInTimeZone(new Date(), await this.resolveTimeZone(user));
+    const rows = await this.prisma.timeGateEmployeeContract.findMany({
+      where: {
+        companyId: this.requireCompanyId(user),
+        isCurrent: true,
+        expiresAt: { not: null, lte: new Date(dateKeyAddDays(today, days)) },
+      },
+      orderBy: { expiresAt: 'asc' },
+      take: 50,
+      include: { employee: { select: employeeSummarySelect } },
+    });
+    const contracts = rows.map((row) => ({
+      employee: this.sanitizeEmployee(row.employee)?.name,
+      endsOn: dayKey(row.expiresAt)!,
+      daysLeft: Math.round((row.expiresAt!.getTime() - new Date(today).getTime()) / 86_400_000),
+    }));
+    return {
+      data: {
+        horizonDays: days,
+        expired: contracts.filter((row) => row.daysLeft < 0),
+        endingSoon: contracts.filter((row) => row.daysLeft >= 0),
+      },
+      sources: [{ label: 'Contrats', href: '/contracts' }],
+    };
+  }
+
+  /** Lecture seule : la décision passe par `PATCH /leaves/:id`, au nom de la personne qui confirme. */
+  private async prepareLeaveDecision(args: Record<string, unknown>, user: JwtUser): Promise<ToolResult> {
+    const decision = args.decision;
+    if (decision !== 'APPROVED' && decision !== 'REJECTED') {
+      throw new BadRequestException('Précisez s’il faut accepter ou refuser.');
+    }
+    let employeeId: string | undefined;
+    if (args.employeeName) {
+      const { person, problem } = await this.findPerson(args, user);
+      if (!person) return { data: problem, sources: [] };
+      employeeId = person.id;
+    } else if (!args.leaveId) {
+      throw new BadRequestException('Précisez la personne.');
+    }
+    const rows = await this.prisma.leaveApplication.findMany({
+      where: {
+        companyId: this.requireCompanyId(user),
+        status: LeaveApplicationStatus.OPEN,
+        ...(employeeId ? { employeeId } : {}),
+        ...(args.leaveId ? { id: String(args.leaveId) } : {}),
+      },
+      orderBy: { fromDate: 'asc' },
+      include: { employee: { select: employeeSummarySelect }, leaveType: { select: { leaveTypeName: true } } },
+    });
+    const sources = [{ label: 'À traiter', href: '/manager/inbox?type=LEAVE' }];
+    if (rows.length !== 1) {
+      return {
+        data: rows.length
+          ? {
+              message: 'Plusieurs demandes en attente. Demande laquelle.',
+              requests: rows.map((row) => ({ leaveId: row.id, type: row.leaveType.leaveTypeName, from: dayKey(row.fromDate), to: dayKey(row.toDate) })),
+            }
+          : { message: 'Aucune demande en attente ne correspond.' },
+        sources,
+      };
+    }
+    const [leave] = rows;
+    const [from, to] = [dayKey(leave.fromDate)!, dayKey(leave.toDate)!];
+    const days = Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86_400_000) + 1;
+    const balance = await this.leaveBalances.getBalance(leave.employeeId, leave.leaveTypeId, Number(from.slice(0, 4)));
+    const name = this.sanitizeEmployee(leave.employee)?.name ?? 'Employé';
+    const action: CopilotAction = {
+      type: 'LEAVE_DECISION',
+      leaveId: leave.id,
+      decision,
+      title: `${decision === 'APPROVED' ? 'Accepter' : 'Refuser'} le congé de ${name}`,
+      detail: [
+        `${leave.leaveType.leaveTypeName}, ${from === to ? `le ${frenchDay(from)}` : `du ${frenchDay(from)} au ${frenchDay(to)}`} (${days} jour${days > 1 ? 's' : ''}).`,
+        ...(balance.unlimited ? [] : [`Solde avant décision : ${balance.remaining} jour${Number(balance.remaining) > 1 ? 's' : ''}.`]),
+      ].join(' '),
+      href: `/leaves/${leave.id}/edit`,
+    };
+    return {
+      data: { prepared: action.title, detail: action.detail, note: 'Pas encore fait : un bouton de confirmation est affiché.' },
+      sources,
+      actions: [action],
     };
   }
 

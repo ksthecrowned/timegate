@@ -286,10 +286,56 @@ export default function DataTable<T extends Record<string, unknown>>({
           </div>
         </div>
 
-        {/* Table */}
-        <div className="relative overflow-x-auto min-h-60 md:min-h-[480px]">
+        {/* Téléphone : une carte par ligne. Au-delà : le tableau */}
+        <ul className="divide-y divide-slate-200/80 border-y border-slate-200/80 md:hidden dark:divide-border-dark dark:border-border-dark">
+          {loading ? (
+            Array.from({ length: 5 }).map((_, i) => (
+              <li key={i} className="space-y-2 py-4">
+                <SkeletonBlock className="h-3 w-1/2" />
+                <SkeletonBlock className="h-3 w-3/4" />
+              </li>
+            ))
+          ) : paginated.length === 0 ? (
+            <li className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{emptyMessage}</li>
+          ) : (
+            paginated.map((row, i) => {
+              const rowId = String(row[rowIdKey] ?? '')
+              const show = (col: Column<T>) =>
+                col.render ? col.render(row[col.key as keyof T], row) : String(row[col.key as keyof T] ?? '—')
+              const [title, ...rest] = columns
+              const details = rest.filter((col) => !['', '—'].includes(cellText(col, row).trim()))
+              return (
+                <li key={rowId || i} className="py-3.5 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <div
+                      className="min-w-0 flex-1 font-semibold text-slate-900 dark:text-white"
+                      onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    >
+                      {show(title)}
+                    </div>
+                    {actions ? <div className="inline-flex shrink-0 gap-x-2">{actions(row)}</div> : null}
+                  </div>
+                  {details.length > 0 ? (
+                    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2">
+                      {details.map((col, c) => (
+                        <div key={`${col.id ?? String(col.key)}-${c}`} className="min-w-0">
+                          <dt className="text-xs text-slate-500 dark:text-slate-400">{col.label}</dt>
+                          <dd className="break-words text-slate-800 dark:text-slate-200">{show(col)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : null}
+                  {renderExpandedRow && expandedRowId && rowId === expandedRowId ? (
+                    <div className="mt-3 rounded-lg bg-slate-50/70 p-3 dark:bg-white/3">{renderExpandedRow(row)}</div>
+                  ) : null}
+                </li>
+              )
+            })
+          )}
+        </ul>
+        <div className="relative hidden overflow-x-auto md:block md:min-h-[480px]">
           <div className="min-w-full inline-block align-middle">
-            <div className="overflow-hidden min-h-60 md:min-h-[480px]">
+            <div className="overflow-hidden md:min-h-[480px]">
               <table className="min-w-full">
                 <thead className="border-b border-slate-200/80 dark:border-border-dark bg-slate-50/80 dark:bg-surface-elevated-dark/50">
                   <tr>

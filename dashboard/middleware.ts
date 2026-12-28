@@ -158,6 +158,7 @@ export const config = {
     '/trusted-devices/:path*',
     '/login',
     '/signup',
+    '/forgot-password',
     '/activate',
     '/privacy',
   ],

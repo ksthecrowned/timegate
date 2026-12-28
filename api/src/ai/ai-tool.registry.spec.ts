@@ -58,6 +58,8 @@ function createRegistry(lines: unknown[] = []) {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
+    {} as never,
   );
   return { prisma, registry };
 }
@@ -133,6 +135,8 @@ describe('AiToolRegistry payroll by branch', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
+      {} as never,
     );
 
     const result = await registry.execute(
@@ -188,6 +192,8 @@ describe('AiToolRegistry payroll by branch', () => {
       {} as never,
       prisma as never,
       payrollRuns as never,
+      {} as never,
+      {} as never,
       {} as never,
       {} as never,
       {} as never,

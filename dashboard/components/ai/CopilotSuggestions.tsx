@@ -3,31 +3,16 @@
 import { isModuleEnabled } from '@/lib/modules'
 import { useSession } from 'next-auth/react'
 
+/** Chaque suggestion correspond à un outil de `api/src/ai/ai-tool.registry.ts`. */
 const SUGGESTIONS = [
-  {
-    label: 'Comment va l’entreprise ?',
-    prompt: 'Comment se porte l’entreprise en ce moment ? Donne-moi une vue d’ensemble.',
-  },
-  {
-    label: 'Point sur mon équipe',
-    prompt: 'Comment se porte mon équipe aujourd’hui ? Présence, absences, points d’attention.',
-  },
-  {
-    label: 'Y a-t-il des alertes ?',
-    prompt: 'Qu’est-ce qui mérite mon attention en ce moment ? Alertes, anomalies, urgences.',
-  },
-  {
-    label: 'Tendance de la semaine',
-    prompt: 'Comment s’est passée la semaine côté présence et retards ? Qu’est-ce qui ressort ?',
-  },
+  { label: 'Qui manque aujourd’hui ?', prompt: 'Qui est absent, en congé ou pas encore arrivé aujourd’hui ?' },
+  { label: 'Qu’est-ce que je dois valider ?', prompt: 'Qu’est-ce qui attend ma validation en ce moment ?' },
+  { label: 'Les retards de la semaine', prompt: 'Qui a été en retard ces 7 derniers jours, et de combien ?' },
+  { label: 'Les congés à venir', prompt: 'Qui sera en congé dans les 30 prochains jours ?' },
 ]
 
 const ADMIN_SUGGESTIONS = [
-  {
-    label: 'Santé RH globale',
-    prompt:
-      'Donne-moi un bilan RH de l’organisation : effectifs, présence, congés, et ce qui cloche.',
-  },
+  { label: 'Les contrats qui se terminent', prompt: 'Quels contrats se terminent dans les 60 prochains jours ?' },
   ...(isModuleEnabled('payroll')
     ? [
         {

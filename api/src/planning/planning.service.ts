@@ -1,15 +1,22 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { LeaveApplicationStatus, Prisma, WeekDay } from '@prisma/client';
+import { EmployeeStatus, LeaveApplicationStatus } from '@prisma/client';
+import { resolveDaySchedule } from '../attendance/day-schedule.util';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { employeeSummarySelect, toEmployeeSummary } from '../common/utils/employee-summary.util';
-import { toWeekDay } from '../common/utils/punch-time.util';
+import { isEmployeeHoliday } from '../common/utils/holiday-calendar.util';
 import { formatTimeOnly } from '../common/utils/time.util';
+import { HolidayCalendarService } from '../holidays/holiday-calendar.service';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PlanningCalendarQueryDto } from './dto/planning-calendar-query.dto';
 
 @Injectable()
 export class PlanningService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private managerScope: ManagerScopeService,
+    private holidayCalendar: HolidayCalendarService,
+  ) {}
 
   async getCalendar(query: PlanningCalendarQueryDto, user: JwtUser) {
     const from = this.toDateOnly(query.from);
@@ -27,47 +34,53 @@ export class PlanningService {
     if (branchId) {
       await this.ensureBranchForCompany(branchId, companyId);
     }
-    const branchFilter = branchId ? { branchId } : {};
-    // Un employé ne voit que son planning et ses congés, jamais ceux de ses collègues.
-    const ownFilter = user.role === 'EMPLOYEE' ? { employeeId: user.employeeId ?? '' } : {};
+    const scopedEmployee = await this.managerScope.employeeFilter(user);
+    const shiftInclude = { weekDays: { select: { day: true, startTime: true, endTime: true } } };
 
-    const assignmentWhere: Prisma.ShiftAssignmentWhereInput = {
-      companyId,
-      ...ownFilter,
-      employee: branchFilter,
-      OR: [
-        { startDate: null, endDate: null },
-        { startDate: { lte: to }, endDate: null },
-        { startDate: null, endDate: { gte: from } },
-        { startDate: { lte: to }, endDate: { gte: from } },
-      ],
-    };
+    // Un employé ne voit que son planning et ses congés, jamais ceux de ses collègues.
+    const employees = await this.prisma.employee.findMany({
+      where: {
+        companyId,
+        status: EmployeeStatus.ACTIVE,
+        ...(branchId ? { branchId } : {}),
+        ...(user.role === 'EMPLOYEE' ? { id: user.employeeId ?? '' } : {}),
+        ...(scopedEmployee ? { AND: [scopedEmployee] } : {}),
+      },
+      select: {
+        ...employeeSummarySelect,
+        companyId: true,
+        holidayListId: true,
+        branch: { select: { branchName: true } },
+        defaultShift: { include: shiftInclude },
+      },
+      orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+    });
+    const employeeIds = employees.map((employee) => employee.id);
+    const settings = await this.prisma.timeGateSystemSettings.findUnique({
+      where: { companyId },
+      select: { defaultShiftType: { include: shiftInclude } },
+    });
+    const holidayIndex = await this.holidayCalendar.buildIndexForEmployees(employees, from, to);
 
     const [assignments, leaves, holidays, exceptions] = await Promise.all([
       this.prisma.shiftAssignment.findMany({
-        where: assignmentWhere,
+        where: {
+          employeeId: { in: employeeIds },
+          AND: [
+            { OR: [{ startDate: null }, { startDate: { lte: to } }] },
+            { OR: [{ endDate: null }, { endDate: { gte: from } }] },
+          ],
+        },
         include: {
-          employee: { select: employeeSummarySelect },
-          shiftType: {
-            select: {
-              id: true,
-              shiftName: true,
-              startTime: true,
-              endTime: true,
-              weekDays: { select: { day: true } },
-            },
-          },
+          shiftType: { include: shiftInclude },
           shiftLocation: { select: { id: true, locationName: true } },
         },
-        orderBy: [{ startDate: 'asc' }, { employeeId: 'asc' }],
-        take: 500,
+        orderBy: { startDate: 'desc' },
       }),
       this.prisma.leaveApplication.findMany({
         where: {
-          companyId,
-          ...ownFilter,
+          employeeId: { in: employeeIds },
           status: { in: [LeaveApplicationStatus.OPEN, LeaveApplicationStatus.APPROVED] },
-          employee: branchFilter,
           fromDate: { lte: to },
           toDate: { gte: from },
         },
@@ -76,7 +89,6 @@ export class PlanningService {
           leaveType: { select: { id: true, leaveTypeName: true } },
         },
         orderBy: { fromDate: 'asc' },
-        take: 500,
       }),
       this.prisma.holiday.findMany({
         where: {
@@ -93,7 +105,6 @@ export class PlanningService {
           workDate: { gte: from, lte: to },
         },
         include: { shiftType: { select: { id: true, shiftName: true } } },
-        take: 500,
       }),
     ]);
 
@@ -105,57 +116,56 @@ export class PlanningService {
       exceptionsByDate.set(key, bucket);
     }
 
+    const assignmentsByEmployee = new Map<string, typeof assignments>();
+    for (const row of assignments) {
+      assignmentsByEmployee.set(row.employeeId, [...(assignmentsByEmployee.get(row.employeeId) ?? []), row]);
+    }
+    const exceptionFor = (shiftTypeId: string, dayKey: string) =>
+      exceptionsByDate.get(dayKey)?.find((ex) => ex.shiftTypeId === shiftTypeId);
+
     const days = this.enumerateDates(from, to).map((date) => {
       const iso = this.formatDateOnly(date);
       const dayExceptions = exceptionsByDate.get(iso) ?? [];
-      const exceptionByShift = new Map(dayExceptions.map((ex) => [ex.shiftTypeId, ex]));
 
-      const fromAssignments = assignments
-        .filter((row) => {
-          if (!this.coversDate(row.startDate, row.endDate, date)) return false;
-          const ex = exceptionByShift.get(row.shiftTypeId);
-          if (ex?.isOff) return false;
-          if (ex && !ex.isOff) return true; // journée forcée / heures override même hors weekDays
-          // One-day assignment (e.g. after a shift swap) forces that calendar day.
-          if (this.isSingleDayAssignment(row.startDate, row.endDate, date)) return true;
-          return this.isWorkDayForShift(
-            date,
-            row.shiftType.weekDays.map((w) => w.day),
-          );
-        })
-        .map((row) => {
-          const override = exceptionByShift.get(row.shiftTypeId);
-          const workOverride = override && !override.isOff ? override : null;
-          return {
-            id: row.id,
-            employee: toEmployeeSummary(row.employee),
-            shiftType: {
-              id: row.shiftType.id,
-              name: row.shiftType.shiftName,
-              startTime: workOverride?.startTime ?? row.shiftType.startTime,
-              endTime: workOverride?.endTime ?? row.shiftType.endTime,
-            },
-            shiftLocation: row.shiftLocation
-              ? { id: row.shiftLocation.id, name: row.shiftLocation.locationName }
+      const planned = employees.flatMap((employee) => {
+        const schedule = resolveDaySchedule({
+          assignments: assignmentsByEmployee.get(employee.id) ?? [],
+          fallback: employee.defaultShift ?? settings?.defaultShiftType ?? null,
+          exceptionFor,
+          day: date,
+        });
+        if (!schedule) return [];
+        const { assignment, shiftType, exception } = schedule;
+        const startTime = this.timeOnly(schedule.startMin);
+        const endTime = this.timeOnly(schedule.endMin);
+        return [
+          {
+            id: assignment?.id ?? `habituel:${employee.id}`,
+            /** Horaire habituel : aucune affectation à ouvrir. */
+            isDefault: !assignment,
+            employee: toEmployeeSummary(employee),
+            shiftType: { id: shiftType.id, name: shiftType.shiftName, startTime, endTime },
+            shiftLocation: assignment?.shiftLocation
+              ? { id: assignment.shiftLocation.id, name: assignment.shiftLocation.locationName }
               : null,
-            startDate: row.startDate ? this.formatDateOnly(row.startDate) : null,
-            endDate: row.endDate ? this.formatDateOnly(row.endDate) : null,
-            exception: workOverride
+            startDate: assignment?.startDate ? this.formatDateOnly(assignment.startDate) : null,
+            endDate: assignment?.endDate ? this.formatDateOnly(assignment.endDate) : null,
+            exception: exception
               ? {
-                  id: workOverride.id,
+                  id: exception.id,
                   isOff: false,
-                  startTime: workOverride.startTime
-                    ? formatTimeOnly(workOverride.startTime)
-                    : null,
-                  endTime: workOverride.endTime ? formatTimeOnly(workOverride.endTime) : null,
+                  startTime: formatTimeOnly(startTime),
+                  endTime: formatTimeOnly(endTime),
                 }
               : null,
-          };
-        });
+          },
+        ];
+      });
 
       return {
         date: iso,
-        assignments: fromAssignments,
+        assignments: planned,
+        holidayEmployeeIds: employeeIds.filter((id) => isEmployeeHoliday(holidayIndex, id, date)),
         exceptions: dayExceptions.map((ex) => ({
           id: ex.id,
           isOff: ex.isOff,
@@ -184,7 +194,16 @@ export class PlanningService {
       };
     });
 
-    return { from: query.from, to: query.to, branchId: query.branchId ?? null, days };
+    return {
+      from: query.from,
+      to: query.to,
+      branchId: query.branchId ?? null,
+      employees: employees.map((employee) => ({
+        ...toEmployeeSummary(employee),
+        branch: employee.branch?.branchName ?? null,
+      })),
+      days,
+    };
   }
 
   private resolveCompanyFilter(user: JwtUser): string | null {
@@ -235,16 +254,7 @@ export class PlanningService {
     return d >= s! && d <= e!;
   }
 
-  /** Affectation bornée à exactement ce jour (ex. suite à un échange de shift). */
-  private isSingleDayAssignment(start: Date | null, end: Date | null, day: Date): boolean {
-    if (!start || !end) return false;
-    const d = this.formatDateOnly(day);
-    return this.formatDateOnly(start) === d && this.formatDateOnly(end) === d;
-  }
-
-  /** Affectation : uniquement les jours configurés sur l'horaire (liste vide = aucun). */
-  private isWorkDayForShift(day: Date, shiftWeekDays: WeekDay[]): boolean {
-    if (shiftWeekDays.length === 0) return false;
-    return shiftWeekDays.includes(toWeekDay(day));
+  private timeOnly(minutes: number): Date {
+    return new Date(Date.UTC(1970, 0, 1, Math.floor(minutes / 60) % 24, minutes % 60));
   }
 }

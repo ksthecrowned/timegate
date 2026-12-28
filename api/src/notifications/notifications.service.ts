@@ -808,7 +808,7 @@ export class NotificationsService {
       companyId: params.companyId,
       userIds: managerIds,
       type: TimeGateNotificationType.KIOSK_OFFLINE,
-      title: 'Kiosk hors ligne',
+      title: 'Borne hors ligne',
       body: `${params.kioskName} est hors ligne.`,
       meta: { kioskId: params.kioskId, branchId: params.branchId ?? null },
       dedupeKey: `kiosk-offline:${params.kioskId}`,

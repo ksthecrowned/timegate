@@ -18,7 +18,8 @@ Liste de référence, vérifiée dans le code le 28 décembre 2026.
 | Badge NFC | Disponible, désactivé par défaut |
 | Code PIN, bloqué après plusieurs erreurs, côté serveur | Disponible |
 | Arrivée, pause, reprise et départ selon l'horaire | Disponible |
-| Hors ligne : visage et badge gardés puis envoyés (12 h par défaut) | À confirmer sur site |
+| Hors ligne : visage et badge gardés (1 000 passages), puis envoyés seuls au retour du réseau (12 h par défaut) | À confirmer sur site |
+| Écran toujours allumé, présence signalée toutes les 90 secondes | À confirmer sur site |
 | Méthodes réglables borne par borne | Disponible |
 | Alerte quand la borne ne répond plus | Disponible |
 
@@ -33,16 +34,18 @@ Le menu compte 10 entrées (9 pour un responsable). Les écrans voisins sont en 
 | Fonction | Accès | État |
 | --- | --- | --- |
 | Aujourd'hui : présence de chacun, présence par site, ce qui attend une décision, tendances sur 30 jours | A, R | Disponible |
+| Liste « Pour démarrer » d'une nouvelle entreprise, jusqu'au premier pointage | A | Disponible |
 | À traiter : congés, réclamations, pointages et journées à vérifier, avec l'historique des décisions | A, R | Disponible |
 | Calendrier des congés | A, R | Disponible |
-| Assistant IA, en lecture seule | A, R | À confirmer avec les vraies clés Cloudflare |
+| Assistant IA : il répond, et prépare une décision de congé à confirmer | A, R | À confirmer avec les vraies clés Cloudflare |
 | Présence : arrivée, départ, pause, heures, retard, heures sup. Export CSV et PDF | A, R | Disponible |
 | Export CSV de chaque tableau, tel qu'il est affiché | A, R | Disponible |
 | Événements de pointage | A, R | Disponible |
 | Feuille de temps d'une journée, avec correction à la main | A, R | Disponible |
 | Retards et absences, avec justificatif | A, R | Disponible |
 | Horaires types, nuit comprise | A | Disponible |
-| Affectations, planning prévu | A, R | Disponible |
+| Planning en grille, semaine ou mois : horaire de chacun, congés, fériés, nombre de personnes prévues. Un clic change l'horaire d'un jour ou d'une période | A, R | Disponible |
+| Affectations | A, R | Disponible |
 | Jours fériés | A | Disponible |
 | Demandes et types de congé, soldes | A | Disponible |
 | Employés, import CSV avec les noms des branches et des postes | A (R en lecture) | Disponible |
@@ -100,7 +103,7 @@ Réactivation : `NEXT_PUBLIC_TIMEGATE_MODULES` (dashboard), `EXPO_PUBLIC_TIMEGAT
 
 ## L'assistant IA
 
-Il sait répondre sur : l'équipe à une date, les validations en attente, les anomalies, les retards, le prévu et le réalisé, les heures supplémentaires, l'état des bornes, la recherche d'une personne ou d'un site. Il ne modifie rien.
+Il sait répondre sur : l'équipe à une date, les heures d'une personne, les retards et les absences, les congés et les soldes, les validations en attente, les heures supplémentaires, le prévu et le réalisé, l'état des bornes, les contrats qui se terminent (administrateur). Il connaît la date du jour et respecte les sites d'un responsable. Il ne modifie rien : pour un congé, il prépare la décision et l'administrateur la confirme d'un clic.
 
 ## Sécurité et données
 

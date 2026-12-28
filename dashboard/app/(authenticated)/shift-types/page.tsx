@@ -29,7 +29,7 @@ const columns: Column<ShiftType>[] = [
   },
   {
     key: 'lateGraceMinutes',
-    label: 'Tolérance (min)',
+    label: 'Tolérance de retard',
     render: (v) => (v != null ? String(v) : '—'),
   },
 ]

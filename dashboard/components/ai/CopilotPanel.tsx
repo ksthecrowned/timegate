@@ -1,12 +1,12 @@
 'use client'
 
+import CopilotActionCard from '@/components/ai/CopilotActionCard'
 import CopilotSuggestions from '@/components/ai/CopilotSuggestions'
 import { useCopilot } from '@/components/ai/CopilotProvider'
 import { HttpError } from '@/lib/http'
 import {
   postCopilotChat,
   type CopilotMessage,
-  type CopilotSource,
 } from '@/lib/timegate/copilot'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -65,7 +65,7 @@ function TypingDots() {
 function MessageBubble({
   message,
 }: {
-  message: CopilotMessage & { sources?: CopilotSource[] }
+  message: CopilotMessage
 }) {
   const isUser = message.role === 'user'
 
@@ -86,6 +86,9 @@ function MessageBubble({
         <div className="rounded-2xl rounded-tl-md bg-slate-100 px-3.5 py-2.5 text-sm leading-relaxed text-slate-800 whitespace-pre-wrap dark:bg-surface-elevated-dark dark:text-slate-100">
           {message.content}
         </div>
+        {message.actions?.map((action) => (
+          <CopilotActionCard key={`${action.leaveId}-${action.decision}`} action={action} />
+        ))}
         {message.sources && message.sources.length > 0 ? (
           <div className="flex flex-wrap gap-1.5 pl-0.5">
             {message.sources.map((source) => (
@@ -114,7 +117,7 @@ function WelcomeBlock({ onSelect }: { onSelect: (text: string) => void }) {
       <div className="space-y-1.5">
         <h3 className="text-base font-semibold text-slate-900 dark:text-white">Assistant IA</h3>
         <p className="mx-auto max-w-68 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-          Demandez-moi comment se porte l’entreprise, votre équipe, ou ce qui mérite votre attention.
+          Présences, heures, congés, contrats : posez la question comme à un collègue.
         </p>
       </div>
       <div className="w-full text-left">
@@ -160,7 +163,7 @@ export default function CopilotPanel() {
         setSessionId(res.sessionId)
         setMessages((prev) => [
           ...prev,
-          { role: 'assistant', content: res.text, sources: res.sources },
+          { role: 'assistant', content: res.text, sources: res.sources, actions: res.actions },
         ])
         await refreshUsage()
       } catch (err) {
@@ -239,7 +242,7 @@ export default function CopilotPanel() {
           {usage ? <UsageBar percent={usage.percent} unlimited={usage.unlimited} /> : null}
           {!canUseCopilot ? (
             <p className="text-xs text-amber-700 dark:text-amber-400">
-              Le copilote n’est pas activé pour votre plan.
+              L’assistant IA n’est pas compris dans votre offre.
             </p>
           ) : null}
           {quotaBlocked ? (

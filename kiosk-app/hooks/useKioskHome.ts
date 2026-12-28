@@ -98,13 +98,16 @@ export function useKioskHome() {
   useFocusEffect(
     useCallback(() => {
       if (!configured) return;
-      void getPendingVerifyCount().then(setPendingOfflineCount);
+      const refreshPending = () => void getPendingVerifyCount().then(setPendingOfflineCount);
+      refreshPending();
+      const pendingTimer = setInterval(refreshPending, 10_000);
       void fetchKioskConfig()
         .then((next) => {
           if (next) setFeatures(next);
           else void getKioskFeatures().then(setFeatures);
         })
         .catch(() => void getKioskFeatures().then(setFeatures));
+      return () => clearInterval(pendingTimer);
     }, [configured]),
   );
 

@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
 import { RecordCard, RecordCardField, RecordCardList } from '@/components/ui/RecordCard'
 import StatusBadge from '@/components/ui/StatusBadge'
-import { FormField, Input, Textarea } from '@/components/ui/FormField'
+import { DurationInput } from '@/components/ui/DurationInput'
+import { FormField, Textarea } from '@/components/ui/FormField'
 import { employeeLabel } from '@/components/timegate/hooks'
 import {
   ApiErrorBanner,
@@ -166,37 +167,17 @@ export default function TimesheetDetailPage() {
               }
             >
               <div className="grid gap-4 md:grid-cols-2">
-                <FormField label="Minutes travaillées">
-                  <Input
-                    type="number"
-                    min={0}
-                    value={workedMinutes}
-                    onChange={(e) => setWorkedMinutes(Number(e.target.value) || 0)}
-                  />
+                <FormField label="Temps travaillé">
+                  <DurationInput label="Temps travaillé" value={workedMinutes} onChange={setWorkedMinutes} max={1440} />
                 </FormField>
-                <FormField label="Minutes de retard">
-                  <Input
-                    type="number"
-                    min={0}
-                    value={lateMinutes}
-                    onChange={(e) => setLateMinutes(Number(e.target.value) || 0)}
-                  />
+                <FormField label="Retard">
+                  <DurationInput label="Retard" value={lateMinutes} onChange={setLateMinutes} max={1440} />
                 </FormField>
-                <FormField label="Minutes de pause">
-                  <Input
-                    type="number"
-                    min={0}
-                    value={breakMinutes}
-                    onChange={(e) => setBreakMinutes(Number(e.target.value) || 0)}
-                  />
+                <FormField label="Pause">
+                  <DurationInput label="Pause" value={breakMinutes} onChange={setBreakMinutes} max={1440} />
                 </FormField>
-                <FormField label="Minutes heures sup.">
-                  <Input
-                    type="number"
-                    min={0}
-                    value={overtimeMinutes}
-                    onChange={(e) => setOvertimeMinutes(Number(e.target.value) || 0)}
-                  />
+                <FormField label="Heures sup.">
+                  <DurationInput label="Heures sup." value={overtimeMinutes} onChange={setOvertimeMinutes} max={1440} />
                 </FormField>
                 <div className="md:col-span-2">
                   <FormField label="Motif *">

@@ -20,6 +20,9 @@ import { AbsencesService } from '../../dist/absences/absences.service.js'
 import { PunchWindowService } from '../../dist/attendance/punch-window.service.js'
 import { ManagerService } from '../../dist/manager/manager.service.js'
 import { ManagerTeamTodayQueryDto } from '../../dist/manager/dto/manager-query.dto.js'
+import { DashboardService } from '../../dist/dashboard/dashboard.service.js'
+import { AiToolRegistry } from '../../dist/ai/ai-tool.registry.js'
+import { PlanningService } from '../../dist/planning/planning.service.js'
 import { PayrollRunsService } from '../../dist/payroll-runs/payroll-runs.service.js'
 import { PunchClaimsService } from '../../dist/punch-claims/punch-claims.service.js'
 
@@ -371,6 +374,52 @@ await group('Préparation de la paie', async () => {
   const plain = await run(11)
   check('Sans réglage : payées au taux normal, et signalé', [plain.line.overtimeAmount, (plain.line.explainJson as { missingRates: string[] }).missingRates], [26000, ['overtimeNext', 'night', 'restDay', 'holiday']])
   await db.timeGatePayrollRun.deleteMany({ where: { companyId: company.id, year: 2026, month: { in: [10, 11] } } })
+})
+
+await group('Liste de démarrage', async () => {
+  const fresh = await db.company.create({ data: { id: `T-CO-${uid()}`, name: `Nouveau ${uid()}`, abbr: uid().slice(0, 6).toUpperCase() } as never })
+  const boss = { ...(user as object), companyId: fresh.id } as never
+  const progress = async () => (await app.get(DashboardService).home(boss)).setup
+  check('Nouvelle entreprise : rien n’est fait', Object.values((await progress()) ?? {}).some(Boolean), false)
+  const site = await db.branch.create({ data: { id: `T-BR-${uid()}`, branchName: `T-${uid()}`, companyId: fresh.id } as never })
+  await db.employee.create({ data: { id: `T-EMP-${uid()}`, employeeName: 'Neuf', companyId: fresh.id, branchId: site.id } as never })
+  check('Site et employé cochés, horaire de chacun encore à faire', [(await progress())?.site, (await progress())?.employees, (await progress())?.scheduled], [true, true, false])
+  check('Entreprise qui pointe déjà : plus de liste', (await app.get(DashboardService).home(user)).setup, null)
+})
+
+await group('Planning', async () => {
+  const usual = await person(day.id)
+  const row = async () => (await app.get(PlanningService).getCalendar({ from: D, to: D } as never, user)).days[0].assignments.find((a) => a.employee?.id === usual.id)
+  check('Un employé qui n’a que son horaire habituel apparaît', [(await row())?.isDefault, (await row())?.shiftType.id], [true, day.id])
+  await db.shiftAssignment.create({ data: { id: `T-SA-${uid()}`, companyId: company.id, employeeId: usual.id, shiftTypeId: night.id, startDate: new Date(`${D}T00:00:00Z`), endDate: new Date(`${D}T00:00:00Z`) } })
+  check('Un changement d’un jour remplace l’horaire habituel, au planning comme au pointage', [(await row())?.shiftType.id, (await app.get(PunchWindowService).resolveScheduleForEmployee(usual.id, at(D, '12:00'))).shiftTypeId], [night.id, night.id])
+})
+
+await group('Assistant IA : outils', async () => {
+  const tools = app.get(AiToolRegistry)
+  const mark = uid()
+  const e = await person(day.id)
+  await db.employee.update({ where: { id: e.id }, data: { firstName: 'Grâce', lastName: `Zola${mark}` } })
+  const ask = async (tool: string, args: object, who = user) => (await tools.execute(tool, args as never, who)) as { data: any; actions?: any[] }
+  await punch(e.id, 'CHECK_IN', at(D, '08:40')); await punch(e.id, 'CHECK_OUT', at(D, '17:00')); await sheet(e.id, D)
+  const hours = (await ask('get_employee_hours', { employeeName: `zola${mark} grace`, from: D, to: D })).data
+  check('Heures d’une personne, nom sans accent et à l’envers', [hours.worked, hours.late, hours.daysWorked], ['7 h 20', '40 min', 1])
+  check('Un prénom partagé fait demander laquelle', (await ask('get_employee_hours', { employeeName: 'Test' })).data.candidates.length > 1, true)
+
+  const type = await db.leaveType.create({ data: { id: `T-LT-${uid()}`, leaveTypeName: `Annuel ${mark}`, companyId: company.id, maxDaysPerYear: 12 } })
+  const leave = await db.leaveApplication.create({ data: { id: `T-LV-${uid()}`, employeeId: e.id, companyId: company.id, leaveTypeId: type.id, fromDate: new Date('2026-12-21'), toDate: new Date('2026-12-23'), status: 'OPEN' } })
+  const prepared = await ask('prepare_leave_decision', { employeeName: `Zola${mark}`, decision: 'APPROVED' })
+  check('Préparer n’accepte rien', [(await db.leaveApplication.findUnique({ where: { id: leave.id } }))?.status, prepared.actions?.[0].leaveId, prepared.actions?.[0].detail], ['OPEN', leave.id, `Annuel ${mark}, du 21/12/2026 au 23/12/2026 (3 jours). Solde avant décision : 12 jours.`])
+  await app.get(LeavesService).update(leave.id, { status: 'APPROVED' } as never, user)
+  const balance = (await ask('get_leave_balance', { employeeName: `Zola${mark}` })).data.balances.find((b: any) => b.type === `Annuel ${mark}`)
+  check('Solde après acceptation', [balance.usedDays, balance.remainingDays], [3, 9])
+
+  await db.timeGateEmployeeContract.create({ data: { id: `T-CT-${uid()}`, companyId: company.id, employeeId: e.id, signedAt: new Date('2026-01-01'), expiresAt: new Date(Date.now() + 20 * 86_400_000) } })
+  check('Contrat qui se termine bientôt', (await ask('get_contracts', { days: 30 })).data.endingSoon.some((c: any) => c.employee === `Grâce Zola${mark}`), true)
+  const manager = { ...(user as object), role: 'MANAGER' } as never
+  const refused = await Promise.all(['get_contracts', 'prepare_leave_decision'].map((t) => ask(t, { decision: 'APPROVED' }, manager).then(() => 'oui', () => 'non')))
+  check('Contrats et décisions de congé : pas pour un responsable', refused, ['non', 'non'])
+  check('Absences et demandes répondent', [typeof (await ask('get_absences', {})).data.total, typeof (await ask('get_leave_requests', {})).data.total], ['number', 'number'])
 })
 
 await group('Calcul automatique, sans « Recalculer »', async () => {

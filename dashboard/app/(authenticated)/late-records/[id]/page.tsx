@@ -1,5 +1,6 @@
 'use client'
 
+import { formatMinutes } from '@/lib/timegate/timesheets'
 import WriteLink from '@/components/timegate/WriteLink'
 import { useParams, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
@@ -70,7 +71,7 @@ export default function LateRecordDetailPage() {
         <DetailCard title="Retard">
           <DetailRow label="Employé" value={employeeLabel(row)} />
           <DetailRow label="Date" value={formatApiDate(row.date)} />
-          <DetailRow label="Minutes de retard" value={row.latenessMinutes} />
+          <DetailRow label="Durée du retard" value={formatMinutes(row.latenessMinutes)} />
           <DetailRow label="Justifié" value={row.justified ? 'Oui' : 'Non'} />
           <DetailRow label="Motif" value={row.reason ?? '—'} />
           <DetailRow

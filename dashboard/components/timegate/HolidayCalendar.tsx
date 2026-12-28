@@ -27,6 +27,7 @@ const dayPickerClassNames = {
   root: 'rdp-root text-xs w-full',
   months: 'w-full',
   month: 'w-full',
+  month_caption: 'hidden',
   month_grid: 'w-full border-collapse',
   weekdays: 'text-[10px] text-slate-500 dark:text-slate-400',
   weekday: 'w-7 font-medium pb-1',

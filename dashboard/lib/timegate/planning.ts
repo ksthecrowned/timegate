@@ -4,6 +4,8 @@ export type PlanningCalendarDay = {
   date: string
   assignments: Array<{
     id: string
+    /** Horaire habituel de l'employé : aucune affectation derrière. */
+    isDefault: boolean
     employee: { id: string; firstName: string; lastName: string }
     shiftType: { id: string; name: string; startTime: string; endTime: string }
     shiftLocation: { id: string; name: string } | null
@@ -33,12 +35,21 @@ export type PlanningCalendarDay = {
     toDate: string | null
   }>
   holidays: Array<{ id: string; name: string; holidayListName: string }>
+  holidayEmployeeIds: string[]
+}
+
+export type PlanningEmployee = {
+  id: string
+  firstName: string
+  lastName: string
+  branch: string | null
 }
 
 export type PlanningCalendar = {
   from: string
   to: string
   branchId: string | null
+  employees: PlanningEmployee[]
   days: PlanningCalendarDay[]
 }
 

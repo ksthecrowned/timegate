@@ -1,5 +1,6 @@
 'use client'
 
+import { formatMinutes } from '@/lib/timegate/timesheets'
 import { formatApiDate } from '@/lib/date-utils'
 import { formatMoney } from '@/lib/money'
 import type { PayrollLine } from '@/lib/timegate/types'
@@ -197,7 +198,7 @@ export default function PayrollLineExplainPanel({ line }: { line: PayrollLine })
           label="Heures supp."
           value={
             overtimeMinutes || line.overtimeAmount
-              ? `${overtimeMinutes ? `${overtimeMinutes} min · ` : ''}+${formatMoney(line.overtimeAmount)}`
+              ? `${overtimeMinutes ? `${formatMinutes(overtimeMinutes)} · ` : ''}+${formatMoney(line.overtimeAmount)}`
               : '—'
           }
         />
@@ -208,7 +209,7 @@ export default function PayrollLineExplainPanel({ line }: { line: PayrollLine })
             explain.flatStipend
               ? 'Non appliqués (forfait)'
               : lateMinutes || line.lateMinutesPenalty
-                ? `${lateMinutes ? `${lateMinutes} min · ` : ''}−${formatMoney(line.lateMinutesPenalty)}`
+                ? `${lateMinutes ? `${formatMinutes(lateMinutes)} · ` : ''}−${formatMoney(line.lateMinutesPenalty)}`
                 : '—'
           }
         />

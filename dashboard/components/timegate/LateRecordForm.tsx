@@ -2,6 +2,7 @@
 
 import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useEffect, useState } from 'react'
+import { DurationInput } from '@/components/ui/DurationInput'
 import { FormField, Input, SelectSearch, SwitcherField, Textarea, DateField } from '@/components/ui/FormField'
 import FormTabs from '@/components/ui/FormTabs'
 import FileUpload from '@/components/ui/FileUpload'
@@ -94,16 +95,8 @@ export default function LateRecordForm({
                 onChange={(date) => setForm((f) => ({ ...f, date }))}
               />
             </FormField>
-            <FormField label="Minutes de retard *">
-              <Input
-                required
-                type="number"
-                min={0}
-                value={form.latenessMinutes}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, latenessMinutes: Number(e.target.value) || 0 }))
-                }
-              />
+            <FormField label="Durée du retard *">
+              <DurationInput label="Durée du retard" value={form.latenessMinutes} onChange={(latenessMinutes) => setForm((f) => ({ ...f, latenessMinutes }))} max={1440} />
             </FormField>
             <FormField label="Justifié">
               <SwitcherField

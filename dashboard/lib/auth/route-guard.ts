@@ -27,7 +27,13 @@ export function isAdminOnlyWrite(pathname: string, role?: TimeGateRole | null): 
   return role === 'MANAGER' && ADMIN_WRITE.test(pathname)
 }
 
-export const publicPaths = new Set(['/login', '/signup', '/activate', '/privacy'])
+export const publicPaths = new Set([
+  '/login',
+  '/signup',
+  '/forgot-password',
+  '/activate',
+  '/privacy',
+])
 
 /** Préfixes authentifiés — source unique pour middleware + garde de routes. */
 export const protectedPathPrefixes = [

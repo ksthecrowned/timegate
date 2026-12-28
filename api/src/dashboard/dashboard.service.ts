@@ -160,6 +160,7 @@ export class DashboardService {
 
     return {
       role,
+      setup: user.role === TimeGateUserRole.ADMIN ? await this.setupProgress(companyId) : null,
       date: todayIso,
       today: {
         total: summary.total,
@@ -190,6 +191,49 @@ export class DashboardService {
       },
       planningVsActual: planning,
       ...(payrollMassData ?? {}),
+    };
+  }
+
+  /** Mise en route d'un nouveau client ; plus rien à montrer dès le premier pointage. */
+  private async setupProgress(companyId: string) {
+    const punched = await this.prisma.timeGateAttendanceEvent.findFirst({
+      where: { companyId },
+      select: { id: true },
+    });
+    if (punched) return null;
+
+    const active = { companyId, status: EmployeeStatus.ACTIVE };
+    const [sites, shifts, employees, unscheduled, settings, identified, kiosks] = await Promise.all([
+      this.prisma.branch.count({ where: { companyId } }),
+      this.prisma.shiftType.count({ where: { companyId } }),
+      this.prisma.employee.count({ where: active }),
+      this.prisma.employee.count({
+        where: { ...active, defaultShiftId: null, shiftAssignments: { none: {} } },
+      }),
+      this.prisma.timeGateSystemSettings.findUnique({
+        where: { companyId },
+        select: { defaultShiftTypeId: true },
+      }),
+      this.prisma.employee.count({
+        where: {
+          ...active,
+          OR: [
+            { faceEnrolledAt: { not: null } },
+            { kioskPinHash: { not: null } },
+            { nfcBadgeUid: { not: null } },
+          ],
+        },
+      }),
+      this.prisma.timeGateKiosk.count({ where: { companyId, lastSeenAt: { not: null } } }),
+    ]);
+    return {
+      site: sites > 0,
+      shift: shifts > 0,
+      employees: employees > 0,
+      scheduled: employees > 0 && (unscheduled === 0 || Boolean(settings?.defaultShiftTypeId)),
+      identified: identified > 0,
+      kiosk: kiosks > 0,
+      firstPunch: false,
     };
   }
 

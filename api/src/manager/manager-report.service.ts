@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   AttendanceStatus,
   LeaveApplicationStatus,
+  Prisma,
   TimeGateAttendanceEventStatus,
   TimeGateTimesheetDayStatus,
 } from '@prisma/client';
@@ -108,7 +109,13 @@ export class ManagerReportService {
     }
   }
 
-  async getWeeklyAnomalyStats(companyId: string, from: Date, to: Date) {
+  async getWeeklyAnomalyStats(
+    companyId: string,
+    from: Date,
+    to: Date,
+    scopedEmployee?: Prisma.EmployeeWhereInput,
+  ) {
+    const scope = { companyId, ...(scopedEmployee ? { employee: scopedEmployee } : {}) };
     const fromIso = from.toISOString().slice(0, 10);
     const toIso = to.toISOString().slice(0, 10);
     const company = await this.prisma.company.findUnique({
@@ -129,40 +136,40 @@ export class ManagerReportService {
     ] = await Promise.all([
       this.prisma.timeGateAttendanceEvent.count({
         where: {
-          companyId,
+          ...scope,
           status: TimeGateAttendanceEventStatus.REVIEW_REQUIRED,
         },
       }),
       this.prisma.timeGateAttendanceEvent.count({
         where: {
-          companyId,
+          ...scope,
           status: TimeGateAttendanceEventStatus.REVIEW_REQUIRED,
           occurredAt: { gte: fromBounds.start, lte: toBounds.end },
         },
       }),
       this.prisma.timeGateTimesheetDay.count({
         where: {
-          companyId,
+          ...scope,
           status: TimeGateTimesheetDayStatus.REVIEW_REQUIRED,
           workDate: { gte: from, lte: to },
         },
       }),
       this.prisma.timeGateLateRecord.count({
         where: {
-          companyId,
-          createdAt: { gte: fromBounds.start, lte: toBounds.end },
+          ...scope,
+          recordDate: { gte: from, lte: to },
         },
       }),
       this.prisma.attendance.count({
         where: {
-          companyId,
+          ...scope,
           status: AttendanceStatus.ABSENT,
           attendanceDate: { gte: from, lte: to },
         },
       }),
       this.prisma.leaveApplication.count({
         where: {
-          companyId,
+          ...scope,
           status: LeaveApplicationStatus.OPEN,
         },
       }),
@@ -176,7 +183,7 @@ export class ManagerReportService {
       lines.push(`${reviewEventsInPeriod} pointage(s) à valider sur la période`);
     }
     if (unclosedDays > 0) {
-      lines.push(`${unclosedDays} journée(s) avec check-out oublié`);
+      lines.push(`${unclosedDays} journée(s) avec départ oublié`);
     }
     if (lateRecords > 0) {
       lines.push(`${lateRecords} retard(s) enregistré(s)`);

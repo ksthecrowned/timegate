@@ -55,7 +55,20 @@ export type DashboardPayrollMassSeriesPoint = {
   status: string
 }
 
+/** Étapes de mise en route : vrai quand c'est fait. */
+export type DashboardSetup = {
+  site: boolean
+  shift: boolean
+  employees: boolean
+  scheduled: boolean
+  identified: boolean
+  kiosk: boolean
+  firstPunch: boolean
+}
+
 export type DashboardHome = {
+  /** Absent dès le premier pointage, et pour un responsable. */
+  setup?: DashboardSetup | null
   role: DashboardHomeRole
   date: string
   today: DashboardHomeToday

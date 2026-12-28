@@ -49,7 +49,7 @@ Pattern cible : passer `page`/`limit` à l’API, utiliser `ListPagination` (ou 
 - [x] Aligner les offres de la console sur `docs/metier/grille-tarifaire.md` (migration `20261228060000_align_offers_and_trial`)
 - [x] Offre Essentiel : une borne comprise, sur la tablette du client
 - [ ] Page de confidentialité : raison sociale, adresse, région d’hébergement
-- [ ] Essai sur la vraie tablette : clignement, photo refusée, hors ligne
+- [ ] Essai sur la vraie tablette, avec `docs/pilot/interne/essai-tablette/TimeGate-essai-tablette.pdf`
 - [ ] Import CSV des employés : proposer aussi l’horaire de travail
 - [x] Statistiques d’usage masquées (module `usage_stats`)
 - [x] Fuseau horaire propre à chaque site, heure saisie à l’approbation d’une réclamation, tolérance de 15 min (migration `20261228120000_site_timezone_and_late_tolerance`)
@@ -62,6 +62,6 @@ Plan complet, étape par étape : `docs/refonte-ecrans.md`.
 
 - [x] Étape 1 : logo et titres sur mobile, registre avec arrivée, départ, heures et retard, calcul automatique, libellés français, date du jour pour l'assistant
 - [x] Étape 2 : fusion des écrans (menu de 34 à 10 entrées, écrans voisins en onglets)
-- [ ] Étape 3 : planning en grille
-- [ ] Étape 4 : assistant IA, outils manquants et actions à confirmer
-- [ ] Étape 5 : confort (durées en heures, liste de démarrage, tableaux en cartes sur téléphone)
+- [x] Étape 3 : planning en grille
+- [x] Étape 4 : assistant IA, outils manquants et décision de congé à confirmer (reste l'essai avec les vraies clés Cloudflare)
+- [x] Étape 5 : confort (durées en heures, liste de démarrage, tableaux en cartes sur téléphone)

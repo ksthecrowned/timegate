@@ -28,6 +28,12 @@ export function fromIsoDate(iso: string): Date | null {
   return new Date(Number(y), Number(m) - 1, Number(d))
 }
 
+/** Vrai seulement pour un jour civil réel, au format exact `YYYY-MM-DD`. */
+export function isIsoDate(value: string | null | undefined): value is string {
+  const parsed = value ? fromIsoDate(value) : null
+  return parsed !== null && toIsoDate(parsed) === value
+}
+
 /** Extrait `YYYY-MM-DD` depuis une date API (ISO complète ou date seule). */
 export function normalizeApiDate(value: string | null | undefined): string {
   if (!value) return ''

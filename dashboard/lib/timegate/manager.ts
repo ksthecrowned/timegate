@@ -1,3 +1,4 @@
+import { isIsoDate } from '@/lib/date-utils'
 import { http } from '@/lib/http'
 import type { EmployeeSummary } from '@/lib/timegate/types'
 
@@ -80,7 +81,14 @@ export type ManagerInboxResponse = {
 }
 
 export function getManagerTeamToday(params?: { date?: string; branchId?: string }) {
-  return http.get<TeamTodayResponse>('/manager/team-today', { params })
+  // Une date vide ou illisible est rejetée par l'API (« must be a valid ISO 8601 date string »).
+  const date = isIsoDate(params?.date) ? params.date : undefined
+  return http.get<TeamTodayResponse>('/manager/team-today', {
+    params: {
+      ...(date ? { date } : {}),
+      ...(params?.branchId ? { branchId: params.branchId } : {}),
+    },
+  })
 }
 
 export function getManagerInbox(params?: {

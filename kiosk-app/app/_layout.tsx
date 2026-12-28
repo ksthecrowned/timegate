@@ -1,4 +1,5 @@
 import { useFonts } from 'expo-font';
+import { useKeepAwake } from 'expo-keep-awake';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
@@ -13,6 +14,7 @@ import {
   KIOSK_SESSION_CHANGED,
   startKioskEventStream,
 } from '../lib/kiosk-sse';
+import { syncOfflineVerifications } from '../lib/offline-verify-queue';
 import { getProvisionState, sendKioskHeartbeat } from '../lib/timegate';
 
 installGlobalErrorLogging();
@@ -23,6 +25,8 @@ export default function RootLayout() {
   const router = useRouter();
   const stopSseRef = useRef<(() => void) | null>(null);
   const loggingOutRef = useRef(false);
+  // Une borne reste allumée : l'écran éteint, elle ne pointe plus et passe « hors ligne ».
+  useKeepAwake();
   const [fontsLoaded, fontsError] = useFonts(BRAND_FONTS);
 
   useEffect(() => {
@@ -82,21 +86,23 @@ export default function RootLayout() {
         // Transient network errors — ignore.
       }
       await ensureSse();
+      // Quel que soit l'écran affiché, les pointages gardés partent dès que le réseau revient.
+      await syncOfflineVerifications().catch(() => undefined);
     };
 
     void (async () => {
       await ensureSse();
-      const state = await getProvisionState();
-      if (!active || !state.hasToken) return;
-      await tick();
+      if (!active) return;
+      // Lancé même avant la configuration : une borne neuve doit signaler sa présence sans redémarrage.
       timer = setInterval(() => void tick(), KIOSK_HEARTBEAT_MS);
+      await tick();
     })();
 
     const sessionSub = DeviceEventEmitter.addListener(
       KIOSK_SESSION_CHANGED,
       (payload: { provisioned?: boolean }) => {
         if (payload?.provisioned) {
-          void ensureSse();
+          void tick();
         } else {
           stopSse();
         }

@@ -11,4 +11,7 @@ export const TIMEGATE_AUTH_ROUTES = {
   subscriptionStatus: '/auth/subscription-status',
   activate: '/auth/activate',
   signup: '/auth/signup',
+  forgotPassword: '/auth/forgot-password',
+  verifyResetCode: '/auth/verify-reset-code',
+  resetPassword: '/auth/reset-password',
 } as const

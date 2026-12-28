@@ -3,6 +3,7 @@ import {
   verifyFacePhoto,
   verifyNfcBadge,
   isRetryableVerificationError,
+  shouldKeepForLater,
 } from "./timegate";
 
 /**
@@ -27,8 +28,11 @@ type PendingVerifyItem = {
 
 const QUEUE_FILE = `${FileSystem.documentDirectory}timegate-offline-verify-queue.json`;
 const PHOTOS_DIR = `${FileSystem.documentDirectory}offline-verify-photos`;
-const MAX_QUEUE = 80;
-const MAX_ATTEMPTS = 30;
+const MAX_QUEUE = 1000;
+/** L'ancienneté acceptée se règle côté serveur (7 jours au plus) : la borne n'abandonne pas avant. */
+const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+/** Serveur débordé : inutile d'insister sur toute la file. */
+const MAX_BUSY_IN_A_ROW = 3;
 
 let syncInFlight: Promise<{ synced: number; pending: number; dropped: number }> | null =
   null;
@@ -61,10 +65,24 @@ async function readQueue(): Promise<PendingVerifyItem[]> {
   }
 }
 
+/** Une modification à la fois : un passage ajouté pendant un envoi ne doit pas être effacé. */
+let queueLock: Promise<unknown> = Promise.resolve();
+function updateQueue(
+  change: (items: PendingVerifyItem[]) => PendingVerifyItem[],
+): Promise<PendingVerifyItem[]> {
+  const run = queueLock.then(async () => {
+    const next = change(await readQueue()).slice(-MAX_QUEUE);
+    await writeQueue(next);
+    return next;
+  });
+  queueLock = run.catch(() => undefined);
+  return run;
+}
+
 async function writeQueue(items: PendingVerifyItem[]) {
   await FileSystem.writeAsStringAsync(
     QUEUE_FILE,
-    JSON.stringify(items.slice(-MAX_QUEUE)),
+    JSON.stringify(items),
   );
 }
 
@@ -85,31 +103,23 @@ export async function enqueueOfflineFaceVerification(
   const photoPath = `${PHOTOS_DIR}/${id}.jpg`;
   await FileSystem.copyAsync({ from: photoUri, to: photoPath });
 
-  const queue = await readQueue();
-  queue.push({
-    id,
-    kind: "face",
-    photoPath,
-    capturedAt: new Date().toISOString(),
-    attempts: 0,
-  });
-  await writeQueue(queue);
-  return Math.min(queue.length, MAX_QUEUE);
+  const capturedAt = new Date().toISOString();
+  const queue = await updateQueue((items) => [
+    ...items,
+    { id, kind: "face", photoPath, capturedAt, attempts: 0 },
+  ]);
+  return queue.length;
 }
 
 export async function enqueueOfflineNfcVerification(
   badgeUid: string,
 ): Promise<number> {
-  const queue = await readQueue();
-  queue.push({
-    id: makeId(),
-    kind: "nfc",
-    badgeUid: badgeUid.trim(),
-    capturedAt: new Date().toISOString(),
-    attempts: 0,
-  });
-  await writeQueue(queue);
-  return Math.min(queue.length, MAX_QUEUE);
+  const capturedAt = new Date().toISOString();
+  const queue = await updateQueue((items) => [
+    ...items,
+    { id: makeId(), kind: "nfc", badgeUid: badgeUid.trim(), capturedAt, attempts: 0 },
+  ]);
+  return queue.length;
 }
 
 export async function enqueueOfflineVerification(
@@ -121,8 +131,8 @@ export async function enqueueOfflineVerification(
 async function syncOne(
   item: PendingVerifyItem,
   timeoutMs: number,
-): Promise<"ok" | "retry" | "drop"> {
-  if (item.attempts >= MAX_ATTEMPTS) {
+): Promise<"ok" | "stop" | "busy" | "drop"> {
+  if (Date.now() - new Date(item.capturedAt).getTime() > MAX_AGE_MS) {
     return "drop";
   }
   try {
@@ -147,9 +157,8 @@ async function syncOne(
     }
     return "ok";
   } catch (error) {
-    if (isRetryableVerificationError(error)) {
-      return "retry";
-    }
+    if (shouldKeepForLater(error)) return "stop";
+    if (isRetryableVerificationError(error)) return "busy";
     return "drop";
   }
 }
@@ -172,31 +181,33 @@ async function syncOfflineVerificationsOnce(
 
   let synced = 0;
   let dropped = 0;
-  const remaining: PendingVerifyItem[] = [];
+  let busyInARow = 0;
+  const failed = new Set<string>();
 
-  for (let i = 0; i < queue.length; i++) {
-    const item = queue[i];
+  for (const item of queue) {
     const verdict = await syncOne(item, timeoutMs);
-    if (verdict === "ok") {
-      synced += 1;
-      await cleanupItem(item);
-    } else if (verdict === "retry") {
-      remaining.push({
-        ...item,
-        attempts: item.attempts + 1,
-        lastError: "Sync interrupted (server busy or connectivity)",
-      });
-      for (let j = i + 1; j < queue.length; j++) {
-        remaining.push(queue[j]);
-      }
-      break;
-    } else {
-      dropped += 1;
-      await cleanupItem(item);
+    if (verdict === "stop") break;
+    if (verdict === "busy") {
+      failed.add(item.id);
+      busyInARow += 1;
+      if (busyInARow >= MAX_BUSY_IN_A_ROW) break;
+      continue;
     }
+    busyInARow = 0;
+    if (verdict === "ok") synced += 1;
+    else dropped += 1;
+    // Retiré tout de suite : si l'app s'arrête, rien n'est envoyé deux fois.
+    await updateQueue((items) => items.filter((row) => row.id !== item.id));
+    await cleanupItem(item);
   }
 
-  await writeQueue(remaining);
+  const remaining = await updateQueue((items) =>
+    items.map((row) =>
+      failed.has(row.id)
+        ? { ...row, attempts: row.attempts + 1, lastError: "Serveur occupé" }
+        : row,
+    ),
+  );
   return { synced, pending: remaining.length, dropped };
 }
 

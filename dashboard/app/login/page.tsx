@@ -123,6 +123,19 @@ export default function LoginPage() {
             </div>
           </div>
 
+          <div className="flex justify-end">
+            <Link
+              href={
+                email.trim()
+                  ? `/forgot-password?email=${encodeURIComponent(email.trim())}`
+                  : '/forgot-password'
+              }
+              className="text-sm font-semibold text-primary hover:underline"
+            >
+              Mot de passe oublié ?
+            </Link>
+          </div>
+
           <div>
             <label htmlFor="sku" className="block text-sm font-medium mb-2 dark:text-white">
               Code de l’entreprise

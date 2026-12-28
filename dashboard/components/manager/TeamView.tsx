@@ -8,6 +8,7 @@ import { ApiErrorBanner } from '@/components/timegate/ui'
 import { DateField, SelectSearch } from '@/components/ui/FormField'
 import IconMenuDropdown from '@/components/ui/IconMenuDropdown'
 import type { SelectOption } from '@/components/ui/select-search-types'
+import { isIsoDate } from '@/lib/date-utils'
 import { HttpError } from '@/lib/http'
 import { findOption, toSelectOptions } from '@/lib/select-options'
 import { listBranches } from '@/lib/timegate/branches'
@@ -98,7 +99,13 @@ export default function TeamView({ aside, refreshKey = 0 }: { aside?: ReactNode;
   const today = useMemo(() => isoTodayLocal(), [])
   const router = useRouter()
   const searchParams = useSearchParams()
-  const [date, setDate] = useState(searchParams.get('date') || today)
+  const [date, setDateState] = useState(() => {
+    const fromUrl = searchParams.get('date')
+    return isIsoDate(fromUrl) ? fromUrl : today
+  })
+  const setDate = (value: string) => {
+    setDateState(isIsoDate(value) ? value : today)
+  }
   const [branchId, setBranchId] = useState(searchParams.get('branchId') || '')
   const [branchOptions, setBranchOptions] = useState<SelectOption[]>([])
   const [members, setMembers] = useState<TeamTodayMember[]>([])

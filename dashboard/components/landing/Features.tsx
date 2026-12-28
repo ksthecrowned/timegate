@@ -25,7 +25,7 @@ const FEATURES: Array<{ icon: IconName; title: string; text: string; screen: str
     title: 'Le planning',
     text: 'Qui travaille quand, jours fériés inclus. Vous comparez le prévu et le réalisé.',
     screen: 'planning',
-    alt: 'Planning du mois avec les employés affectés chaque jour',
+    alt: 'Planning de la semaine : une ligne par employé, son horaire chaque jour',
   },
   {
     icon: 'conges',

@@ -463,6 +463,14 @@ export function isLikelyNetworkError(error: unknown): boolean {
   );
 }
 
+/** Pas de réseau, réponse trop lente ou borne à reconfigurer : le pointage attend, il n'est pas refusé. */
+export function shouldKeepForLater(error: unknown): boolean {
+  if (isLikelyNetworkError(error)) return true;
+  if (error instanceof KioskApiError) return error.status === 401 || error.status === 408;
+  const msg = error instanceof Error ? error.message.toLowerCase() : "";
+  return msg.includes("trop longue") || msg.includes("timeout") || msg.includes("non configur");
+}
+
 export function isRetryableVerificationError(error: unknown): boolean {
   if (isLikelyNetworkError(error)) return true;
   if (error instanceof KioskApiError) {

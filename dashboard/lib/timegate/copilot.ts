@@ -13,10 +13,20 @@ export type CopilotSource = {
   href: string
 }
 
+export type CopilotAction = {
+  type: 'LEAVE_DECISION'
+  leaveId: string
+  decision: 'APPROVED' | 'REJECTED'
+  title: string
+  detail: string
+  href: string
+}
+
 export type CopilotChatResponse = {
   sessionId: string
   text: string
   sources: CopilotSource[]
+  actions?: CopilotAction[]
   usage: AiUsageSummary
 }
 
@@ -24,6 +34,7 @@ export type CopilotMessage = {
   role: 'user' | 'assistant'
   content: string
   sources?: CopilotSource[]
+  actions?: CopilotAction[]
 }
 
 export function postCopilotChat(payload: { message: string; sessionId?: string }) {

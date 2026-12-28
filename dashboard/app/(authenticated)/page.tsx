@@ -7,6 +7,7 @@ import {
 import TeamView from '@/components/manager/TeamView'
 import TodayAside from '@/components/manager/TodayAside'
 import { ApiErrorBanner } from '@/components/timegate/ui'
+import SetupChecklist from '@/components/dashboard/SetupChecklist'
 import OrgSetupReminderBanner from '@/components/tour/OrgSetupReminderBanner'
 import { SkeletonChartCard, SkeletonDashboard } from '@/components/ui/Skeleton'
 import { HttpError } from '@/lib/http'
@@ -112,6 +113,8 @@ export default function DashboardPage() {
         <SkeletonDashboard />
       ) : home ? (
         <>
+          {home.setup ? <SetupChecklist setup={home.setup} /> : null}
+
           <div data-tour="home-today">
             <Suspense>
               <TeamView refreshKey={refreshKey} aside={<TodayAside today={home.today} control={control} />} />

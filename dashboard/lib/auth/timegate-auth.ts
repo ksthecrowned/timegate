@@ -74,6 +74,24 @@ export function activateSubscription(
 export const loginAdmin = (email: string, password: string, sku?: string) =>
   loginTimeGate({ email, password, sku })
 
+/** POST /auth/forgot-password — même réponse qu'il existe un compte ou non. */
+export function requestPasswordReset(email: string): Promise<{ ok: true }> {
+  return http.post(TIMEGATE_AUTH_ROUTES.forgotPassword, { email }, { skipAuth: true })
+}
+
+/** POST /auth/verify-reset-code */
+export function verifyResetCode(
+  email: string,
+  code: string,
+): Promise<{ ok: true; resetToken: string; expiresIn: number }> {
+  return http.post(TIMEGATE_AUTH_ROUTES.verifyResetCode, { email, code }, { skipAuth: true })
+}
+
+/** POST /auth/reset-password */
+export function resetPassword(resetToken: string, newPassword: string): Promise<{ ok: true }> {
+  return http.post(TIMEGATE_AUTH_ROUTES.resetPassword, { resetToken, newPassword }, { skipAuth: true })
+}
+
 /** POST /auth/logout — revoke refresh token (best-effort). */
 export async function logoutAdmin(refreshToken?: string | null): Promise<void> {
   if (!refreshToken) return

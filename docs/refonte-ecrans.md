@@ -31,22 +31,30 @@ Objectif : moins d'écrans, et des écrans qui disent quoi faire. Le menu est pa
 - Les adresses n'ont pas changé. Les quatre écrans supprimés redirigent : `/manager/team`, `/manager/control`, `/timesheets`, `/anomalies` (`dashboard/next.config.js`).
 - Reste possible : réunir branches et lieux dans une seule liste, au lieu de deux onglets.
 
-## Étape 3 : planning en grille
+## Étape 3 : faite, planning en grille
 
-- Une ligne par employé, une colonne par jour, vue semaine ou mois, à la place des noms empilés dans un calendrier.
-- `api/src/planning/planning.service.ts` ne lit que les affectations : un employé qui n'a qu'un horaire habituel n'apparaît pas. Appliquer le repli de `PunchWindowService.listScheduledWorkDateKeys`.
+- Une ligne par employé, une colonne par jour, en semaine ou en mois. Sur téléphone, une journée à la fois.
+- Un employé qui n'a que son horaire habituel apparaît, y compris dans son application. Le planning, l'app et le pointage suivent la même règle : `api/src/attendance/day-schedule.util.ts`.
+- Un clic sur une case change l'horaire pour un jour ou jusqu'à une date. Pour un jour déjà commencé ou passé, heures et retard sont recalculés.
+- Limite : on ne peut pas mettre une seule personne en repos un jour donné. Il faut passer par un congé ; une exception d'horaire vaut pour tous ceux qui le suivent.
 
-## Étape 4 : assistant IA
+## Étape 4 : faite, assistant IA
 
-- Outils à ajouter : solde et demandes de congés, contrats qui se terminent, heures d'une personne sur une période, absences.
-- Certains outils (heures sup, bilan des anomalies) interrogent toute l'entreprise : appliquer `ManagerScopeService.employeeFilter`.
-- Suggestions (`dashboard/components/ai/CopilotSuggestions.tsx`) : ne garder que des questions auxquelles un outil répond.
-- Ensuite : préparer une action, comme approuver un congé, que la personne confirme d'un clic. L'assistant n'agit jamais seul.
-- Essai avec les vraies clés Cloudflare : les tests utilisent un modèle simulé.
+- Nouveaux outils : heures d'une personne, solde de congés, demandes de congés, absences, contrats. Un nom se retrouve sans accent et dans n'importe quel ordre ; s'il y a plusieurs personnes, l'assistant demande laquelle.
+- Congés : il prépare l'acceptation ou le refus, l'administrateur confirme d'un clic. La carte affichée vient de la base, pas du texte du modèle.
+- Contrats et décisions de congé restent réservés aux administrateurs. Un responsable limité à certains sites n'a que ses employés.
+- Les suggestions ne proposent que des questions auxquelles un outil répond.
+- À faire : essai avec les vraies clés Cloudflare. Les tests utilisent un modèle simulé.
 
-## Étape 5 : confort
+## Étape 5 : faite, confort
 
-- Durées saisies en minutes (545, 660, 1440) : passer en heures et minutes dans la correction d'une feuille de temps et les réglages de pointage.
-- Liste de démarrage pour un nouveau client : site, horaire, employés, borne, premier passage.
-- Tableaux en cartes sur téléphone : aujourd'hui ils défilent sur le côté.
-- Calendrier des jours fériés : le titre du mois est affiché deux fois.
+- Durées saisies et affichées en heures et minutes (`dashboard/components/ui/DurationInput.tsx`). La base garde des minutes. Les tolérances de retard restent en minutes.
+- « Pour démarrer » : sept étapes sur l'accueil d'une nouvelle entreprise, cochées d'après ses données. La liste disparaît au premier pointage.
+- Tableaux en cartes sur téléphone, dans toutes les listes. Le tri par colonne et les filtres de colonne restent sur ordinateur, la recherche marche partout.
+- Calendrier des jours fériés : le mois n'est plus affiché deux fois.
+
+## Idées pour plus tard
+
+- Mettre une seule personne en repos un jour donné, depuis le planning.
+- Réunir branches et lieux de pointage dans une seule liste.
+- Donner à l'assistant d'autres décisions à préparer : réclamations, pointages à vérifier.

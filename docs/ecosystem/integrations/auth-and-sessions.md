@@ -49,7 +49,7 @@
 
 ## Password reset
 
-`POST /auth/forgot-password` → OTP mail → `verify-reset-code` → `reset-password`.
+`POST /auth/forgot-password` → OTP mail → `verify-reset-code` → `reset-password`. Écrans : employee-app et dashboard (`/forgot-password`).
 
 ## Kiosk session ops
 

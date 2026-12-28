@@ -2,6 +2,7 @@
 
 import { SettingsFormSection } from '@/components/organization/SettingsFormSection'
 import { ApiErrorBanner, FormCard, primaryBtnClass } from '@/components/timegate/ui'
+import { DurationInput } from '@/components/ui/DurationInput'
 import { FormField, Input, SelectSearch, SwitcherField } from '@/components/ui/FormField'
 import PageHeader from '@/components/ui/PageHeader'
 import type { SelectOption } from '@/components/ui/select-search-types'
@@ -214,36 +215,16 @@ export default function TenantAttendanceSettingsPage() {
               >
                 <div className="grid gap-4 sm:grid-cols-2">
                   <FormField
-                    label="Relance pour départ oublié (min)"
-                    hint="Délai après début fenêtre départ avant la première relance employé."
+                    label="Relance pour départ oublié"
+                    hint="Temps laissé à l’employé après l’heure de départ, avant de lui rappeler de pointer."
                   >
-                    <Input
-                      type="number"
-                      min={0}
-                      max={1440}
-                      value={notificationUnclosedReminderDelayMinutes}
-                      onChange={(e) =>
-                        setNotificationUnclosedReminderDelayMinutes(
-                          Math.max(0, Number(e.target.value) || 0),
-                        )
-                      }
-                    />
+                    <DurationInput label="Relance pour départ oublié" value={notificationUnclosedReminderDelayMinutes} onChange={setNotificationUnclosedReminderDelayMinutes} max={1440} />
                   </FormField>
                   <FormField
-                    label="Relance au responsable (min)"
+                    label="Relance au responsable"
                     hint="Temps d’attente d’un pointage à valider avant de relancer le responsable."
                   >
-                    <Input
-                      type="number"
-                      min={0}
-                      max={10080}
-                      value={notificationReviewReminderMinAgeMinutes}
-                      onChange={(e) =>
-                        setNotificationReviewReminderMinAgeMinutes(
-                          Math.max(0, Number(e.target.value) || 0),
-                        )
-                      }
-                    />
+                    <DurationInput label="Relance au responsable" value={notificationReviewReminderMinAgeMinutes} onChange={setNotificationReviewReminderMinAgeMinutes} max={10080} />
                   </FormField>
                 </div>
               </SettingsFormSection>
@@ -283,7 +264,7 @@ export default function TenantAttendanceSettingsPage() {
                 hint="Appliquée lors du recalcul des journées. Les seuils de retard sont ci-dessus ; la tolérance peut aussi venir de l'horaire type."
               >
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField label="Arrondi (minutes)" hint="0 = aucun, 5 ou 15 min au plus proche.">
+                  <FormField label="Arrondi des heures" hint="Au plus proche.">
                     <SelectSearch
                       instanceId="tenant-rounding"
                       options={ROUNDING_OPTIONS}
@@ -296,35 +277,17 @@ export default function TenantAttendanceSettingsPage() {
                     />
                   </FormField>
                   <FormField
-                    label="Alerte Heures Supplémentaires"
-                    hint="Notification si Heures Supplémentaires ≥ seuil sur une journée clôturée."
+                    label="Alerte heures supplémentaires"
+                    hint="Prévenir à partir de cette durée sur une journée. 0 : jamais."
                   >
-                    <Input
-                      type="number"
-                      min={0}
-                      max={480}
-                      value={overtimeAlertThresholdMinutes}
-                      onChange={(e) =>
-                        setOvertimeAlertThresholdMinutes(
-                          Math.max(0, Number(e.target.value) || 0),
-                        )
-                      }
-                    />
+                    <DurationInput label="Alerte heures supplémentaires" value={overtimeAlertThresholdMinutes} onChange={setOvertimeAlertThresholdMinutes} max={480} />
                   </FormField>
                   <div className="col-span-2">
                     <FormField
-                      label="Repos min. entre journées de travail"
-                      hint="Ex. 660 = 11 h entre deux journées."
+                      label="Repos entre deux journées"
+                      hint="En dessous, la journée est signalée."
                     >
-                      <Input
-                        type="number"
-                        min={0}
-                        max={1440}
-                        value={minMinutesBetweenShifts}
-                        onChange={(e) =>
-                          setMinMinutesBetweenShifts(Math.max(0, Number(e.target.value) || 0))
-                        }
-                      />
+                      <DurationInput label="Repos entre deux journées" value={minMinutesBetweenShifts} onChange={setMinMinutesBetweenShifts} max={1440} />
                     </FormField>
                   </div>
                 </div>
@@ -373,19 +336,10 @@ export default function TenantAttendanceSettingsPage() {
                   onCheckedChange={setAllowOfflineSync}
                 />
                 <FormField
-                  label="Ancienneté maximale (min)"
+                  label="Ancienneté maximale"
                   hint="Au-delà de ce délai, le pointage hors ligne est refusé."
                 >
-                  <Input
-                    type="number"
-                    min={5}
-                    max={10080}
-                    value={offlineSyncMaxAgeMinutes}
-                    onChange={(e) =>
-                      setOfflineSyncMaxAgeMinutes(Math.max(5, Number(e.target.value) || 5))
-                    }
-                    disabled={!allowOfflineSync}
-                  />
+                  <DurationInput label="Ancienneté maximale" value={offlineSyncMaxAgeMinutes} onChange={setOfflineSyncMaxAgeMinutes} min={5} max={10080} disabled={!allowOfflineSync} />
                 </FormField>
               </SettingsFormSection>
 

@@ -16,6 +16,7 @@ import {
   workDateUtcFromOccurredAt,
 } from '../common/utils/punch-time.util';
 import { employeeTimeZone, employeeTimeZoneSelect } from '../common/utils/employee-time-zone.util';
+import { resolveDaySchedule } from './day-schedule.util';
 import { ResolvedPunchWindows } from './punch-window.types';
 
 type ShiftTypeWithWeekDays = ShiftType & {
@@ -301,33 +302,13 @@ export class PunchWindowService {
         Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth(), cursor.getUTCDate() + 1),
       )
     ) {
-      const covering = assignments.filter((row) =>
-        this.coversDate(row.startDate, row.endDate, cursor),
-      );
-      const singleDay = covering.find((row) =>
-        this.isSingleDayAssignment(row.startDate, row.endDate, cursor),
-      );
-      const bounded = covering.find((row) => row.startDate != null && row.endDate != null);
-      const assignment = singleDay ?? bounded ?? covering[0];
-      const shiftType =
-        (assignment?.shiftType as ShiftTypeWithWeekDays | undefined) ?? fallback;
-      if (!shiftType) continue;
-      const dayKey = cursor.toISOString().slice(0, 10);
-      const exception = exceptionByKey.get(`${shiftType.id}|${dayKey}`);
-      if (exception?.isOff) continue;
-      if (exception && !exception.isOff) {
-        const startMin = timeDateToMinutes(exception.startTime);
-        const endMin = timeDateToMinutes(exception.endTime);
-        if (startMin != null && endMin != null) keys.push(dayKey);
-        continue;
-      }
-
-      const weekDay = toWeekDay(cursor);
-      const weekDayRow = shiftType.weekDays.find((row) => row.day === weekDay);
-      const isSingle =
-        assignment != null &&
-        this.isSingleDayAssignment(assignment.startDate, assignment.endDate, cursor);
-      if (weekDayRow || isSingle || shiftType.weekDays.length === 0) keys.push(dayKey);
+      const planned = resolveDaySchedule({
+        assignments,
+        fallback,
+        exceptionFor: (shiftTypeId, dayKey) => exceptionByKey.get(`${shiftTypeId}|${dayKey}`),
+        day: cursor,
+      });
+      if (planned) keys.push(cursor.toISOString().slice(0, 10));
     }
 
     return keys;

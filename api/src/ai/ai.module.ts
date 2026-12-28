@@ -4,6 +4,7 @@ import { DashboardModule } from '../dashboard/dashboard.module';
 import { EmployeeCompensationModule } from '../employee-compensation/employee-compensation.module';
 import { KiosksModule } from '../kiosks/kiosks.module';
 import { LateRecordsModule } from '../late-records/late-records.module';
+import { LeavesModule } from '../leaves/leaves.module';
 import { ManagerModule } from '../manager/manager.module';
 import { PayGroupsModule } from '../pay-groups/pay-groups.module';
 import { PayrollRunsModule } from '../payroll-runs/payroll-runs.module';
@@ -20,6 +21,7 @@ import { CloudflareAiService } from './cloudflare-ai.service';
     DashboardModule,
     SearchModule,
     LateRecordsModule,
+    LeavesModule,
     KiosksModule,
     PayrollRunsModule,
     PayGroupsModule,
