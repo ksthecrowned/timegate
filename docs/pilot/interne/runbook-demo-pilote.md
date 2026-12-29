@@ -9,8 +9,8 @@
 | Min | Écran | Message clé |
 | --- | --- | --- |
 | 0–2 | Signup / org | Secteur + rythme → presets (dépts/horaires), pas un fork |
-| 2–5 | Lieux | Branch admin ≠ lieu de pointe · multi-sites |
-| 5–8 | Affectation | Employé → lieu + période · close ≠ delete |
+| 2–5 | Sites | Un site porte l’adresse, le fuseau et les bornes · multi-sites |
+| 5–8 | Affectation | Employé → site + période · close ≠ delete |
 | 8–11 | Kiosk / QR | Pointage vérifiable · wrong-site / archive → REVIEW |
 | 11–14 | Centre contrôle | Présence live + file attention (N) |
 | 14–17 | Anomalies | Justification → timesheet → paie |
@@ -18,7 +18,7 @@
 
 ## Checklist pilote jour 1
 
-- [ ] Org créée (ou seed SOTR) · 1 lieu actif · 1 horaire · ≥1 employé ACTIVE
+- [ ] Org créée (ou seed SOTR) · 1 site actif · 1 horaire · ≥1 employé ACTIVE
 - [ ] Affectation de présence couvrant aujourd’hui
 - [ ] 1 kiosk provisionné **ou** mission client ACTIVE
 - [ ] Pointage accepté **ou** REVIEW explicite (jamais silence)

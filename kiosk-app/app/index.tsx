@@ -48,7 +48,7 @@ export default function HomeScreen() {
             submitting={home.submitting}
             email={home.email}
             password={home.password}
-            sku={home.sku}
+            companies={home.companies}
             showPassword={home.showPassword}
             branches={home.branches}
             selectedBranch={home.selectedBranch}
@@ -59,7 +59,8 @@ export default function HomeScreen() {
             location={home.location}
             onEmailChange={home.setEmail}
             onPasswordChange={home.setPassword}
-            onSkuChange={home.setSku}
+            onChooseCompany={(id) => void home.handleLoginStep(id)}
+            onChangeAccount={() => home.setCompanies([])}
             onTogglePassword={() => home.setShowPassword((value) => !value)}
             onLogin={() => void home.handleLoginStep()}
             onChooseBranch={(site) => void home.handleChooseBranch(site)}

@@ -6,27 +6,23 @@ import { colors, Radius, Spacing } from "../../theme/colors";
 type OperatorLoginFieldsProps = {
   email: string;
   password: string;
-  sku: string;
   showPassword: boolean;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
-  onSkuChange: (value: string) => void;
   onTogglePassword: () => void;
 };
 
 export function OperatorLoginFields({
   email,
   password,
-  sku,
   showPassword,
   onEmailChange,
   onPasswordChange,
-  onSkuChange,
   onTogglePassword,
 }: OperatorLoginFieldsProps) {
   return (
     <View style={styles.block}>
-      <Text style={styles.label}>Email</Text>
+      <Text style={styles.label}>E-mail</Text>
       <TextInput
         style={styles.input}
         placeholder="admin@sotrafer.cg"
@@ -60,17 +56,6 @@ export function OperatorLoginFields({
           />
         </Pressable>
       </View>
-
-      <Text style={styles.label}>Organisation (SKU)</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="SOTR"
-        placeholderTextColor={colors.textMuted}
-        autoCapitalize="none"
-        autoCorrect={false}
-        value={sku}
-        onChangeText={onSkuChange}
-      />
     </View>
   );
 }

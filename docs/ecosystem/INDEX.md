@@ -27,6 +27,7 @@
 | Console SaaS, orgs, abonnements | `integrations/saas-console.md` |
 | Enveloppes / erreurs / webhooks | `integrations/api-envelopes.md` |
 | Variables d’environnement | `reference/env-vars.md` |
+| Domaine, adresses de production | `reference/domaine.md` |
 | Carte modules `api/src` | `reference/api-module-map.md` |
 | Index `.skills/` par package | `reference/skills-by-package.md` |
 | Fiche d’un package | `projects/<name>.md` → `AGENTS.md` |

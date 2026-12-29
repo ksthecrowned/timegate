@@ -1,4 +1,4 @@
-import NextAuth from 'next-auth'
+import NextAuth, { CredentialsSignin } from 'next-auth'
 import type { JWT } from 'next-auth/jwt'
 import Credentials from 'next-auth/providers/credentials'
 import { authConfig } from '@/auth.config'
@@ -9,8 +9,13 @@ import {
   shouldRefreshAccessToken,
 } from '@/lib/auth/refresh-access-token'
 import { isRefreshEnabled } from '@/lib/auth/env'
+import { HttpError } from '@/lib/http/errors'
 import { fetchTimeGateMe, loginTimeGate, logoutTimeGate } from '@/lib/auth/timegate-auth'
 import type { TimeGateRole } from '@/lib/api/types'
+
+class TooManyAttempts extends CredentialsSignin {
+  code = 'too_many_attempts'
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -60,6 +65,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             accessTokenExpires: getAccessTokenExpiry(accessToken),
           }
         } catch (error) {
+          if (error instanceof HttpError && error.status === 429) throw new TooManyAttempts()
           console.error('[console auth] login failed:', error)
           return null
         }

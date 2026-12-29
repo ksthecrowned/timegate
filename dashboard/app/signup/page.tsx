@@ -65,7 +65,7 @@ export default function SignupPage() {
       const signInResult = await signIn('credentials', {
         email: adminEmail.trim(),
         password: adminPassword,
-        sku: res.organization.sku,
+        companyId: res.organization.id,
         redirect: false,
       })
 

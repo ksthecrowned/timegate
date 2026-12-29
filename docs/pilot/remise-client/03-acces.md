@@ -18,28 +18,28 @@ Vous n’avez **pas** besoin : API technique, documentation Swagger, console pla
 
 | Service | URL |
 |---------|-----|
-| Dashboard | `https://________________` |
+| Dashboard | `https://timegatehr.app` |
 | App employé | *(APK / lien fourni par TimeGate)* |
 | Kiosk | *(tablette préparée / APK fourni)* |
 
 ## Comptes (environnement démo seed)
 
-Utilisés si TimeGate a chargé les données de démonstration **SOTRAFER** (`SOTR`).
+Utilisés si TimeGate a chargé les données de démonstration **SOTRAFER**.
 
 **Mot de passe (démo) :** communiqué séparément par TimeGate (canal sécurisé).  
 Valeur seed par défaut côté démo : `ChangeMe123!` — **à changer** si l’environnement n’est plus strictement interne.
 
-| Rôle | Email | Organisation (SKU) | Où |
-|------|-------|--------------------|-----|
-| Administrateur | `admin@sotrafer.cg` | `SOTR` | Dashboard |
-| Manager | `manager@sotrafer.cg` | `SOTR` | Dashboard |
-| Employé | `patrick.mukendi@sotrafer.cg` | — | App employé |
+| Rôle | E-mail | Où |
+|------|--------|-----|
+| Administrateur | `admin@sotrafer.cg` | Dashboard |
+| Manager | `manager@sotrafer.cg` | Dashboard |
+| Employé | `patrick.mukendi@sotrafer.cg` | App employé |
 
 ### Repères démo
 
 | | |
 |--|--|
-| Organisation | SOTRAFER Congo (`SOTR`) |
+| Organisation | SOTRAFER Congo |
 | Sites | Siège Poto-Poto (Brazzaville), Antenne Pointe-Noire |
 | PIN kiosk (Patrick Mukendi) | `1234` |
 

@@ -43,6 +43,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { TrustedDevicesService } from '../trusted-devices/trusted-devices.service';
 import { EmployeeIdentifyDto, EmployeeLoginDto } from './dto/employee-auth.dto';
 import { LoginDto } from './dto/login.dto';
+import { CompanyLoginDto } from './dto/company-login.dto';
 import { MobileProvisionDto } from './dto/mobile-provision.dto';
 import { MobileVerifyPinDto } from './dto/mobile-verify-pin.dto';
 import { MobileVerifyNfcDto } from './dto/mobile-verify-nfc.dto';
@@ -57,6 +58,7 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { VerifyResetCodeDto } from './dto/verify-reset-code.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { KioskPinLockService } from './kiosk-pin-lock.service';
+import { LoginLockService } from './login-lock.service';
 import { MailService } from './mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SubscriptionQuotaService } from '../saas/subscription-quota.service';
@@ -165,6 +167,7 @@ export class AuthService {
     private readonly punchRecorder: AttendancePunchRecorderService,
     private readonly punchAttemptLog: PunchAttemptLogService,
     private readonly pinLock: KioskPinLockService,
+    private readonly loginLock: LoginLockService,
     private readonly punchWindows: PunchWindowService,
     private readonly mail: MailService,
     private readonly notifications: NotificationsService,
@@ -349,6 +352,11 @@ export class AuthService {
   async login(dto: LoginDto) {
     const account = await this.validateCredentials(dto);
     return this.issueAuthTokens(account);
+  }
+
+  /** Dashboard : e-mail et mot de passe, sans code entreprise. */
+  async companyLogin(dto: CompanyLoginDto) {
+    return this.issueAuthTokens(await this.validateCompanyCredentials(dto));
   }
 
   /** Rotate refresh token and issue a new access JWT. */
@@ -546,17 +554,8 @@ export class AuthService {
     };
   }
 
-  async mobileBootstrap(dto: LoginDto) {
-    const account = await this.validateCredentials(dto);
-    if (account.kind !== 'user') {
-      throw new UnauthorizedException('Seul un administrateur ou un responsable peut installer une borne');
-    }
-    if (account.role !== TimeGateUserRole.ADMIN && account.role !== TimeGateUserRole.MANAGER) {
-      throw new UnauthorizedException('Seul un administrateur ou un responsable peut installer une borne');
-    }
-    if (!account.companyId) {
-      throw new UnauthorizedException('Ce compte n’est lié à aucune organisation');
-    }
+  async mobileBootstrap(dto: CompanyLoginDto) {
+    const account = await this.validateCompanyCredentials(dto);
 
     const branches = await this.prisma.branch.findMany({
       where: { companyId: account.companyId },
@@ -1248,7 +1247,7 @@ export class AuthService {
    *  Returns the same shape regardless of email existence to prevent enumeration. */
   async requestPasswordReset(dto: ForgotPasswordDto): Promise<{ ok: true }> {
     const email = dto.email.trim().toLowerCase();
-    const user = await this.prisma.user.findFirst({ where: { email } });
+    const user = await this.prisma.user.findFirst({ where: { email }, orderBy: { createdAt: 'asc' } });
     if (!user) {
       // Silently succeed to avoid user enumeration.
       return { ok: true as const };
@@ -1293,7 +1292,8 @@ export class AuthService {
     dto: VerifyResetCodeDto,
   ): Promise<{ ok: true; resetToken: string; expiresIn: number }> {
     const email = dto.email.trim().toLowerCase();
-    const user = await this.prisma.user.findFirst({ where: { email } });
+    await this.loginLock.reserve('code', email);
+    const user = await this.prisma.user.findFirst({ where: { email }, orderBy: { createdAt: 'asc' } });
     if (!user) {
       throw new BadRequestException('Code invalide ou expiré');
     }
@@ -1332,6 +1332,7 @@ export class AuthService {
       },
     });
 
+    await this.loginLock.clear('code', email);
     return { ok: true as const, resetToken, expiresIn: 1800 };
   }
 
@@ -1358,34 +1359,43 @@ export class AuthService {
       throw new BadRequestException('Lien de réinitialisation invalide ou expiré');
     }
 
+    // Le code prouve l'accès à la boîte mail, pas à une entreprise : tous les comptes de cet e-mail changent.
+    const accounts = await this.prisma.user.findMany({
+      where: { email: user.email },
+      select: { id: true, companyId: true },
+    });
+
     await this.prisma.$transaction([
-      this.prisma.user.update({
-        where: { id: user.id },
-        data: { passwordHash },
-      }),
       this.prisma.passwordResetToken.update({
         where: { id: row.id },
         data: { usedAt: new Date() },
       }),
       this.prisma.timeGateRefreshToken.updateMany({
-        where: { subjectId: user.id, kind: 'user', revokedAt: null },
+        where: { subjectId: { in: accounts.map((a) => a.id) }, kind: 'user', revokedAt: null },
         data: { revokedAt: new Date() },
       }),
-      ...(user.companyId
-        ? [
-            this.prisma.timeGateAuditLog.create({
-              data: {
-                id: generateDocId('AUD'),
-                userId: user.id,
-                companyId: user.companyId,
-                action: 'PASSWORD_RESET',
-                entity: 'User',
-                entityId: user.id,
-              },
-            }),
-          ]
-        : []),
+      ...accounts.map((a) =>
+        this.prisma.user.update({ where: { id: a.id }, data: { passwordHash } }),
+      ),
+      ...accounts.flatMap((a) =>
+        a.companyId
+          ? [
+              this.prisma.timeGateAuditLog.create({
+                data: {
+                  id: generateDocId('AUD'),
+                  userId: a.id,
+                  companyId: a.companyId,
+                  action: 'PASSWORD_RESET',
+                  entity: 'User',
+                  entityId: a.id,
+                },
+              }),
+            ]
+          : [],
+      ),
     ]);
+
+    await this.loginLock.clear('user', user.email);
 
     try {
       await this.mail.sendPasswordChangedEmail({ to: user.email });
@@ -1697,22 +1707,76 @@ export class AuthService {
 
   private async validateEmployeeCredentials(dto: { email: string; password: string }) {
     const normalizedEmail = dto.email.trim().toLowerCase();
-    const user = await this.prisma.user.findFirst({
+    await this.loginLock.reserve('user', normalizedEmail);
+    const users = await this.prisma.user.findMany({
       where: { email: normalizedEmail, timeGateRole: TimeGateUserRole.EMPLOYEE },
+      orderBy: { createdAt: 'asc' },
     });
-    if (!user) {
-      throw new UnauthorizedException('Identifiants incorrects');
+    // Même e-mail chez deux employeurs : le mot de passe désigne le bon compte.
+    for (const user of users) {
+      if (user.passwordHash && (await bcrypt.compare(dto.password, user.passwordHash))) {
+        await this.loginLock.succeed(normalizedEmail, [user.id]);
+        return user;
+      }
     }
-    if (!user.passwordHash) {
+    if (users.length && users.every((user) => !user.passwordHash)) {
       throw new UnauthorizedException(
         'Mot de passe non configuré. Utilisez la procédure d’activation par e-mail.',
       );
     }
-    const ok = await bcrypt.compare(dto.password, user.passwordHash);
-    if (!ok) {
+    throw new UnauthorizedException('Identifiants incorrects');
+  }
+
+  /**
+   * Comptes admin et responsable, jamais la console. Le mot de passe désigne l'entreprise ;
+   * s'il en ouvre plusieurs, on renvoie leurs noms (409) et l'app rappelle avec `companyId`.
+   */
+  private async validateCompanyCredentials(dto: CompanyLoginDto) {
+    const email = dto.email.trim().toLowerCase();
+    const sku = dto.sku?.trim().toUpperCase();
+    await this.loginLock.reserve('user', email);
+    const users = await this.prisma.user.findMany({
+      where: {
+        email,
+        companyId: dto.companyId?.trim() || undefined,
+        company: sku ? { sku } : undefined,
+      },
+      include: { company: { select: { id: true, name: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+    const matches: typeof users = [];
+    for (const user of users) {
+      if (user.passwordHash && (await bcrypt.compare(dto.password, user.passwordHash))) {
+        matches.push(user);
+      }
+    }
+    if (!matches.length) {
       throw new UnauthorizedException('Identifiants incorrects');
     }
-    return user;
+    await this.loginLock.succeed(email, matches.map((user) => user.id));
+    const accounts = matches.flatMap((user) =>
+      user.company &&
+      (user.timeGateRole === TimeGateUserRole.ADMIN || user.timeGateRole === TimeGateUserRole.MANAGER)
+        ? [{ ...user, company: user.company, timeGateRole: user.timeGateRole }]
+        : [],
+    );
+    if (!accounts.length) {
+      throw new UnauthorizedException('Réservé aux administrateurs et aux responsables');
+    }
+    if (accounts.length > 1) {
+      throw new ConflictException({
+        message: 'Choisissez l’entreprise',
+        companies: accounts.map(({ company }) => ({ id: company.id, name: company.name ?? company.id })),
+      });
+    }
+    const [user] = accounts;
+    return {
+      kind: 'user' as const,
+      id: user.id,
+      email: user.email,
+      role: user.timeGateRole,
+      companyId: user.company.id,
+    };
   }
 
   private async validateCredentials(dto: LoginDto) {
@@ -1722,6 +1786,7 @@ export class AuthService {
     // Tenant login (dashboard / mobile bootstrap): SKU selects the organization User.
     // Never short-circuit to platform Admin when a SKU is present — same email may exist in both tables.
     if (sku) {
+      await this.loginLock.reserve('user', normalizedEmail);
       const company = await this.prisma.company.findFirst({
         where: { sku: sku.toUpperCase() },
         select: { id: true },
@@ -1743,6 +1808,7 @@ export class AuthService {
       if (!ok) {
         throw new UnauthorizedException('Identifiants incorrects');
       }
+      await this.loginLock.succeed(normalizedEmail, [user.id]);
       return {
         kind: 'user' as const,
         id: user.id,
@@ -1753,6 +1819,7 @@ export class AuthService {
     }
 
     // Platform login (console): no SKU — Admin entity only.
+    await this.loginLock.reserve('admin', normalizedEmail);
     const admin = await this.prisma.admin.findUnique({
       where: { email: normalizedEmail },
     });
@@ -1763,6 +1830,7 @@ export class AuthService {
     if (!ok) {
       throw new UnauthorizedException('Identifiants incorrects');
     }
+    await this.loginLock.clear('admin', normalizedEmail);
     return {
       kind: 'admin' as const,
       id: admin.id,

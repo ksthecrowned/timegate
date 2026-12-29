@@ -6,12 +6,14 @@ import { KIOSK_ACCESS_REVOKED } from "../lib/kiosk-sse";
 import { getPendingVerifyCount, syncOfflineVerifications } from "../lib/offline-verify-queue";
 import {
   bootstrapOperator,
+  CompanyChoiceError,
   fetchKioskConfig,
   fetchKiosksForBranch,
   getKioskFeatures,
   getProvisionState,
   getTimeGateApiBase,
   provisionKiosk,
+  type KioskCompany,
   type KioskFeatures,
   type TimeGateBranch,
   type TimeGateKiosk,
@@ -24,7 +26,7 @@ export function useKioskHome() {
   const [step, setStep] = useState<SetupStep>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [sku, setSku] = useState("");
+  const [companies, setCompanies] = useState<KioskCompany[]>([]);
   const [showPassword, setShowPassword] = useState(false);
   const [operatorToken, setOperatorToken] = useState<string | null>(null);
   const [branches, setBranches] = useState<TimeGateBranch[]>([]);
@@ -161,11 +163,12 @@ export function useKioskHome() {
     [operatorToken],
   );
 
-  const handleLoginStep = useCallback(async () => {
+  const handleLoginStep = useCallback(async (companyId?: string) => {
     setFeedback(null);
     setSubmitting(true);
     try {
-      const data = await bootstrapOperator(email.trim(), password, sku.trim());
+      const data = await bootstrapOperator(email.trim(), password, companyId);
+      setCompanies([]);
       setOperatorToken(data.operatorToken);
       setBranches(data.branches);
       setStep("site");
@@ -173,17 +176,23 @@ export function useKioskHome() {
         await handleChooseBranch(data.branches[0], data.operatorToken);
       }
     } catch (e) {
+      if (e instanceof CompanyChoiceError) {
+        setCompanies(e.companies);
+        return;
+      }
       setFeedback({
         kind: "error",
         message:
-          e instanceof Error
-            ? `${e.message}. Vérifiez l'email, le mot de passe et le SKU.`
+          e instanceof Error && "status" in e && e.status === 429
+            ? `${e.message}.`
+            : e instanceof Error
+            ? `${e.message}. Vérifiez l'e-mail et le mot de passe.`
             : "Connexion impossible. Vérifiez votre saisie.",
       });
     } finally {
       setSubmitting(false);
     }
-  }, [email, password, sku, handleChooseBranch]);
+  }, [email, password, handleChooseBranch]);
 
   const handleProvision = useCallback(async () => {
     if (!operatorToken || !selectedBranch) return;
@@ -237,7 +246,7 @@ export function useKioskHome() {
     step,
     email,
     password,
-    sku,
+    companies,
     showPassword,
     branches,
     selectedBranch,
@@ -254,7 +263,7 @@ export function useKioskHome() {
     setupSubtitle,
     setEmail,
     setPassword,
-    setSku,
+    setCompanies,
     setShowPassword,
     setSelectedKioskId,
     setCreatingNewKiosk,

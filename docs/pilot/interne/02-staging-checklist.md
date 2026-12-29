@@ -6,10 +6,10 @@ Objectif : environnement stable, isolé, documenté — pas le laptop du dévelo
 ## A. Décisions d’hébergement
 
 - [ ] Choisir le mode : **staging cloud** (recommandé) **ou** serveur on-prem client (plus lourd)
-- [ ] URL publiques HTTPS prévues :
-  - [ ] API : `https://api-staging.…/api/v1`
-  - [ ] Dashboard : `https://app-staging.…`
-  - [ ] Console : `https://admin-staging.…` (interne TimeGate uniquement si possible)
+- [ ] URL publiques HTTPS prévues (production : [timegatehr.app](../../ecosystem/reference/domaine.md)) :
+  - [ ] API : `https://api-staging.timegatehr.app/api/v1`
+  - [ ] Dashboard : `https://staging.timegatehr.app`
+  - [ ] Console : `https://console-staging.timegatehr.app` (interne TimeGate uniquement si possible)
 - [ ] Base PostgreSQL dédiée (pas la prod, pas le PC local)
 - [ ] Stockage fichiers (R2/S3) dédié staging **ou** désactivé si hors scope photos
 - [ ] CORS_ORIGIN = URLs staging exactes (dashboard + console + origins mobiles si besoin)
@@ -48,7 +48,7 @@ Objectif : environnement stable, isolé, documenté — pas le laptop du dévelo
 ### App employé (`employee-app/`)
 
 - [ ] Build de preview (EAS / APK interne) **ou** Expo Go si acceptable
-- [ ] `EXPO_PUBLIC_TIMEGATE_API_URL` → API staging (HTTPS)
+- [ ] `EXPO_PUBLIC_API_URL` → API staging (HTTPS)
 - [ ] Push FCM : projet Firebase **staging** (pas prod)
 - [ ] 1 téléphone de test login employé OK
 
@@ -56,7 +56,7 @@ Objectif : environnement stable, isolé, documenté — pas le laptop du dévelo
 
 - [ ] Tablette Android dédiée pilote
 - [ ] API URL en HTTPS (ou HTTP LAN contrôlé documenté)
-- [ ] Provision test : branche + kiosk
+- [ ] Provision test : site + borne
 - [ ] Heartbeat → kiosk ONLINE dans dashboard
 - [ ] Au moins PIN **ou** visage validé
 
@@ -75,7 +75,7 @@ Choisir **une** option :
 
 - [ ] Créer org (console ou signup) + abonnement TRIAL / clé
 - [ ] Créer ADMIN / MANAGER / 5 employés
-- [ ] 1 branche, 1 horaire, affectations du jour
+- [ ] 1 site, 1 horaire, affectations du jour
 - [ ] 1 kiosk + PIN ou enroll face
 - [ ] Documenter les **vrais** emails dans une fiche accès **privée** (pas dans git)
 

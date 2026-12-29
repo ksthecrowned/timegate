@@ -11,7 +11,7 @@ Back-office Next.js pour ADMIN / MANAGER (RH, employés, planning, paie, logs fa
 
 ## Auth
 
-- Login → API `POST /auth/login` (+ SKU)
+- Login → API `POST /auth/company/login` (e-mail, mot de passe)
 - Session NextAuth ; appels API Bearer via `lib/http` + `lib/auth/timegate-auth.ts`
 - `AUTH_SECRET` **propre au dashboard** (ne pas partager avec console)
 

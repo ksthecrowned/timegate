@@ -22,7 +22,7 @@ Mis en page dans [`depliant.html`](depliant.html). Les textes en citation sont c
 > **On passe vous voir ?**
 > Nous venons avec la tablette. Vous essayez vous-même, dans vos bureaux.
 > Écrivez-nous sur WhatsApp
-> Styve Maba, +242 06 515 23 74, kaiserstyve2@gmail.com, timegate-one.vercel.app
+> Styve Maba, +242 06 515 23 74, kaiserstyve2@gmail.com, timegatehr.app
 
 ## Intérieur
 

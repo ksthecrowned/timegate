@@ -3,6 +3,7 @@
 import AuthShell from '@/components/landing/AuthShell'
 import { SwitcherField } from '@/components/ui/FormField'
 import { safeCallbackUrl } from '@/lib/auth/callback-url'
+import { companyChoices, loginTimeGate, type CompanyChoice } from '@/lib/auth/timegate-auth'
 import { signIn } from 'next-auth/react'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
@@ -23,7 +24,7 @@ export default function LoginPage() {
   const [callbackUrl, setCallbackUrl] = useState('/')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [sku, setSku] = useState('')
+  const [companies, setCompanies] = useState<CompanyChoice[]>([])
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -35,24 +36,29 @@ export default function LoginPage() {
     setCallbackUrl(safeCallbackUrl(params.get('callbackUrl')) ?? '/')
   }, [])
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const login = async (companyId?: string) => {
     setLoading(true)
     setError('')
     setSessionExpired(false)
 
     try {
-      const result = await signIn('credentials', {
-        email: email.trim(),
-        password,
-        sku: sku.trim() || undefined,
-        redirect: false,
-        callbackUrl,
-      })
+      const credentials = { email: email.trim(), password, ...(companyId ? { companyId } : {}) }
+      const result = await signIn('credentials', { ...credentials, redirect: false, callbackUrl })
+
+      if (result?.code === 'company_choice') {
+        const found = await loginTimeGate(credentials).then(() => [], companyChoices)
+        setCompanies(found)
+        if (!found.length) setError('Impossible de joindre TimeGate. Vérifiez votre connexion.')
+        setLoading(false)
+        return
+      }
 
       if (result?.error) {
+        setCompanies([])
         setError(
-          'Connexion refusée. Vérifiez l’e-mail, le mot de passe et le code de l’entreprise. Les employés se connectent depuis l’application TimeGate.',
+          result.code === 'too_many_attempts'
+            ? 'Trop d’essais. Attendez 15 minutes ou réinitialisez votre mot de passe.'
+            : 'Connexion refusée. Vérifiez l’e-mail et le mot de passe. Les employés se connectent depuis l’application TimeGate.',
         )
         setLoading(false)
         return
@@ -64,6 +70,34 @@ export default function LoginPage() {
       setError('Impossible de joindre TimeGate. Vérifiez votre connexion.')
       setLoading(false)
     }
+  }
+
+  if (companies.length > 0) {
+    return (
+      <AuthShell title="Quelle entreprise ?" intro="Votre e-mail donne accès à plusieurs entreprises.">
+        <div className="mt-8 space-y-3">
+          {companies.map((company) => (
+            <button
+              key={company.id}
+              type="button"
+              disabled={loading}
+              onClick={() => void login(company.id)}
+              className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 px-4 py-3.5 text-left text-base font-semibold transition-colors hover:border-primary hover:bg-primary/5 disabled:opacity-70 dark:border-border-dark dark:text-white"
+            >
+              <span className="min-w-0 truncate">{company.name}</span>
+              <i className="fa-solid fa-chevron-right text-sm text-primary" aria-hidden />
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setCompanies([])}
+            className="pt-2 text-sm font-semibold text-primary hover:underline"
+          >
+            Changer de compte
+          </button>
+        </div>
+      </AuthShell>
+    )
   }
 
   return (
@@ -81,7 +115,12 @@ export default function LoginPage() {
           </div>
         )}
 
-        <form onSubmit={handleLogin} className="space-y-5">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void login()
+          }}
+          className="space-y-5">
           <div>
             <label htmlFor="email" className="block text-sm font-medium mb-2 dark:text-white">
               E-mail
@@ -134,20 +173,6 @@ export default function LoginPage() {
             >
               Mot de passe oublié ?
             </Link>
-          </div>
-
-          <div>
-            <label htmlFor="sku" className="block text-sm font-medium mb-2 dark:text-white">
-              Code de l’entreprise
-            </label>
-            <input
-              type="text"
-              id="sku"
-              className="input"
-              placeholder="Exemple : SOTR"
-              value={sku}
-              onChange={(e) => setSku(e.target.value)}
-            />
           </div>
 
           <SwitcherField

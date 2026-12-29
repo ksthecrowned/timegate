@@ -43,7 +43,7 @@ Valider que TimeGate répond au besoin **pointage de confiance + RH de terrain**
 ### Phase A — Web only (jours 1–3)
 
 Dashboard + manager + admin. Pas de borne obligatoire.  
-Objectif : valider navigation, rôles, données RH, planning prévu vs équipe du jour.
+Objectif : valider navigation, rôles, données RH, planning prévu et écran Aujourd’hui.
 
 ### Phase B — Pointage (jours 4–10)
 
@@ -65,7 +65,7 @@ Objectif : friction réelle, perf, confiance métier.
 Le pilote est **réussi** si **au moins 5/7** sont vrais :
 
 1. [ ] Un admin peut créer / modifier un employé et un horaire sans aide technique.
-2. [ ] Un manager voit l’état de l’équipe du jour cohérent avec les pointages.
+2. [ ] Un manager voit l’écran Aujourd’hui cohérent avec les pointages.
 3. [ ] Au moins **20 pointages valides** enregistrés sur la période (toutes méthodes confondues).
 4. [ ] Une demande de congé est créée puis approuvée / refusée de bout en bout.
 5. [ ] Un export présence ou timesheet est généré et compris par le client.

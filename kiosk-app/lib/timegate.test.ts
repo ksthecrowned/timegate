@@ -47,3 +47,22 @@ test("rien d'enregistré : l'information arrive jusqu'à l'écran, sans barre ve
   expect(result.recorded).toBe(false);
   expect(result.message).toBe("Bienvenue Kevin. Départ déjà enregistré");
 });
+
+test("installation : sans code entreprise, et l'opérateur choisit s'il en a plusieurs", async () => {
+  const sent: unknown[] = [];
+  globalThis.fetch = (async (_: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body)) as { companyId?: string };
+    sent.push(body);
+    return body.companyId
+      ? new Response(JSON.stringify({ operator_token: "jeton", branches: [] }))
+      : new Response(
+          JSON.stringify({ message: "Choisissez l’entreprise", companies: [{ id: "B", name: "Sotrafer" }] }),
+          { status: 409 },
+        );
+  }) as never;
+  const error = await kiosk.bootstrapOperator("a@b.cg", "motdepasse1").catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(kiosk.CompanyChoiceError);
+  expect((error as InstanceType<typeof kiosk.CompanyChoiceError>).companies[0].name).toBe("Sotrafer");
+  expect((await kiosk.bootstrapOperator("a@b.cg", "motdepasse1", "B")).operatorToken).toBe("jeton");
+  expect(sent[0]).toEqual({ email: "a@b.cg", password: "motdepasse1" });
+});

@@ -1,4 +1,4 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { authConfig } from "@/auth.config";
 import { REFRESH_TOKEN_ERROR } from "@/lib/auth/constants";
@@ -8,7 +8,9 @@ import {
   shouldRefreshAccessToken,
 } from "@/lib/auth/refresh-access-token";
 import { isRefreshEnabled } from "@/lib/auth/env";
+import { HttpError } from "@/lib/http/errors";
 import {
+  companyChoices,
   fetchSubscriptionStatus,
   fetchTimeGateMe,
   loginTimeGate,
@@ -16,6 +18,15 @@ import {
 } from "@/lib/auth/timegate-auth";
 import { mapSubscriptionSessionFields } from "@/lib/auth/subscription-session";
 import { isDashboardRole } from "@/lib/timegate/roles";
+
+/** La page de connexion reconnaît ce code et demande quelle entreprise ouvrir. */
+class CompanyChoiceRequired extends CredentialsSignin {
+  code = "company_choice";
+}
+
+class TooManyAttempts extends CredentialsSignin {
+  code = "too_many_attempts";
+}
 
 export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
   ...authConfig,
@@ -26,12 +37,12 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Mot de passe", type: "password" },
-        sku: { label: "Organisation (SKU)", type: "text" },
+        companyId: { label: "Entreprise", type: "text" },
       },
       async authorize(credentials) {
         const email = credentials?.email;
         const password = credentials?.password;
-        const sku = credentials?.sku;
+        const companyId = credentials?.companyId;
         if (typeof email !== "string" || typeof password !== "string") {
           return null;
         }
@@ -40,7 +51,7 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
           const login = await loginTimeGate({
             email: email.trim(),
             password,
-            sku: typeof sku === "string" && sku.trim() ? sku.trim() : undefined,
+            companyId: typeof companyId === "string" && companyId ? companyId : undefined,
           });
 
           const accessToken = login.access_token;
@@ -72,6 +83,8 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
             accessTokenExpires: getAccessTokenExpiry(accessToken),
           };
         } catch (error) {
+          if (companyChoices(error).length) throw new CompanyChoiceRequired();
+          if (error instanceof HttpError && error.status === 429) throw new TooManyAttempts();
           console.error("[auth] login failed:", error);
           return null;
         }

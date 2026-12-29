@@ -13,6 +13,30 @@ export async function runUc01(ctx) {
   if (ctx.tokens.superAdmin) pass(ctx, 'UC-01 Super admin login')
   else fail(ctx, 'UC-01 Super admin login')
 
+  const tenant = (email, extra = {}) =>
+    request('/auth/company/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password: DEFAULT_PASSWORD, ...extra }),
+    })
+  const noCode = await tenant('admin@sotrafer.cg')
+  if (noCode.json?.access_token) pass(ctx, 'UC-01 Dashboard sans code entreprise')
+  else fail(ctx, 'UC-01 Dashboard sans code entreprise', detail(noCode.json))
+  const platform = await tenant('superadmin@timegate.com')
+  if (platform.res.status === 401) pass(ctx, 'UC-01 Compte console refusé sur le dashboard')
+  else fail(ctx, 'UC-01 Compte console refusé sur le dashboard', String(platform.res.status))
+  const customer = await login('admin@sotrafer.cg')
+  if (!customer) pass(ctx, 'UC-01 Compte client refusé sur la console')
+  else fail(ctx, 'UC-01 Compte client refusé sur la console')
+  for (const extra of [{}, { sku: 'SOTR' }]) {
+    const label = extra.sku ? 'UC-01 Borne déjà installée (avec code)' : 'UC-01 Installation de borne sans code'
+    const boot = await request('/auth/kiosk/bootstrap', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'admin@sotrafer.cg', password: DEFAULT_PASSWORD, ...extra }),
+    })
+    if (boot.json?.operator_token) pass(ctx, label)
+    else fail(ctx, label, detail(boot.json))
+  }
+
   const badLogin = await request('/auth/login', {
     method: 'POST',
     body: JSON.stringify({

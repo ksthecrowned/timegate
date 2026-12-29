@@ -4,12 +4,18 @@
 
 | Acteur | Route | Client |
 |--------|-------|--------|
-| Org user (ADMIN/MANAGER/EMPLOYEE) | `POST /auth/login` (+ optionnel `sku`) | dashboard (ADMIN/MANAGER), parfois EMPLOYEE |
+| ADMIN / MANAGER | `POST /auth/company/login` | dashboard |
 | Signup self-serve | `POST /auth/signup` | dashboard |
 | Employee portal | `POST /auth/employee/identify` → `POST /auth/employee/login` | employee-app |
-| PLATFORM_ADMIN | login console → session ; APIs `/auth/super-admin/*` | console |
+| PLATFORM_ADMIN | `POST /auth/login` sans `sku` → session ; APIs `/auth/super-admin/*` | console |
 | Kiosk bootstrap | `POST /auth/kiosk/bootstrap` | kiosk-app (opérateur) |
 | Kiosk provision | `POST /auth/kiosk/provision` | ADMIN/MANAGER → JWT lifetime appareil |
+
+`company/login` et `kiosk/bootstrap` n'ouvrent jamais un compte console. Même e-mail et même mot de passe dans plusieurs entreprises : réponse 409 `{ companies: [{ id, name }] }`, puis nouvel appel avec `companyId`. `sku` reste accepté pour les bornes déjà installées.
+
+Mot de passe oublié : change le mot de passe de tous les comptes de cet e-mail et ferme leurs sessions.
+
+Essais limités par e-mail (`timegate_login_lock`) : 10 erreurs de mot de passe puis 15 minutes d'attente (429), 10 erreurs de code de réinitialisation puis une heure. Un nouveau mot de passe par « Mot de passe oublié » débloque tout de suite. La console a son propre compteur.
 
 ## Tokens
 

@@ -1,6 +1,6 @@
 # Variables d'environnement
 
-Ne pas committer de `.env` locaux. Templates : `*/.env.example`.
+Ne pas committer de `.env` locaux. Templates : `*/.env.example`. Valeurs de production : [`domaine.md`](./domaine.md).
 
 ## api
 
@@ -15,7 +15,8 @@ Ne pas committer de `.env` locaux. Templates : `*/.env.example`.
 | `CORS_ORIGIN` | Ex. `http://localhost:3000,http://localhost:3002` (+ origins mobiles) |
 | `FACE_ENGINE_PYTHON_BIN`, `FACE_ENGINE_SCRIPT_PATH`, `FACE_ENGINE_TIMEOUT_MS`, `FACE_VERIFY_THRESHOLD`, `FACE_MATCH_MARGIN` | Face |
 | `R2_*` | Photos Cloudflare R2 |
-| `MAIL_*` | OTP reset password |
+| `MAIL_*` | OTP reset password, rapports et alertes. `MAIL_FROM` par défaut : `no-reply@timegatehr.app` |
+| `DASHBOARD_URL` | Lien vers le dashboard dans le rapport hebdomadaire ; sans elle, l'e-mail part sans lien |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | FCM |
 | `DATABASE_POOL_MAX`, `DUPLICATE_ATTENDANCE_WINDOW_SECONDS`, `TIMEGATE_ALLOW_CHECKIN_AFTER_BREAK_START` | Ops |
 
@@ -26,6 +27,7 @@ Ne pas committer de `.env` locaux. Templates : `*/.env.example`.
 | `NEXT_PUBLIC_TIMEGATE_API_URL` | Ex. `http://localhost:4001/api/v1` |
 | `AUTH_SECRET` | **Unique par app** — ne pas partager dashboard↔console |
 | `AUTH_URL` | Optionnel |
+| `NEXT_PUBLIC_SITE_URL` (dashboard) | Adresse publique, pour l'aperçu des liens partagés |
 | Firebase web (dashboard) | Push navigateur si configuré |
 
 ## kiosk-app

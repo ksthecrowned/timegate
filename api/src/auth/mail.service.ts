@@ -12,7 +12,7 @@ export class MailService {
   constructor(private readonly config: ConfigService) {
     this.from =
       this.config.get<string>('MAIL_FROM') ??
-      '"TimeGate" <no-reply@timegate.app>';
+      '"TimeGate" <no-reply@timegatehr.app>';
 
     const host = this.config.get<string>('MAIL_HOST');
     if (host) {

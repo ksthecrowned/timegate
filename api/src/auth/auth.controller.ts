@@ -35,6 +35,7 @@ import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { SetManagedLocationsDto } from './dto/set-managed-locations.dto';
 import { LoginDto } from './dto/login.dto';
+import { CompanyLoginDto } from './dto/company-login.dto';
 import { MobileProvisionDto } from './dto/mobile-provision.dto';
 import { MobileVerifyPinDto } from './dto/mobile-verify-pin.dto';
 import { MobileVerifyNfcDto } from './dto/mobile-verify-nfc.dto';
@@ -66,6 +67,12 @@ export class AuthController {
   @Post('login')
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto);
+  }
+
+  @Public()
+  @Post('company/login')
+  companyLogin(@Body() dto: CompanyLoginDto) {
+    return this.auth.companyLogin(dto);
   }
 
   @Public()
@@ -114,7 +121,7 @@ export class AuthController {
 
   @Public()
   @Post('kiosk/bootstrap')
-  kioskBootstrap(@Body() dto: LoginDto) {
+  kioskBootstrap(@Body() dto: CompanyLoginDto) {
     return this.auth.mobileBootstrap(dto);
   }
 

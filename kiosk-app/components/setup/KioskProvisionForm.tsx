@@ -10,7 +10,7 @@ import { OperatorLoginFields } from "./OperatorLoginFields";
 import { MessageBox } from "../shared/MessageBox";
 import { PrimaryButton } from "../shared/PrimaryButton";
 import { colors, Radius, Spacing } from "../../theme/colors";
-import type { TimeGateBranch, TimeGateKiosk } from "../../lib/timegate";
+import type { KioskCompany, TimeGateBranch, TimeGateKiosk } from "../../lib/timegate";
 
 export type SetupStep = "login" | "site" | "device";
 export type SetupFeedback =
@@ -33,7 +33,7 @@ type KioskProvisionFormProps = {
   submitting: boolean;
   email: string;
   password: string;
-  sku: string;
+  companies: KioskCompany[];
   showPassword: boolean;
   branches: TimeGateBranch[];
   selectedBranch: TimeGateBranch | null;
@@ -44,7 +44,8 @@ type KioskProvisionFormProps = {
   location: string;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
-  onSkuChange: (value: string) => void;
+  onChooseCompany: (companyId: string) => void;
+  onChangeAccount: () => void;
   onTogglePassword: () => void;
   onLogin: () => void;
   onChooseBranch: (site: TimeGateBranch) => void;
@@ -62,7 +63,7 @@ export function KioskProvisionForm({
   submitting,
   email,
   password,
-  sku,
+  companies,
   showPassword,
   branches,
   selectedBranch,
@@ -73,7 +74,8 @@ export function KioskProvisionForm({
   location,
   onEmailChange,
   onPasswordChange,
-  onSkuChange,
+  onChooseCompany,
+  onChangeAccount,
   onTogglePassword,
   onLogin,
   onChooseBranch,
@@ -104,23 +106,53 @@ export function KioskProvisionForm({
         <MessageBox variant={feedback.kind} message={feedback.message} />
       ) : null}
 
-      {step === "login" ? (
+      {step === "login" && companies.length > 0 ? (
+        <View style={styles.block}>
+          <Text style={styles.setupGroupLabel}>Quelle entreprise ?</Text>
+          {companies.map((company) => (
+            <Pressable
+              key={company.id}
+              style={({ pressed }) => [
+                styles.setupChoiceCard,
+                pressed && styles.choicePressed,
+              ]}
+              disabled={submitting}
+              onPress={() => onChooseCompany(company.id)}
+            >
+              <View style={styles.choiceRow}>
+                <Ionicons name="business-outline" size={20} color={colors.azurLight} />
+                <Text style={[styles.setupChoiceTitle, { flex: 1 }]}>{company.name}</Text>
+                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+              </View>
+            </Pressable>
+          ))}
+          <Pressable
+            style={({ pressed }) => [
+              styles.setupSecondaryButton,
+              pressed && styles.choicePressed,
+            ]}
+            onPress={onChangeAccount}
+          >
+            <Text style={styles.setupSecondaryButtonText}>Changer de compte</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {step === "login" && companies.length === 0 ? (
         <View style={styles.block}>
           <OperatorLoginFields
             email={email}
             password={password}
-            sku={sku}
             showPassword={showPassword}
             onEmailChange={onEmailChange}
             onPasswordChange={onPasswordChange}
-            onSkuChange={onSkuChange}
             onTogglePassword={onTogglePassword}
           />
 
           <PrimaryButton
             label={submitting ? "Connexion..." : "Se connecter"}
             onPress={onLogin}
-            disabled={submitting || !email.trim() || !password || !sku.trim()}
+            disabled={submitting || !email.trim() || !password}
             loading={submitting}
             variant="primary"
           />

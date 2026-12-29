@@ -299,10 +299,19 @@ async function parseErrorBody(res: Response): Promise<string> {
   return text;
 }
 
+export type KioskCompany = { id: string; name: string };
+
+/** Même e-mail et même mot de passe dans plusieurs entreprises : l'opérateur choisit. */
+export class CompanyChoiceError extends Error {
+  constructor(readonly companies: KioskCompany[]) {
+    super("Choisissez l'entreprise");
+  }
+}
+
 export async function bootstrapOperator(
   email: string,
   password: string,
-  sku: string,
+  companyId?: string,
 ): Promise<{
   operatorToken: string;
   branches: TimeGateBranch[];
@@ -313,10 +322,14 @@ export async function bootstrapOperator(
     body: JSON.stringify({
       email,
       password,
-      sku,
+      companyId,
     }),
   });
   if (!res.ok) {
+    if (res.status === 409) {
+      const body = (await res.clone().json().catch(() => null)) as { companies?: KioskCompany[] } | null;
+      if (body?.companies?.length) throw new CompanyChoiceError(body.companies);
+    }
     const message = await parseErrorBody(res);
     throw new KioskApiError(`Connexion impossible : ${message}`, res.status);
   }

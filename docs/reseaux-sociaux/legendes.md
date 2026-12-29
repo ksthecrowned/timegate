@@ -1,6 +1,6 @@
 # Légendes prêtes à publier
 
-Numéro WhatsApp : +242 06 515 23 74 · Site : timegate-one.vercel.app
+Numéro WhatsApp : +242 06 515 23 74 · Site : timegatehr.app
 
 ## Où va chaque image
 

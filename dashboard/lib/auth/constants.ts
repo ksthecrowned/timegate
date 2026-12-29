@@ -3,7 +3,7 @@ export const REFRESH_TOKEN_ERROR = 'RefreshAccessTokenError' as const
 
 /** Routes auth TimeGate (`/api/v1/auth/*`). */
 export const TIMEGATE_AUTH_ROUTES = {
-  login: '/auth/login',
+  login: '/auth/company/login',
   employeeLogin: '/auth/employee/login',
   refresh: '/auth/refresh',
   logout: '/auth/logout',

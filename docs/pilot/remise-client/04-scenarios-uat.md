@@ -17,7 +17,7 @@ Légende résultats : `OK` · `KO` · `N/A` · `Partiel`
 |--|--|
 | Rôle | ADMIN puis MANAGER |
 | Prérequis | Accès dashboard |
-| Étapes | 1. Login ADMIN + SKU<br>2. Parcourir le menu<br>3. Logout → login MANAGER<br>4. Vérifier absences d’écrans sensibles (paie / users selon droits) |
+| Étapes | 1. Login ADMIN<br>2. Parcourir le menu<br>3. Logout → login MANAGER<br>4. Vérifier absences d’écrans sensibles (paie / users selon droits) |
 | Attendu | Menus cohérents ; pas d’erreur 500 à l’accueil |
 | Résultat | ☐ |
 

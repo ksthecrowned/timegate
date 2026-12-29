@@ -20,7 +20,7 @@
 | Critère | Note 1–5 | Commentaire |
 |---------|----------|-------------|
 | Facilité admin / RH | | |
-| Utilité manager (équipe du jour / inbox) | | |
+| Utilité manager (Aujourd’hui / À traiter) | | |
 | Fiabilité du pointage | | |
 | App employé | | |
 | Clarté des libellés / parcours | | |

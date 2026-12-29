@@ -36,7 +36,11 @@ function LoginForm() {
       })
 
       if (result?.error) {
-        setError('Identifiants invalides ou accès réservé à la console plateforme.')
+        setError(
+          result.code === 'too_many_attempts'
+            ? 'Trop d’essais. Attendez 15 minutes.'
+            : 'Identifiants invalides ou accès réservé à la console plateforme.',
+        )
         return
       }
 

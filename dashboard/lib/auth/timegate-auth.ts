@@ -1,5 +1,6 @@
 import { TIMEGATE_AUTH_ROUTES } from '@/lib/auth/constants'
 import { http } from '@/lib/http'
+import { HttpError } from '@/lib/http/errors'
 import type {
   LoginResponse,
   SignupResponse,
@@ -27,15 +28,17 @@ export type SignupPayload = {
 export type LoginPayload = {
   email: string
   password: string
-  sku?: string
+  companyId?: string
 }
+
+export type CompanyChoice = { id: string; name: string }
 
 /** POST /auth/signup */
 export function signupTimeGate(payload: SignupPayload): Promise<SignupResponse> {
   return http.post<SignupResponse>(TIMEGATE_AUTH_ROUTES.signup, payload, { skipAuth: true })
 }
 
-/** POST /auth/login */
+/** POST /auth/company/login */
 export function loginTimeGate(payload: LoginPayload): Promise<LoginResponse> {
   return http.post<LoginResponse>(TIMEGATE_AUTH_ROUTES.login, payload, { skipAuth: true })
 }
@@ -70,9 +73,12 @@ export function activateSubscription(
   )
 }
 
-/** @deprecated Alias legacy */
-export const loginAdmin = (email: string, password: string, sku?: string) =>
-  loginTimeGate({ email, password, sku })
+/** Entreprises proposées quand le même e-mail et le même mot de passe en ouvrent plusieurs (409). */
+export function companyChoices(error: unknown): CompanyChoice[] {
+  if (!(error instanceof HttpError) || error.status !== 409) return []
+  const body = error.body as { companies?: CompanyChoice[] } | null
+  return Array.isArray(body?.companies) ? body.companies : []
+}
 
 /** POST /auth/forgot-password — même réponse qu'il existe un compte ou non. */
 export function requestPasswordReset(email: string): Promise<{ ok: true }> {

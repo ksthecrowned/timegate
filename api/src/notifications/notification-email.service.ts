@@ -10,7 +10,7 @@ export class NotificationEmailService {
   private readonly from: string;
 
   constructor(private readonly config: ConfigService) {
-    this.from = this.config.get<string>('MAIL_FROM') ?? '"TimeGate" <no-reply@timegate.app>';
+    this.from = this.config.get<string>('MAIL_FROM') ?? '"TimeGate" <no-reply@timegatehr.app>';
     const host = this.config.get<string>('MAIL_HOST');
     if (!host) {
       this.logger.warn('[mail:dev] MAIL_HOST not set — notification emails will be logged.');

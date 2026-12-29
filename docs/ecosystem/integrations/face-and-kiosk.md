@@ -8,7 +8,7 @@
 
 ## Provisioning kiosk
 
-1. `POST /auth/kiosk/bootstrap` — opérateur (admin/manager + SKU) → branches
+1. `POST /auth/kiosk/bootstrap` — opérateur (admin/manager) → branches
 2. `POST /auth/kiosk/provision` — JWT lifetime lié à `TimeGateKiosk` / branch
 3. App stocke le token ; heartbeat ~90s : `POST /auth/kiosk/heartbeat`
 

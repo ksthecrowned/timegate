@@ -1483,6 +1483,15 @@ model TimeGateKioskPinLock {
   @@map("timegate_kiosk_pin_lock")
 }
 
+/// Essais de connexion récents, par e-mail (empreinte SHA-256).
+model TimeGateLoginLock {
+  id            String   @id @db.VarChar(80)
+  attempts      Int      @default(0)
+  lastAttemptAt DateTime @default(now()) @map("last_attempt_at") @db.Timestamptz(3)
+
+  @@map("timegate_login_lock")
+}
+
 model TimeGateTrustedDevice {
   id              String                       @id @db.VarChar(140)
   createdAt       DateTime                     @default(now()) @map("created_at")

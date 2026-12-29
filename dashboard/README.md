@@ -5,7 +5,7 @@ Backoffice web Next.js 15 pour les équipes admin / RH TimeGate (port **3000**).
 ## Prérequis
 
 - API TimeGate (`api`, port **4001** par défaut)
-- Compte **ADMIN** ou **MANAGER** + SKU organisation (ex. `SOTR` après seed)
+- Compte **ADMIN** ou **MANAGER** (e-mail et mot de passe)
 
 ## Installation
 
@@ -25,10 +25,10 @@ bun run dev
 
 ## Comptes seed (démo)
 
-| Rôle | Email | Mot de passe | SKU |
-|------|-------|--------------|-----|
-| ADMIN | `admin@sotrafer.cg` | `ChangeMe123!` | `SOTR` |
-| MANAGER | `manager@sotrafer.cg` | `ChangeMe123!` | `SOTR` |
+| Rôle | Email | Mot de passe |
+|------|-------|--------------|
+| ADMIN | `admin@sotrafer.cg` | `ChangeMe123!` |
+| MANAGER | `manager@sotrafer.cg` | `ChangeMe123!` |
 
 ## Scripts
 

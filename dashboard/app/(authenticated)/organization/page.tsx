@@ -151,9 +151,6 @@ export default function OrganizationSettingsPage() {
                   onChange={(e) => setForm((f) => ({ ...f, abbr: e.target.value }))}
                 />
               </FormField>
-              <FormField label="Code de connexion">
-                <Input value={company?.sku ?? ''} readOnly />
-              </FormField>
               <FormField label="Fuseau horaire">
                 <SelectSearch
                   instanceId="org-timezone"

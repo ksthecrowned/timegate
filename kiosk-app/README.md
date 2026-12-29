@@ -7,7 +7,7 @@ L’espace employé (congés, soldes, pointages personnels) est dans **`employee
 ## Prérequis
 
 - API TimeGate en cours d'exécution (`api`, port **4001** par défaut)
-- Compte **ADMIN** ou **MANAGER** + SKU organisation (ex. **`SOTR`** après seed)
+- Compte **ADMIN** ou **MANAGER** (e-mail et mot de passe)
 - Employés avec visage enrôlé sur la branche du kiosk choisi
 - Moteur facial configuré côté API (`FACE_ENGINE_*`, voir `docs/ecosystem/reference/env-vars.md`)
 
@@ -36,7 +36,7 @@ Android autorise le HTTP en dev via `usesCleartextTraffic` dans `app.json`. En p
 
 ## Parcours kiosk
 
-1. **Bootstrap** — `POST /auth/kiosk/bootstrap` (email, mot de passe, SKU) → token opérateur + liste des branches
+1. **Bootstrap** — `POST /auth/kiosk/bootstrap` (e-mail, mot de passe) → token opérateur + liste des branches
 2. **Provision** — choix branche + appareil → `POST /auth/kiosk/provision` → token lifetime stocké localement
 3. **Scan** — `POST /auth/kiosk/verify` (photo multipart) ; pointage + log si match
 4. **NFC** — `POST /auth/kiosk/verify-nfc` (badge UID) — pas de fallback PIN
@@ -45,10 +45,10 @@ Android autorise le HTTP en dev via `usesCleartextTraffic` dans `app.json`. En p
 
 ## Comptes seed (démo)
 
-| Usage | Email | Mot de passe | SKU |
-|-------|-------|--------------|-----|
-| Provision kiosk | `admin@sotrafer.cg` | `ChangeMe123!` | `SOTR` |
-| Manager kiosk | `manager@sotrafer.cg` | `ChangeMe123!` | `SOTR` |
+| Usage | Email | Mot de passe |
+|-------|-------|--------------|
+| Provision kiosk | `admin@sotrafer.cg` | `ChangeMe123!` |
+| Manager kiosk | `manager@sotrafer.cg` | `ChangeMe123!` |
 
 Application employé : `patrick.mukendi@sotrafer.cg` / `ChangeMe123!`
 

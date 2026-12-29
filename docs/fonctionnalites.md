@@ -109,6 +109,7 @@ Il sait répondre sur : l'équipe à une date, les heures d'une personne, les re
 
 - Un compte employé n'accède qu'à ses propres données (test UC-21).
 - Les entreprises sont séparées ; l'appartenance est lue côté serveur.
+- Connexion par e-mail et mot de passe. Après 10 erreurs, 15 minutes d'attente (test UC-22).
 - Les photos prises à la borne sont effacées après 30 jours, durée réglable. La photo d'inscription est conservée avec la fiche.
 - Reconnaissance : seuil 0,92 et refus si deux employés se ressemblent trop.
 

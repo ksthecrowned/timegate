@@ -10,6 +10,7 @@ import { SaasModule } from '../saas/saas.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { KioskPinLockService } from './kiosk-pin-lock.service';
+import { LoginLockService } from './login-lock.service';
 import { MailService } from './mail.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { FaceModule } from '../face/face.module';
@@ -41,6 +42,7 @@ import { CloudflareR2Service } from '../storage/cloudflare-r2.service';
   providers: [
     AuthService,
     KioskPinLockService,
+    LoginLockService,
     MailService,
     CloudflareR2Service,
     JwtStrategy,
