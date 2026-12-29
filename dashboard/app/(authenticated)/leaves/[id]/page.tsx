@@ -7,8 +7,8 @@ import PageHeader from '@/components/ui/PageHeader'
 import { SkeletonDetailCard } from '@/components/ui/Skeleton'
 import ActionButtons from '@/components/ui/ActionButtons'
 import StatusBadge from '@/components/ui/StatusBadge'
-import { ApiErrorBanner, DetailCard, DetailRow, primaryBtnClass } from '@/components/timegate/ui'
-import { deleteLeave, getLeave } from '@/lib/timegate/leaves'
+import { ApiErrorBanner, DetailCard, DetailRow, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
+import { decideLeave, deleteLeave, getLeave } from '@/lib/timegate/leaves'
 import type { Leave } from '@/lib/timegate/types'
 import { formatApiDate, formatApiDateTime } from '@/lib/date-utils'
 import { HttpError } from '@/lib/http'
@@ -26,6 +26,8 @@ export default function LeaveDetailPage() {
   const [row, setRow] = useState<Leave | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [deciding, setDeciding] = useState(false)
+  const [decided, setDecided] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -42,6 +44,20 @@ export default function LeaveDetailPage() {
   useEffect(() => {
     void load()
   }, [load])
+
+  async function decide(status: 'APPROVED' | 'REJECTED') {
+    setDeciding(true)
+    setError('')
+    try {
+      await decideLeave(id, status)
+      setDecided(status === 'APPROVED' ? 'Congé accepté. L’employé est prévenu.' : 'Congé refusé. L’employé est prévenu.')
+      setRow(await getLeave(id))
+    } catch (err) {
+      setError(err instanceof HttpError ? err.message : 'La décision n’a pas pu être enregistrée.')
+    } finally {
+      setDeciding(false)
+    }
+  }
 
   return (
     <div>
@@ -86,6 +102,17 @@ export default function LeaveDetailPage() {
             label="Créé le"
             value={formatApiDateTime(row.createdAt)}
           />
+          {decided ? <p className="px-5 py-4 text-sm font-medium text-primary">{decided}</p> : null}
+          {row.status === 'PENDING' ? (
+            <div className="flex flex-wrap justify-end gap-2 px-5 py-4">
+              <button type="button" disabled={deciding} className={secondaryBtnClass} onClick={() => void decide('REJECTED')}>
+                Refuser
+              </button>
+              <button type="button" disabled={deciding} className={primaryBtnClass} onClick={() => void decide('APPROVED')}>
+                Accepter
+              </button>
+            </div>
+          ) : null}
         </DetailCard>
       ) : null}
     </div>

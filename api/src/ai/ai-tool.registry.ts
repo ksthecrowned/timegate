@@ -50,7 +50,7 @@ const PAYROLL_TOOL_NAMES = new Set([
 ]);
 
 /** Réservés aux administrateurs, comme les écrans correspondants. */
-const ADMIN_TOOL_NAMES = new Set(['get_contracts', 'prepare_leave_decision']);
+const ADMIN_TOOL_NAMES = new Set(['get_contracts']);
 
 const PERSON = { employeeName: { type: 'string', description: 'Nom ou prénom de la personne' } };
 const PERIOD = {
@@ -944,7 +944,7 @@ export class AiToolRegistry {
     };
   }
 
-  /** Lecture seule : la décision passe par `PATCH /leaves/:id`, au nom de la personne qui confirme. */
+  /** Lecture seule : la décision passe par `PATCH /leaves/:id/decision`, au nom de la personne qui confirme. */
   private async prepareLeaveDecision(args: Record<string, unknown>, user: JwtUser): Promise<ToolResult> {
     const decision = args.decision;
     if (decision !== 'APPROVED' && decision !== 'REJECTED') {
@@ -962,6 +962,7 @@ export class AiToolRegistry {
       where: {
         companyId: this.requireCompanyId(user),
         status: LeaveApplicationStatus.OPEN,
+        employee: await this.managerScope.employeeFilter(user),
         ...(employeeId ? { employeeId } : {}),
         ...(args.leaveId ? { id: String(args.leaveId) } : {}),
       },
@@ -994,7 +995,7 @@ export class AiToolRegistry {
         `${leave.leaveType.leaveTypeName}, ${from === to ? `le ${frenchDay(from)}` : `du ${frenchDay(from)} au ${frenchDay(to)}`} (${days} jour${days > 1 ? 's' : ''}).`,
         ...(balance.unlimited ? [] : [`Solde avant décision : ${balance.remaining} jour${Number(balance.remaining) > 1 ? 's' : ''}.`]),
       ].join(' '),
-      href: `/leaves/${leave.id}/edit`,
+      href: `/leaves/${leave.id}`,
     };
     return {
       data: { prepared: action.title, detail: action.detail, note: 'Pas encore fait : un bouton de confirmation est affiché.' },

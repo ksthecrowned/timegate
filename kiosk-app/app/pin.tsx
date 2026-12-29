@@ -17,11 +17,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   createKioskIdempotencyKey,
   getProvisionState,
+  searchPinEmployees,
   verifyKioskPin,
   classifyError,
   getVerificationUserMessage,
   isLikelyNetworkError,
   type ErrorCategory,
+  type PinEmployee,
 } from "../lib/timegate";
 import { Brand } from "../components/shared/Brand";
 import { MessageBox } from "../components/shared/MessageBox";
@@ -33,8 +35,12 @@ const IDLE_MS = 60_000;
 
 export default function PinScreen() {
   const router = useRouter();
-  const [employeeId, setEmployeeId] = useState("");
+  const [search, setSearch] = useState("");
+  const [matches, setMatches] = useState<PinEmployee[] | null>(null);
+  const [employee, setEmployee] = useState<PinEmployee | null>(null);
   const [pin, setPin] = useState("");
+  /** Personne reconnue, pointage traité : retour à l'accueil pour le suivant. */
+  const [finished, setFinished] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showPin, setShowPin] = useState(false);
   const [feedback, setFeedback] = useState<
@@ -49,14 +55,53 @@ export default function PinScreen() {
     if (loading) return;
     leaveTimer.current = setTimeout(
       () => router.replace("/"),
-      feedback?.kind === "success" ? SUCCESS_REDIRECT_MS : IDLE_MS,
+      finished ? (feedback?.kind === "success" ? SUCCESS_REDIRECT_MS : 5000) : IDLE_MS,
     );
     return () => {
       if (leaveTimer.current) clearTimeout(leaveTimer.current);
     };
-  }, [employeeId, feedback, loading, pin, router]);
+  }, [employee, feedback, finished, loading, pin, router, search]);
+
+  useEffect(() => {
+    setMatches(null);
+    if (search.trim().length < 2) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      searchPinEmployees(search)
+        .then((found) => {
+          if (!current) return;
+          setMatches(found);
+          setFeedback(null);
+        })
+        .catch((e: unknown) => {
+          if (current) showError(e);
+        });
+    }, 250);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [search]);
+
+  function showError(e: unknown) {
+    const kind: ErrorCategory = classifyError(e);
+    setFeedback({
+      kind,
+      message: isLikelyNetworkError(e)
+        ? "Pas de réseau. Le PIN a besoin d'une connexion : pointez avec le visage, il sera gardé."
+        : getVerificationUserMessage(e),
+    });
+  }
+
+  function changeEmployee() {
+    setEmployee(null);
+    setSearch("");
+    setPin("");
+    setFeedback(null);
+  }
 
   async function onVerify() {
+    if (!employee) return;
     setLoading(true);
     setFeedback(null);
     try {
@@ -69,7 +114,7 @@ export default function PinScreen() {
         setLoading(false);
         return;
       }
-      const result = await verifyKioskPin(employeeId, pin, {
+      const result = await verifyKioskPin(employee.id, pin, {
         idempotencyKey: createKioskIdempotencyKey("verify-pin"),
       });
       setFeedback({
@@ -77,6 +122,7 @@ export default function PinScreen() {
         message: result.message,
       });
       if (result.success) {
+        setFinished(true);
         Speech.speak(result.message || "Pointage enregistré.", {
           language: "fr-FR",
           onError: () => undefined,
@@ -84,25 +130,14 @@ export default function PinScreen() {
         setPin("");
       }
     } catch (e) {
-      const kind: ErrorCategory = classifyError(e);
-      const map: Record<ErrorCategory, "error" | "warn" | "info"> = {
-        error: "error",
-        warn: "warn",
-        info: "info",
-      };
-      setFeedback({
-        kind: map[kind],
-        message: isLikelyNetworkError(e)
-          ? "Pas de réseau. Le PIN a besoin d'une connexion : pointez avec le visage, il sera gardé."
-          : getVerificationUserMessage(e),
-      });
+      setPin("");
+      showError(e);
     } finally {
       setLoading(false);
     }
   }
 
-  const canSubmit =
-    !loading && employeeId.trim().length >= 3 && pin.length >= 4;
+  const canSubmit = !loading && !finished && employee !== null && pin.length >= 4;
 
   return (
     <LinearGradient
@@ -129,19 +164,21 @@ export default function PinScreen() {
                 size={22}
                 color={colors.azurLight}
               />
-              <Text style={styles.backText}>Retour au scan</Text>
+              <Text style={styles.backText}>Retour</Text>
             </Pressable>
 
             <View style={{ marginBottom: Spacing[5] }}>
-              <Brand subtitle="Saisie manuelle" size="sm" />
+              <Brand subtitle="Code PIN" size="sm" />
             </View>
 
             <View style={styles.panel}>
-              <Text style={styles.title}>Pointage par PIN</Text>
+              <Text style={styles.title}>
+                {employee ? employee.name : "Quel est votre nom ?"}
+              </Text>
               <Text style={styles.sub}>
-                Solution de secours si la reconnaissance faciale ne fonctionne
-                pas. Demandez à l'employé de saisir son identifiant et son code
-                PIN.
+                {employee
+                  ? "Tapez votre code PIN."
+                  : "Tapez les premières lettres, puis touchez votre nom."}
               </Text>
 
               {feedback ? (
@@ -151,23 +188,54 @@ export default function PinScreen() {
                 />
               ) : null}
 
-              <Text style={styles.label}>Identifiant employé</Text>
-              <TextInput
-                style={styles.input}
-                value={employeeId}
-                onChangeText={setEmployeeId}
-                autoCapitalize="characters"
-                autoCorrect={false}
-                placeholder="EMP-1234"
-                placeholderTextColor={colors.textMuted}
-              />
-
-              <Text style={styles.label}>PIN (4 à 6 chiffres)</Text>
+              {employee === null ? (
+                <>
+                  <TextInput
+                    style={[styles.input, styles.search]}
+                    value={search}
+                    onChangeText={setSearch}
+                    autoCapitalize="words"
+                    autoCorrect={false}
+                    autoFocus
+                    placeholder="Votre nom"
+                    placeholderTextColor={colors.textMuted}
+                  />
+                  {(matches ?? []).map((match) => (
+                    <Pressable
+                      key={match.id}
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setEmployee(match);
+                        setFeedback(null);
+                      }}
+                      style={({ pressed }) => [
+                        styles.match,
+                        pressed && { backgroundColor: colors.surfaceMuted },
+                      ]}
+                    >
+                      <Text style={styles.matchName}>{match.name}</Text>
+                      <Ionicons
+                        name="chevron-forward"
+                        size={20}
+                        color={colors.azurLight}
+                      />
+                    </Pressable>
+                  ))}
+                  {matches?.length === 0 ? (
+                    <Text style={styles.sub}>
+                      Aucun nom trouvé avec un code PIN. Voyez votre responsable.
+                    </Text>
+                  ) : null}
+                </>
+              ) : (
+                <>
+              <Text style={styles.label}>Code PIN, de 4 à 6 chiffres</Text>
               <View style={styles.passwordRow}>
                 <TextInput
                   style={[styles.input, { flex: 1, paddingRight: 40 }]}
                   value={pin}
                   onChangeText={(v) => setPin(v.replace(/\D/g, "").slice(0, 6))}
+                  autoFocus
                   keyboardType="number-pad"
                   secureTextEntry={!showPin}
                   placeholder="••••"
@@ -187,12 +255,17 @@ export default function PinScreen() {
               </View>
 
               <PrimaryButton
-                label={loading ? "Vérification..." : "Valider le pointage"}
+                label={loading ? "Vérification..." : "Pointer"}
                 onPress={() => void onVerify()}
                 disabled={!canSubmit}
                 loading={loading}
                 trailingIcon="checkmark-circle-outline"
               />
+                  <Pressable onPress={changeEmployee} hitSlop={8} style={styles.change}>
+                    <Text style={styles.backText}>Ce n'est pas moi</Text>
+                  </Pressable>
+                </>
+              )}
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -247,6 +320,19 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing[3],
     fontSize: 15,
   },
+  search: { fontSize: 20, paddingVertical: Spacing[4] },
+  match: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: Spacing[4],
+    paddingVertical: Spacing[4],
+  },
+  matchName: { color: colors.text, fontSize: 18, fontWeight: "600", flex: 1 },
+  change: { alignSelf: "center", paddingVertical: Spacing[2] },
   passwordRow: { position: "relative", justifyContent: "center" },
   eyeBtn: {
     position: "absolute",

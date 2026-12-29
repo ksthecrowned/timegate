@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
 import DataTable, { Column } from '@/components/ui/DataTable'
-import { listSubscriptions } from '@/lib/api/saas'
+import { listAll, listSubscriptions } from '@/lib/api/saas'
 import type { Subscription } from '@/lib/api/types'
 import { formatApiDate } from '@/lib/date-utils'
 import { HttpError } from '@/lib/http'
@@ -34,8 +34,7 @@ export default function SubscriptionsPage() {
     setLoading(true)
     setError('')
     try {
-      const res = await listSubscriptions({ limit: 100 })
-      setRows(res.data)
+      setRows(await listAll(listSubscriptions))
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {
@@ -65,7 +64,7 @@ export default function SubscriptionsPage() {
         actions={(row) =>
           row.company?.id ? (
             <Link href={`/organizations/${row.company.id}`} className="text-sm text-primary hover:underline">
-              Org
+              Ouvrir
             </Link>
           ) : null
         }

@@ -57,6 +57,7 @@ const DEFAULT_FEATURES: KioskFeatures = {
   faceEnabled: true,
   nfcEnabled: false,
   qrEnabled: false,
+  pinEnabled: false,
   pinFailureThreshold: 3,
   pinFailureCooldownSeconds: 30,
   allowOfflineSync: true,
@@ -66,6 +67,8 @@ export type KioskFeatures = {
   faceEnabled: boolean;
   nfcEnabled: boolean;
   qrEnabled: boolean;
+  /** Au moins un employé a un code PIN. */
+  pinEnabled: boolean;
   pinFailureThreshold: number;
   pinFailureCooldownSeconds: number;
   /** Réglage de l'entreprise : garder les pointages faits pendant une coupure. */
@@ -116,7 +119,6 @@ export async function fetchKioskConfig(): Promise<KioskFeatures | null> {
 // After VERIFY_FAILURE_LIMIT consecutive failures on the SAME mode, the
 // kiosk triggers a VERIFY_COOLDOWN_MS cooldown during which that mode
 // remains blocked. A success or a mode change resets the counter.
-// NFC has no PIN fallback — the screen waits out the cooldown then retries.
 // ---------------------------------------------------------------------------
 
 export type AttemptKey = "face" | "nfc" | "qr" | "pin";
@@ -589,14 +591,15 @@ export function isFaceEngineUnavailableError(error: unknown): boolean {
 
 /** Spoken / UI hint listing other punch methods enabled on this kiosk. */
 export function formatAlternateMethodsHint(
-  features: Pick<KioskFeatures, "nfcEnabled" | "qrEnabled">,
+  features: Pick<KioskFeatures, "nfcEnabled" | "qrEnabled"> & { pinEnabled?: boolean },
 ): string {
   const alts: string[] = [];
+  if (features.pinEnabled) alts.push("votre code PIN");
   if (features.nfcEnabled) alts.push("votre badge");
   if (features.qrEnabled) alts.push("le QR code");
   if (alts.length === 0) return "";
   if (alts.length === 1) return ` Vous pouvez utiliser ${alts[0]}.`;
-  return ` Vous pouvez utiliser ${alts[0]} ou ${alts[1]}.`;
+  return ` Vous pouvez utiliser ${alts.slice(0, -1).join(", ")} ou ${alts[alts.length - 1]}.`;
 }
 
 export function getFaceUnavailableUserMessage(
@@ -812,6 +815,22 @@ export async function verifyFacePhoto(
   return result;
 }
 
+export type PinEmployee = { id: string; name: string };
+
+/** Employés qui ont un PIN et dont le nom commence par ce qui est tapé (2 lettres au moins). */
+export async function searchPinEmployees(search: string): Promise<PinEmployee[]> {
+  const token = await getLifetimeToken();
+  if (!token) return [];
+  const res = await kioskFetch(
+    `${API_BASE}/auth/kiosk/pin-employees?search=${encodeURIComponent(search)}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (res.status === 401) await handleUnauthorized();
+  if (!res.ok) throw new KioskApiError(await parseErrorBody(res), res.status);
+  const json = (await res.json()) as { employees?: PinEmployee[] };
+  return json.employees ?? [];
+}
+
 export async function verifyKioskPin(
   employeeId: string,
   pin: string,
@@ -876,7 +895,7 @@ export async function verifyKioskPin(
           ? employeeName
             ? `Bienvenue ${employeeName}`
             : "Pointage enregistré"
-          : "Identifiant ou PIN incorrect. Réessayez."),
+          : "Code PIN incorrect. Réessayez."),
       {
         eventStatus: json.eventStatus,
         reviewReason: json.reviewReason,

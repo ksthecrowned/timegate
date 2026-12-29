@@ -111,7 +111,7 @@ export class LeavesService {
     return this.toApiShape(created);
   }
 
-  async findAll(query: PaginationQueryDto, companyId?: string, user?: JwtUser) {
+  async findAll(query: PaginationQueryDto & { status?: LegacyLeaveStatus }, companyId?: string, user?: JwtUser) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const scopedEmployee = await this.managerScope.employeeFilter(user);
@@ -120,6 +120,7 @@ export class LeavesService {
       ...(companyId ? { companyId } : {}),
       ...(scopedEmployee ? { employee: scopedEmployee } : {}),
       ...(query.employeeId ? { employeeId: query.employeeId } : {}),
+      ...(query.status ? { status: this.toApplicationStatus(query.status) } : {}),
       ...(query.from || query.to
         ? {
             AND: [
@@ -161,6 +162,20 @@ export class LeavesService {
     if (!row) throw new NotFoundException('Congé introuvable');
     this.assertCompanyAccess(user, row.companyId);
     return this.toApiShape(row);
+  }
+
+  async decide(id: string, status: 'APPROVED' | 'REJECTED', user: JwtUser) {
+    const scope = await this.managerScope.employeeFilter(user);
+    const leave = await this.prisma.leaveApplication.findFirst({
+      where: { id, ...(scope ? { employee: scope } : {}) },
+      select: { status: true, employeeId: true, companyId: true },
+    });
+    if (!leave) throw new NotFoundException('Congé introuvable');
+    this.assertCompanyAccess(user, leave.companyId);
+    if (leave.status !== LeaveApplicationStatus.OPEN) {
+      throw new BadRequestException('Cette demande a déjà été traitée');
+    }
+    return this.update(id, { status: status as LegacyLeaveStatus }, user);
   }
 
   async update(id: string, dto: UpdateLeaveDto, user: JwtUser) {

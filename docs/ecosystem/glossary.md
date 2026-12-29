@@ -8,7 +8,7 @@
 | **ADMIN / MANAGER / EMPLOYEE** | Rôles `User.timeGateRole` au sein d’une company. |
 | **SKU** | Code court company (ex. `SOTR`), interne : console et seed. Plus demandé à la connexion. |
 | **Kiosk** | Appareil de pointage (`TimeGateKiosk`) + JWT lifetime provisionné. |
-| **Enroll** | Enregistrement du visage employé (`POST /face/enroll`) → embedding. |
+| **Enroll** | Enregistrement du visage employé (`POST /face/enroll`) → embedding. Ajouter une photo : `/face/add-face` ; supprimer : `DELETE /face/:employeeId`. |
 | **Verify** | Matching facial au kiosk (`POST /auth/kiosk/verify`). |
 | **Attendance event** | Événement de présence (check-in/out, online/offline). |
 | **Punch claim** | Réclamation / correction de pointage. |

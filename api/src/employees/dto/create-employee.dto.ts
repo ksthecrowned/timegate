@@ -3,10 +3,13 @@ import {
   IsBoolean,
   IsDateString,
   IsEmail,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
+  Min,
   MinLength,
 } from 'class-validator';
 
@@ -151,4 +154,11 @@ export class CreateEmployeeDto {
 
   @IsOptional()
   faceEmbedding?: Prisma.InputJsonValue;
+
+  /** Jour de paie propre à l'employé (1 à 28) ; `null` : celui de son groupe. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(28)
+  payDueDayOverride?: number | null;
 }

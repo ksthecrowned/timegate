@@ -51,8 +51,6 @@ export default function EditEmployeePage() {
       ) : employee ? (
         <EmployeeForm
           employeeId={id}
-          hasFaceEmbedding={employee.hasFaceEmbedding}
-          faceEnrolledAt={employee.faceEnrolledAt}
           submitLabel="Enregistrer"
           onCancel={() => router.push(`/employees/${id}`)}
           initial={employeeToFormValues(employee)}

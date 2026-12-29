@@ -68,6 +68,28 @@ export default function TimesheetDetailPage() {
     void load()
   }, [load])
 
+  /** Les heures sont justes : on les garde, et la journée sort de « À traiter ». */
+  async function handleValidate(day: TimesheetDay) {
+    setSubmitting(true)
+    setError('')
+    setSuccess('')
+    try {
+      await overrideTimesheet(id, {
+        workedMinutes: day.workedMinutes,
+        lateMinutes: day.lateMinutes,
+        breakMinutes: day.breakMinutes,
+        overtimeMinutes: day.overtimeMinutes,
+        reason: 'Heures validées sans changement',
+      })
+      setSuccess('Journée validée.')
+      await load()
+    } catch (err) {
+      setError(err instanceof HttpError ? err.message : 'Validation impossible.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   async function handleOverride(e: React.FormEvent) {
     e.preventDefault()
     setSubmitting(true)
@@ -116,8 +138,8 @@ export default function TimesheetDetailPage() {
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
               <p className="font-semibold">Sortie manquante</p>
               <p className="mt-1 text-amber-800/90 dark:text-amber-200/90">
-                Les heures affichées peuvent être estimées. Validez ou corrigez ci-dessous puis
-                enregistrez — la journée passera en statut fermé.
+                Les heures affichées peuvent être estimées. Validez-les si elles sont justes, sinon
+                corrigez-les plus bas.
               </p>
             </div>
           ) : null}
@@ -139,6 +161,18 @@ export default function TimesheetDetailPage() {
             />
             {row.status !== 'CLOSED' ? (
               <DetailRow label="Motif" value={timesheetStatusReason(row)} />
+            ) : null}
+            {row.status === 'REVIEW_REQUIRED' ? (
+              <div className="flex justify-end px-5 py-4">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  className={primaryBtnClass}
+                  onClick={() => void handleValidate(row)}
+                >
+                  Valider {formatMinutes(row.workedMinutes)} de travail
+                </button>
+              </div>
             ) : null}
           </DetailCard>
 

@@ -121,12 +121,20 @@ const cfg: Record<string, { label: string; cls: string }> = {
     label: "Historique",
     cls: "bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300",
   },
-  ["Enrôlé"]: {
-    label: "Enrôlé",
+  ["Enregistré"]: {
+    label: "Enregistré",
     cls: "bg-teal-100 text-teal-800 dark:bg-teal-500/10 dark:text-teal-400",
   },
-  ["Non enrôlé"]: {
-    label: "Non enrôlé",
+  ["Non enregistré"]: {
+    label: "Non enregistré",
+    cls: "bg-gray-100 text-gray-800 dark:bg-neutral-700 dark:text-neutral-300",
+  },
+  ["PIN actif"]: {
+    label: "PIN actif",
+    cls: "bg-teal-100 text-teal-800 dark:bg-teal-500/10 dark:text-teal-400",
+  },
+  ["Sans PIN"]: {
+    label: "Sans PIN",
     cls: "bg-gray-100 text-gray-800 dark:bg-neutral-700 dark:text-neutral-300",
   },
   ["Badge actif"]: {

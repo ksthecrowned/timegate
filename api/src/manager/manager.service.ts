@@ -773,7 +773,7 @@ export class ManagerService {
         subtitle: `${employeeDisplayName(leave.employee!)} — ${leave.leaveType?.leaveTypeName ?? 'Congé'}`,
         employee: toEmployeeSummary(leave.employee),
         createdAt: leave.createdAt.toISOString(),
-        href: `/leaves/${leave.id}/edit`,
+        href: `/leaves/${leave.id}`,
         meta: {
           fromDate: leave.fromDate?.toISOString().slice(0, 10) ?? null,
           toDate: leave.toDate?.toISOString().slice(0, 10) ?? null,

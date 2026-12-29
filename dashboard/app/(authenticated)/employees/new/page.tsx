@@ -18,7 +18,7 @@ export default function NewEmployeePage() {
         onCancel={() => router.push('/employees')}
         onSubmit={async (values) => {
           const employee = await createEmployee(values)
-          router.push(`/employees/${employee.id}`)
+          router.push(`/employees/${employee.id}?tab=punch`)
         }}
       />
     </div>

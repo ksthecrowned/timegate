@@ -9,6 +9,7 @@ import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { CurrentUser, JwtUser } from '../common/decorators/current-user.decorator';
 import { DocIdPipe } from '../common/pipes/doc-id.pipe';
 import { CreateLeaveDto } from './dto/create-leave.dto';
+import { DecideLeaveDto } from './dto/decide-leave.dto';
 import { UpdateLeaveDto } from './dto/update-leave.dto';
 import { LeavesService } from './leaves.service';
 
@@ -33,6 +34,13 @@ export class LeavesController {
   @Get(':id')
   findOne(@Param('id', DocIdPipe) id: string, @CurrentUser() user: JwtUser) {
     return this.service.findOne(id, user);
+  }
+
+  /** Un responsable décide pour les employés de ses sites ; il ne modifie pas la demande. */
+  @Roles(TimeGateUserRole.ADMIN, TimeGateUserRole.MANAGER)
+  @Patch(':id/decision')
+  decide(@Param('id', DocIdPipe) id: string, @Body() dto: DecideLeaveDto, @CurrentUser() user: JwtUser) {
+    return this.service.decide(id, dto.status, user);
   }
 
   @Roles(TimeGateUserRole.ADMIN)

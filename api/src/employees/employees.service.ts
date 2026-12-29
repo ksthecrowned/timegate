@@ -52,7 +52,7 @@ export class EmployeesService {
       if (dto.email) {
         const emailKey = dto.email.trim().toLowerCase();
         if (seenEmails.has(emailKey)) {
-          errors.push({ row, message: 'Duplicate email in import file' });
+          errors.push({ row, message: 'E-mail déjà utilisé plus haut dans le fichier' });
           continue;
         }
         seenEmails.add(emailKey);
@@ -107,10 +107,11 @@ export class EmployeesService {
       await this.ensureHolidayList(dto.holidayListId, branch.companyId);
     }
     const employeeName = `${dto.firstName} ${dto.lastName}`.trim();
+    const email = dto.email?.trim().toLowerCase() || undefined;
 
-    if (dto.email) {
+    if (email) {
       const exists = await this.prisma.employee.findFirst({
-        where: { personalEmail: dto.email, companyId: branch.companyId },
+        where: { personalEmail: { equals: email, mode: 'insensitive' }, companyId: branch.companyId },
       });
       if (exists) {
         throw new ConflictException('Un employé utilise déjà cet e-mail');
@@ -136,7 +137,7 @@ export class EmployeesService {
         employeeName,
         firstName: dto.firstName,
         lastName: dto.lastName,
-        personalEmail: dto.email,
+        personalEmail: email,
         dateOfBirth: dto.birthDate ? new Date(dto.birthDate) : undefined,
         gender: dto.gender,
         nationality: dto.nationality,
@@ -162,6 +163,7 @@ export class EmployeesService {
         employmentTypeId: dto.employmentTypeId,
         holidayListId: dto.holidayListId,
         payGroupId,
+        payDueDayOverride: dto.payDueDayOverride,
         status: dto.isActive === false ? EmployeeStatus.INACTIVE : EmployeeStatus.ACTIVE,
         faceEmbedding: dto.faceEmbedding as Prisma.InputJsonValue | undefined,
       },
@@ -181,7 +183,7 @@ export class EmployeesService {
       }
     }
     if (error instanceof Error) return error.message;
-    return 'Unknown error';
+    return 'Erreur inattendue';
   }
 
   async findAll(query: EmployeeQueryDto, user?: JwtUser) {
@@ -231,6 +233,9 @@ export class EmployeesService {
     const data = items.map((item) => ({
       ...this.toLegacyEmployeeShape(item),
       hasFaceEmbedding: Array.isArray(item.faceEmbedding),
+      hasKioskPin: Boolean(item.kioskPinHash),
+      hasNfcBadge: Boolean(item.nfcBadgeUid),
+      userId: item.userId,
     }));
     return { data, meta: { page, limit, total, totalPages: Math.ceil(total / limit) } };
   }
@@ -248,6 +253,11 @@ export class EmployeesService {
     }
     if (user) {
       this.assertCompanyAccess(user, employee.companyId);
+      // Un responsable limité à ses sites ne voit pas (et ne donne pas de PIN à) un employé d'ailleurs.
+      const scope = await this.managerScope.employeeFilter(user);
+      if (scope && !(await this.prisma.employee.count({ where: { AND: [{ id }, scope] } }))) {
+        throw new NotFoundException('Employé introuvable');
+      }
     }
     return {
       ...this.toLegacyEmployeeShape(employee),
@@ -418,12 +428,24 @@ export class EmployeesService {
 
   async update(id: string, dto: UpdateEmployeeDto, user: JwtUser) {
     const current = await this.findOne(id, user);
-    if (dto.email) {
+    const email = dto.email === undefined ? undefined : dto.email?.trim().toLowerCase() || null;
+    if (email) {
       const conflict = await this.prisma.employee.findFirst({
-        where: { personalEmail: dto.email, companyId: current.companyId, NOT: { id } },
+        where: { personalEmail: { equals: email, mode: 'insensitive' }, companyId: current.companyId, NOT: { id } },
       });
       if (conflict) {
         throw new ConflictException('Un employé utilise déjà cet e-mail');
+      }
+    }
+    // L'employé se connecte à l'app avec cet e-mail : le compte doit suivre la fiche.
+    const renameLogin =
+      email && current.linkedUser && current.linkedUser.email !== email ? current.linkedUser.id : null;
+    if (renameLogin) {
+      const taken = await this.prisma.user.findFirst({
+        where: { email: email!, companyId: current.companyId, NOT: { id: renameLogin } },
+      });
+      if (taken) {
+        throw new ConflictException('Un autre compte TimeGate utilise déjà cet e-mail');
       }
     }
     const branchId = dto.branchId;
@@ -475,12 +497,13 @@ export class EmployeesService {
               employeeName: `${dto.firstName ?? current.firstName} ${dto.lastName ?? current.lastName}`.trim(),
             }
           : {}),
-        ...(dto.email !== undefined ? { personalEmail: dto.email } : {}),
+        ...(email !== undefined ? { personalEmail: email } : {}),
         ...(dto.birthDate !== undefined
           ? { dateOfBirth: dto.birthDate ? new Date(dto.birthDate) : null }
           : {}),
-        ...(dto.phone !== undefined ? { cellNumber: dto.phone } : {}),
-        ...(dto.whatsappPhone !== undefined ? { cellNumber: dto.whatsappPhone } : {}),
+        ...(dto.phone !== undefined || dto.whatsappPhone !== undefined
+          ? { cellNumber: dto.phone ?? dto.whatsappPhone ?? null }
+          : {}),
         ...(dto.hireDate !== undefined
           ? { dateOfJoining: dto.hireDate ? new Date(dto.hireDate) : null }
           : {}),
@@ -524,12 +547,16 @@ export class EmployeesService {
       },
       include: this.employeeIncludes(),
     });
+    if (renameLogin) {
+      await this.prisma.user.update({ where: { id: renameLogin }, data: { email: email! } });
+    }
 
     return this.toLegacyEmployeeShape(updated);
   }
 
   async remove(id: string, user: JwtUser) {
     await this.findOne(id, user);
+    const photos = await this.photoUrls(id);
     try {
       await this.prisma.$transaction(async (tx) => {
         await tx.timeGateShiftSwapRequest.deleteMany({
@@ -559,7 +586,22 @@ export class EmployeesService {
       }
       throw error;
     }
+    for (const url of photos) await this.storage.deleteByPublicUrl(url);
     return { id, deleted: true };
+  }
+
+  /** Photo de la fiche et photos prises à la borne : elles partent avec l'employé. */
+  private async photoUrls(id: string): Promise<string[]> {
+    const [employee, logs] = await Promise.all([
+      this.prisma.employee.findUnique({ where: { id }, select: { faceEnrollmentPhoto: true } }),
+      this.prisma.faceRecognitionLog.findMany({
+        where: { employeeId: id, photo: { not: null } },
+        select: { photo: true },
+      }),
+    ]);
+    return [employee?.faceEnrollmentPhoto, ...logs.map((log) => log.photo)].filter(
+      (url): url is string => Boolean(url),
+    );
   }
 
   async findContracts(query: EmployeeContractQueryDto, user?: JwtUser) {

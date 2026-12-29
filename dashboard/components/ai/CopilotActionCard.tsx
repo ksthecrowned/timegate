@@ -3,7 +3,7 @@
 import { primaryBtnClass } from '@/components/timegate/ui'
 import { HttpError } from '@/lib/http'
 import type { CopilotAction } from '@/lib/timegate/copilot'
-import { updateLeave } from '@/lib/timegate/leaves'
+import { decideLeave } from '@/lib/timegate/leaves'
 import Link from 'next/link'
 import { useState } from 'react'
 
@@ -17,7 +17,7 @@ export default function CopilotActionCard({ action }: { action: CopilotAction })
     setState('saving')
     setError('')
     try {
-      await updateLeave(action.leaveId, { status: action.decision })
+      await decideLeave(action.leaveId, action.decision)
       setState('done')
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'La décision n’a pas pu être enregistrée.')

@@ -31,9 +31,11 @@ export default function HomeScreen() {
                 nfcEnabled={home.features.nfcEnabled}
                 faceEnabled={home.features.faceEnabled}
                 qrEnabled={home.features.qrEnabled}
+                pinEnabled={home.features.pinEnabled}
                 onStartFace={() => router.push("/scan")}
                 onStartNfc={() => router.push("/nfc")}
                 onStartQr={() => router.push("/qr")}
+                onStartPin={() => router.push("/pin")}
                 onSyncOffline={() => void home.handleOfflineSync()}
               />
             ) : null}

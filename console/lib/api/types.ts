@@ -75,6 +75,7 @@ export type SubscriptionPlan = {
   label: string
   maxEmployees: number
   maxKiosks: number
+  maxLocations: number
   durationDays: number | null
   features: Record<string, unknown> | null
   isActive: boolean

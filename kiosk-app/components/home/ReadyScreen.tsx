@@ -24,9 +24,11 @@ type ReadyScreenProps = {
   faceEnabled: boolean;
   nfcEnabled: boolean;
   qrEnabled: boolean;
+  pinEnabled: boolean;
   onStartFace: () => void;
   onStartNfc: () => void;
   onStartQr: () => void;
+  onStartPin: () => void;
   onSyncOffline: () => void;
 };
 
@@ -36,9 +38,11 @@ export function ReadyScreen({
   faceEnabled,
   nfcEnabled,
   qrEnabled,
+  pinEnabled,
   onStartFace,
   onStartNfc,
   onStartQr,
+  onStartPin,
   onSyncOffline,
 }: ReadyScreenProps) {
   const { width: screenWidth } = useWindowDimensions();
@@ -52,11 +56,13 @@ export function ReadyScreen({
         faceEnabled,
         nfcEnabled,
         qrEnabled,
+        pinEnabled,
         onStartFace,
         onStartNfc,
         onStartQr,
+        onStartPin,
       }),
-    [faceEnabled, nfcEnabled, qrEnabled, onStartFace, onStartNfc, onStartQr],
+    [faceEnabled, nfcEnabled, qrEnabled, pinEnabled, onStartFace, onStartNfc, onStartQr, onStartPin],
   );
 
   const multiMode = modes.length > 1;
@@ -180,6 +186,7 @@ export function ReadyScreen({
         faceEnabled={faceEnabled}
         nfcEnabled={nfcEnabled}
         qrEnabled={qrEnabled}
+        pinEnabled={pinEnabled}
       />
     </View>
   );

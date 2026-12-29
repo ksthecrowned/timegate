@@ -9,7 +9,6 @@ const TEMPLATE: Array<[string, Field, string]> = [
   ['Site', 'branchId', ''],
   ['Email', 'email', 'jean.dupont@exemple.cg'],
   ['Téléphone', 'phone', '+242060000000'],
-  ['WhatsApp', 'whatsappPhone', ''],
   ['Département', 'departmentId', ''],
   ['Poste', 'designationId', ''],
   ['Type de contrat', 'employmentTypeId', ''],
@@ -29,7 +28,7 @@ const TEMPLATE: Array<[string, Field, string]> = [
 /** Champs encore acceptés sous leur nom technique (anciens modèles). */
 const TECHNICAL: Field[] = [
   ...TEMPLATE.map(([, field]) => field),
-  'addressLine2', 'countryId', 'cityId', 'province', 'postalCode', 'defaultShiftId', 'holidayListId',
+  'whatsappPhone', 'addressLine2', 'countryId', 'cityId', 'province', 'postalCode', 'defaultShiftId', 'holidayListId',
 ]
 
 const VALUES: Partial<Record<Field, Record<string, string>>> = {

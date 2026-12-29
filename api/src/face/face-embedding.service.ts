@@ -10,7 +10,21 @@ import { ConfigService } from '@nestjs/config';
 import { ChildProcess, spawn } from 'child_process';
 import { resolve } from 'path';
 
-type EngineJson = { embedding?: number[]; error?: string; ready?: boolean };
+type EngineJson = { embedding?: number[]; second_face?: number; error?: string; ready?: boolean };
+type FaceReading = { vector: number[]; secondFace: number };
+
+/** La photo est en cause, pas le moteur : inutile de le redémarrer. */
+class FacePhotoError extends Error {}
+
+const PHOTO_ERRORS = [
+  'no face detected',
+  'empty image bytes',
+  'image too large',
+  'invalid image',
+  'cannot identify image file',
+];
+/** Taille d'un second visage, par rapport au premier, à partir de laquelle on ne sait plus qui est sur la photo. */
+const SECOND_FACE_RATIO = 0.3;
 
 @Injectable()
 export class FaceEmbeddingService implements OnModuleInit, OnModuleDestroy {
@@ -113,6 +127,33 @@ export class FaceEmbeddingService implements OnModuleInit, OnModuleDestroy {
    * Uses Python dlib/face_recognition engine.
    */
   async embedFromBuffer(buffer: Buffer): Promise<number[]> {
+    return (await this.readFace(buffer)).vector;
+  }
+
+  /** Photo d'une fiche employé : une seule personne, et des refus lisibles dans le dashboard. */
+  async embedForEnrollment(buffer: Buffer): Promise<number[]> {
+    let reading: FaceReading;
+    try {
+      reading = await this.readFace(buffer);
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw new BadRequestException(
+          /no face/i.test(error.message)
+            ? 'Aucun visage trouvé sur la photo. Prenez-la de face, de près et dans un endroit éclairé.'
+            : 'Photo illisible. Choisissez une image JPEG ou PNG.',
+        );
+      }
+      throw new InternalServerErrorException(
+        'La reconnaissance ne répond pas. Réessayez dans une minute.',
+      );
+    }
+    if (reading.secondFace >= SECOND_FACE_RATIO) {
+      throw new BadRequestException('Plusieurs personnes sur la photo. Gardez une seule personne.');
+    }
+    return reading.vector;
+  }
+
+  private async readFace(buffer: Buffer): Promise<FaceReading> {
     if (!buffer?.length) {
       throw new BadRequestException('Fichier vide');
     }
@@ -121,12 +162,13 @@ export class FaceEmbeddingService implements OnModuleInit, OnModuleDestroy {
     console.log(`[TimeGateAPI][face-embed] start bytes=${buffer.length}`);
     this.logger.log(`[face-embed] started (bytes=${buffer.length})`);
     try {
-      const embedding = await this.runSerialized(() => this.embedWithPython(buffer));
+      const reading = await this.runSerialized(() => this.embedWithPython(buffer));
+      const embedding = reading.vector;
       console.log(
         `[TimeGateAPI][face-embed] success vectorLength=${embedding.length} elapsedMs=${Date.now() - startedAt}`,
       );
       this.logger.log(`[face-embed] success (vectorLength=${embedding.length}, ${Date.now() - startedAt}ms)`);
-      return embedding;
+      return reading;
     } catch (error) {
       console.log(
         `[TimeGateAPI][face-embed] error elapsedMs=${Date.now() - startedAt} message=${error instanceof Error ? error.message : String(error)
@@ -138,12 +180,7 @@ export class FaceEmbeddingService implements OnModuleInit, OnModuleDestroy {
       );
       if (error instanceof Error) {
         const message = error.message.toLowerCase();
-        if (
-          message.includes('no face detected') ||
-          message.includes('empty image bytes') ||
-          message.includes('invalid image') ||
-          message.includes('cannot identify image file')
-        ) {
+        if (error instanceof FacePhotoError) {
           throw new BadRequestException(error.message);
         }
         if (
@@ -312,9 +349,15 @@ export class FaceEmbeddingService implements OnModuleInit, OnModuleDestroy {
     return fallback;
   }
 
-  private parseEmbedding(parsed: EngineJson): number[] {
+  private engineError(message: string): Error {
+    return PHOTO_ERRORS.some((known) => message.toLowerCase().includes(known))
+      ? new FacePhotoError(message)
+      : new Error(message);
+  }
+
+  private parseEmbedding(parsed: EngineJson): FaceReading {
     if (parsed.error) {
-      throw new Error(parsed.error);
+      throw this.engineError(parsed.error);
     }
     if (!Array.isArray(parsed.embedding) || !parsed.embedding.length) {
       throw new Error('No embedding returned by face engine');
@@ -323,7 +366,7 @@ export class FaceEmbeddingService implements OnModuleInit, OnModuleDestroy {
     if (!embedding.length) {
       throw new Error('Invalid embedding format');
     }
-    return embedding;
+    return { vector: embedding, secondFace: parsed.second_face ?? 0 };
   }
 
   private drainWorkerStdout(chunk: Buffer): void {
@@ -441,7 +484,7 @@ export class FaceEmbeddingService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async embedWithPersistentWorker(buffer: Buffer, timeoutMs: number): Promise<number[]> {
+  private async embedWithPersistentWorker(buffer: Buffer, timeoutMs: number): Promise<FaceReading> {
     await this.ensureWorkerReady();
     if (!this.worker?.stdin) {
       throw new Error('Face engine worker not running');
@@ -451,7 +494,7 @@ export class FaceEmbeddingService implements OnModuleInit, OnModuleDestroy {
       throw new Error('Face engine worker busy');
     }
 
-    return new Promise<number[]>((resolveEmbedding, rejectEmbedding) => {
+    return new Promise<FaceReading>((resolveEmbedding, rejectEmbedding) => {
       const timer = setTimeout(() => {
         this.workerResponseWaiter = null;
         this.killWorker();
@@ -484,13 +527,14 @@ export class FaceEmbeddingService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private async embedWithPython(buffer: Buffer): Promise<number[]> {
+  private async embedWithPython(buffer: Buffer): Promise<FaceReading> {
     const timeoutMs = Number(this.config.get<string>('FACE_ENGINE_TIMEOUT_MS') ?? 30000);
 
     if (this.usePersistentWorker()) {
       try {
         return await this.embedWithPersistentWorker(buffer, timeoutMs);
       } catch (err) {
+        if (err instanceof FacePhotoError) throw err;
         this.logger.warn(
           `[face-embed] persistent worker failed, falling back to one-shot: ${err instanceof Error ? err.message : String(err)}`,
         );
@@ -528,7 +572,7 @@ export class FaceEmbeddingService implements OnModuleInit, OnModuleDestroy {
       }
     };
 
-    return new Promise<number[]>((resolveEmbedding, rejectEmbedding) => {
+    return new Promise<FaceReading>((resolveEmbedding, rejectEmbedding) => {
       const child = spawn(pythonBin, [scriptPath], {
         stdio: ['pipe', 'pipe', 'pipe'],
       });
@@ -570,7 +614,7 @@ export class FaceEmbeddingService implements OnModuleInit, OnModuleDestroy {
         try {
           const parsed = parseEngineJson(stdout, stderr);
           if (parsed.error) {
-            rejectEmbedding(new Error(parsed.error));
+            rejectEmbedding(this.engineError(parsed.error));
             return;
           }
           if (code !== 0) {

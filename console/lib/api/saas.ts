@@ -7,6 +7,18 @@ import type {
   SubscriptionPlan,
 } from '@/lib/api/types'
 
+/** Toutes les pages d'une liste : les tableaux de la console cherchent et trient sur l'ensemble. */
+export async function listAll<T>(
+  list: (params: { page: number; limit: number }) => Promise<PaginatedResponse<T>>,
+): Promise<T[]> {
+  const rows: T[] = []
+  for (let page = 1; ; page += 1) {
+    const res = await list({ page, limit: 100 })
+    rows.push(...res.data)
+    if (page >= res.meta.totalPages) return rows
+  }
+}
+
 export function listPlans(includeInactive = true): Promise<SubscriptionPlan[]> {
   return http.get<SubscriptionPlan[]>('/plans', {
     params: includeInactive ? { includeInactive: 'true' } : undefined,
@@ -27,7 +39,8 @@ export type CreatePlanPayload = {
   label: string
   maxEmployees: number
   maxKiosks: number
-  durationDays?: number
+  maxLocations: number
+  durationDays?: number | null
   isActive?: boolean
   sortOrder?: number
   features?: PlanAiFeatures & Record<string, unknown>

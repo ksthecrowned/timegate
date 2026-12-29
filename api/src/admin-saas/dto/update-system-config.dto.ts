@@ -14,7 +14,7 @@ import {
 export class UpdateSystemConfigDto {
   @IsOptional()
   @IsNumber()
-  @Min(0)
+  @Min(0.92)
   @Max(1)
   minConfidence?: number;
 

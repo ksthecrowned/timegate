@@ -4,7 +4,8 @@ import json
 import struct
 import sys
 
-MAX_IMAGE_BYTES = 3_000_000
+# Same limit as the API: a phone photo easily weighs 3 to 8 MB.
+MAX_IMAGE_BYTES = 12 * 1024 * 1024
 # 800px is enough for kiosk face verify; smaller images decode and encode faster on CPU.
 MAX_IMAGE_DIM = 800
 
@@ -19,18 +20,24 @@ def load_face_recognition():
 
 def load_rgb_image(data: bytes):
     import numpy as np
-    from PIL import Image
+    from PIL import Image, ImageOps
 
     pil = Image.open(io.BytesIO(data))
+    pil.draft("RGB", (MAX_IMAGE_DIM * 2, MAX_IMAGE_DIM * 2))  # cheaper JPEG decode
+    pil = ImageOps.exif_transpose(pil)  # phones store portraits sideways
     pil = pil.convert("RGB")
     if max(pil.size) > MAX_IMAGE_DIM:
         pil.thumbnail((MAX_IMAGE_DIM, MAX_IMAGE_DIM))
     return np.array(pil)
 
 
+def face_area(loc):
+    return (loc[2] - loc[0]) * (loc[1] - loc[3])
+
+
 def largest_face(locations):
     """Closest person to the camera — not someone standing behind."""
-    return max(locations, key=lambda loc: (loc[2] - loc[0]) * (loc[1] - loc[3]))
+    return max(locations, key=face_area)
 
 
 def embed_image(face_recognition, data: bytes) -> dict:
@@ -50,7 +57,9 @@ def embed_image(face_recognition, data: bytes) -> dict:
         )
         if not encodings:
             return {"error": "no face detected"}
-        return {"embedding": encodings[0].tolist()}
+        areas = sorted((face_area(loc) for loc in locations), reverse=True)
+        second = areas[1] / areas[0] if len(areas) > 1 else 0
+        return {"embedding": encodings[0].tolist(), "second_face": round(second, 3)}
     except Exception as exc:
         return {"error": f"embedding extraction failed: {exc}"}
 
@@ -83,8 +92,9 @@ def run_server() -> int:
             break
         length = struct.unpack(">I", header)[0]
         if length == 0 or length > MAX_IMAGE_BYTES:
+            # The image bytes are still in the pipe: stop, the API starts a new worker.
             write_response({"error": "invalid image length"})
-            continue
+            break
         data = sys.stdin.buffer.read(length)
         if len(data) < length:
             write_response({"error": "truncated image bytes"})

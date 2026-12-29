@@ -197,7 +197,7 @@ export class AdminSaasService {
       },
       organizations: companies.map((row) => {
         const sub = row.timeGateSubscriptions[0];
-        const isActive = !sub?.expiresAt || sub.expiresAt > now;
+        const isActive = Boolean(sub) && (!sub.expiresAt || sub.expiresAt > now);
         return {
           companyId: row.id,
           name: row.name ?? row.id,

@@ -23,6 +23,7 @@ import { runUc19 } from './test/sections/uc19-perf.mjs'
 import { runUc20 } from './test/sections/uc20-stress-sectors.mjs'
 import { runUc21 } from './test/sections/uc21-kiosk-security.mjs'
 import { runUc22 } from './test/sections/uc22-login-lock.mjs'
+import { runUc23 } from './test/sections/uc23-new-clients.mjs'
 
 const sections = [
   { name: 'UC-01 Auth & rôles', run: runUc01 },
@@ -48,6 +49,7 @@ const sections = [
   { name: 'UC-20 Stress multi-secteurs (G)', run: runUc20 },
   { name: 'UC-21 Sécurité borne', run: runUc21 },
   { name: 'UC-22 Essais de mot de passe', run: runUc22 },
+  { name: 'UC-23 Nouveau client', run: runUc23 },
 ]
 
 async function main() {

@@ -18,7 +18,7 @@ export async function runUc08(ctx) {
     const patch = await request(`/system-config/${configId}`, {
       method: 'PATCH',
       headers: auth,
-      body: JSON.stringify({ minConfidence: 0.75 }),
+      body: JSON.stringify({ minConfidence: 0.92 }),
     })
     if (patch.res.status === 200) pass(ctx, 'UC-08 Config système PATCH')
     else fail(ctx, 'UC-08 Config PATCH', detail(patch.json))

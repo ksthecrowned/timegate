@@ -6,7 +6,7 @@ import DataTable, { Column } from '@/components/ui/DataTable'
 import { FormField, Input } from '@/components/ui/FormField'
 import { ApiErrorBanner, FormCard, primaryBtnClass } from '@/components/timegate/ui'
 import { HttpError } from '@/lib/http'
-import { listSystemConfigs, updateSystemConfig } from '@/lib/api/saas'
+import { listAll, listSystemConfigs, updateSystemConfig } from '@/lib/api/saas'
 import type { SystemConfig } from '@/lib/api/types'
 
 const columns: Column<SystemConfig>[] = [
@@ -27,7 +27,7 @@ export default function SystemConfigPage() {
   const [rows, setRows] = useState<SystemConfig[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [form, setForm] = useState({
-    minConfidence: '0.75',
+    minConfidence: '0.92',
     lateThreshold: '10',
   })
   const [loading, setLoading] = useState(true)
@@ -44,10 +44,10 @@ export default function SystemConfigPage() {
     setLoading(true)
     setError('')
     try {
-      const res = await listSystemConfigs({ page: 1, limit: 100 })
-      setRows(res.data)
-      if (!selectedId && res.data.length > 0) {
-        const first = res.data[0]
+      const configs = await listAll(listSystemConfigs)
+      setRows(configs)
+      if (!selectedId && configs.length > 0) {
+        const first = configs[0]
         setSelectedId(first.id)
         setForm({
           minConfidence: String(first.minConfidence),
@@ -126,7 +126,7 @@ export default function SystemConfigPage() {
       {selected ? (
         <form onSubmit={handleSave}>
           <FormCard
-            title={`Seuils super-admin — ${selected.company?.name ?? selected.companyId}`}
+            title={`Seuils : ${selected.company?.name ?? selected.companyId}`}
             footer={
               <button type="submit" disabled={saving} className={primaryBtnClass}>
                 {saving ? 'Enregistrement…' : 'Enregistrer'}
@@ -138,7 +138,7 @@ export default function SystemConfigPage() {
                 <Input
                   type="number"
                   step="0.01"
-                  min={0}
+                  min={0.92}
                   max={1}
                   value={form.minConfidence}
                   onChange={(e) => setForm((f) => ({ ...f, minConfidence: e.target.value }))}

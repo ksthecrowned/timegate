@@ -13,29 +13,29 @@ export type EmployeeQuery = {
 export type EmployeePayload = {
   firstName: string
   lastName: string
-  email?: string
-  phone?: string
+  email?: string | null
+  phone?: string | null
   whatsappPhone?: string
-  birthDate?: string
-  hireDate?: string
-  gender?: string
-  nationality?: string
-  maritalStatus?: string
-  addressLine1?: string
-  addressLine2?: string
-  cityId?: string
-  countryId?: string
-  province?: string
-  postalCode?: string
-  emergencyContactName?: string
-  emergencyContactPhone?: string
-  nationalIdNumber?: string
-  passportNumber?: string
+  birthDate?: string | null
+  hireDate?: string | null
+  gender?: string | null
+  nationality?: string | null
+  maritalStatus?: string | null
+  addressLine1?: string | null
+  addressLine2?: string | null
+  cityId?: string | null
+  countryId?: string | null
+  province?: string | null
+  postalCode?: string | null
+  emergencyContactName?: string | null
+  emergencyContactPhone?: string | null
+  nationalIdNumber?: string | null
+  passportNumber?: string | null
   branchId?: string
   defaultShiftId?: string
-  departmentId?: string
-  designationId?: string
-  employmentTypeId?: string
+  departmentId?: string | null
+  designationId?: string | null
+  employmentTypeId?: string | null
   holidayListId?: string | null
   payGroupId?: string
   payDueDayOverride?: number | null
@@ -57,7 +57,6 @@ export function employeeToFormValues(employee: Employee): EmployeePayload {
     lastName: employee.lastName,
     email: employee.email ?? '',
     phone: employee.phone ?? '',
-    whatsappPhone: employee.whatsappPhone ?? '',
     hireDate: employee.hireDate ?? undefined,
     birthDate: employee.birthDate ?? undefined,
     gender: employee.gender ?? '',
@@ -128,6 +127,14 @@ export function getEmployeeLeaveBalances(id: string, year?: number): Promise<Emp
   return http.get<EmployeeLeaveBalances>(`/employees/${id}/leave-balances`, {
     params: year ? { year } : undefined,
   })
+}
+
+/** Jours accordés à cet employé pour l'année : reprise d'un solde, ancienneté… */
+export function setLeaveAllocation(
+  id: string,
+  body: { leaveTypeId: string; year: number; allocatedDays: number },
+): Promise<unknown> {
+  return http.post(`/employees/${id}/leave-allocations`, body)
 }
 
 export function getEmployeeCompensationSummary(

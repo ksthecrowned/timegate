@@ -1,19 +1,12 @@
 'use client'
 
 import type { Employee } from '@/lib/timegate/types'
+import { punchMethods } from '@/lib/timegate/punch-methods'
 import { DetailCard, DetailRow } from './ui'
 
 type Props = {
   employee: Employee
   bare?: boolean
-}
-
-function punchMethods(employee: Employee): string[] {
-  const methods: string[] = []
-  if (employee.hasFaceEmbedding) methods.push('Visage')
-  if (employee.hasNfcBadge) methods.push('NFC')
-  if (employee.linkedUser || employee.userId) methods.push('QR (app)')
-  return methods
 }
 
 export default function EmployeePunchEligibilityCard({ employee, bare = false }: Props) {
@@ -27,35 +20,25 @@ export default function EmployeePunchEligibilityCard({ employee, bare = false }:
     reasons.push('Aucun site d’affectation')
   }
   if (methods.length === 0) {
-    reasons.push('Aucune méthode de pointage configurée')
+    reasons.push('Donnez-lui une façon de pointer ci-dessous')
   }
 
   const canPunch = reasons.length === 0
 
   return (
-    <DetailCard title="Pointage à la borne" bare={bare}>
+    <DetailCard title="Où en est cet employé" bare={bare}>
       <DetailRow
         label="Peut pointer"
         value={
-          <span className={canPunch ? 'text-emerald-600 font-medium' : 'text-amber-600 font-medium'}>
+          <span className={canPunch ? 'text-primary font-medium' : 'text-red-600 font-medium'}>
             {canPunch ? 'Oui' : 'Non'}
           </span>
         }
       />
-      <DetailRow label="Méthodes actives" value={methods.length ? methods.join(', ') : '—'} />
+      <DetailRow label="Façons de pointer" value={methods.length ? methods.join(', ') : '—'} />
       {!canPunch ? (
-        <DetailRow label="Motifs" value={reasons.join(' · ')} />
+        <DetailRow label="Il manque" value={reasons.join(' · ')} />
       ) : null}
-      <DetailRow
-        label="Compte utilisateur"
-        value={
-          employee.linkedUser
-            ? employee.linkedUser.email
-            : employee.userId
-              ? employee.userId
-              : '—'
-        }
-      />
     </DetailCard>
   )
 }

@@ -62,6 +62,7 @@ import { LoginLockService } from './login-lock.service';
 import { MailService } from './mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SubscriptionQuotaService } from '../saas/subscription-quota.service';
+import { parseCapabilitiesJson } from '../saas/capabilities.constants';
 import { CompanyCapabilitiesService } from '../saas/company-capabilities.service';
 import { SubscriptionStateService } from '../saas/subscription-state.service';
 import { AttendanceEventStatusService } from '../attendance/attendance-event-status.service';
@@ -187,7 +188,6 @@ export class AuthService {
 
     const sku = await this.resolveUniqueSignupSku(dto.organizationName, dto.sku);
     const passwordHash = await bcrypt.hash(dto.adminPassword, 10);
-    const trialEndsAt = new Date(Date.now() + settings.trialDays * 24 * 60 * 60 * 1000);
 
     const created = await this.prisma.$transaction(async (tx) => {
       const company = await tx.company.create({
@@ -206,90 +206,7 @@ export class AuthService {
         },
       });
 
-      const branch = await tx.branch.create({
-        data: {
-          id: generateDocId('BR'),
-          branchName: 'Siège',
-          companyId: company.id,
-          isHeadOffice: true,
-          isActive: true,
-        },
-      });
-
-      await tx.timeGateLocation.create({
-        data: {
-          id: generateDocId('LOC'),
-          companyId: company.id,
-          name: 'Siège',
-          type: 'BRANCH_SITE',
-          branchId: branch.id,
-          isActive: true,
-        },
-      });
-
-      await tx.timeGateSystemSettings.create({
-        data: {
-          id: generateDocId('CFG'),
-          companyId: company.id,
-        },
-      });
-
-      await tx.payGroup.create({
-        data: {
-          id: generateDocId('PGRP'),
-          companyId: company.id,
-          name: 'Paie mensuelle',
-          payDayOfMonth: 25,
-          isDefault: true,
-        },
-      });
-
-      // One-shot onboarding presets (départements + horaires) — never a permanent sector mode
-      const preset = resolveOnboardingPreset({
-        industrySector: dto.industrySector,
-        schedulePattern: dto.schedulePattern,
-      });
-      for (const dept of preset.departments) {
-        await tx.department.create({
-          data: {
-            id: generateDocId('DEPT'),
-            companyId: company.id,
-            departmentName: dept.name,
-            code: dept.code,
-          },
-        });
-      }
-      let defaultShiftTypeId: string | null = null;
-      for (const shift of preset.shifts) {
-        const createdShift = await tx.shiftType.create({
-          data: {
-            id: generateDocId('SHIFT'),
-            companyId: company.id,
-            branchId: branch.id,
-            shiftName: shift.name,
-            startTime: timeOfDay(shift.start),
-            endTime: timeOfDay(shift.end),
-            lateGraceMinutes: DEFAULT_TIMESHEET_POLICY.lateGraceMinutes,
-          },
-        });
-        if (!defaultShiftTypeId) defaultShiftTypeId = createdShift.id;
-        await tx.shiftTypeWeekDay.createMany({
-          data: shift.weekdays.map((day, idx) => ({
-            id: generateDocId('SWD'),
-            shiftTypeId: createdShift.id,
-            day,
-            startTime: shift.start,
-            endTime: shift.end,
-            idx,
-          })),
-        });
-      }
-      if (defaultShiftTypeId) {
-        await tx.timeGateSystemSettings.update({
-          where: { companyId: company.id },
-          data: { defaultShiftTypeId },
-        });
-      }
+      const subscription = await this.provisionCompany(tx, company.id, settings, dto);
 
       const user = await tx.user.create({
         data: {
@@ -301,22 +218,6 @@ export class AuthService {
           jobTitle: dto.contactRole,
           timeGateRole: TimeGateUserRole.ADMIN,
           companyId: company.id,
-        },
-      });
-
-      const subscription = await tx.timeGateSubscription.create({
-        data: {
-          id: generateDocId('SUB'),
-          companyId: company.id,
-          plan: 'TRIAL',
-          maxEmployees: settings.trialMaxEmployees,
-          maxKiosks: settings.trialMaxKiosks,
-          maxLocations: settings.trialMaxLocations ?? 1,
-          capabilities: ['anomaly_workflow', 'client_missions'],
-          status: TimeGateSubscriptionStatus.TRIAL,
-          source: TimeGateSubscriptionSource.SELF_SIGNUP,
-          trialEndsAt,
-          expiresAt: trialEndsAt,
         },
       });
 
@@ -347,6 +248,118 @@ export class AuthService {
         expiresAt: created.subscription.expiresAt,
       },
     };
+  }
+
+  /** Ce qu'il faut à toute nouvelle entreprise pour travailler : site, réglages, horaires et essai. */
+  private async provisionCompany(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    settings: Awaited<ReturnType<SubscriptionStateService['getPlatformSettings']>>,
+    profile: Pick<SignupDto, 'industrySector' | 'schedulePattern'> = {},
+    source: TimeGateSubscriptionSource = TimeGateSubscriptionSource.SELF_SIGNUP,
+  ) {
+    const trialEndsAt = new Date(Date.now() + settings.trialDays * 24 * 60 * 60 * 1000);
+
+    const branch = await tx.branch.create({
+      data: {
+        id: generateDocId('BR'),
+        branchName: 'Siège',
+        companyId: companyId,
+        isHeadOffice: true,
+        isActive: true,
+      },
+    });
+
+    await tx.timeGateLocation.create({
+      data: {
+        id: generateDocId('LOC'),
+        companyId: companyId,
+        name: 'Siège',
+        type: 'BRANCH_SITE',
+        branchId: branch.id,
+        isActive: true,
+      },
+    });
+
+    await tx.timeGateSystemSettings.create({
+      data: {
+        id: generateDocId('CFG'),
+        companyId: companyId,
+      },
+    });
+
+    await tx.payGroup.create({
+      data: {
+        id: generateDocId('PGRP'),
+        companyId: companyId,
+        name: 'Paie mensuelle',
+        payDayOfMonth: 25,
+        isDefault: true,
+      },
+    });
+
+    // One-shot onboarding presets (départements + horaires) — never a permanent sector mode
+    const preset = resolveOnboardingPreset({
+      industrySector: profile.industrySector,
+      schedulePattern: profile.schedulePattern,
+    });
+    for (const dept of preset.departments) {
+      await tx.department.create({
+        data: {
+          id: generateDocId('DEPT'),
+          companyId: companyId,
+          departmentName: dept.name,
+          code: dept.code,
+        },
+      });
+    }
+    let defaultShiftTypeId: string | null = null;
+    for (const shift of preset.shifts) {
+      const createdShift = await tx.shiftType.create({
+        data: {
+          id: generateDocId('SHIFT'),
+          companyId: companyId,
+          branchId: branch.id,
+          shiftName: shift.name,
+          startTime: timeOfDay(shift.start),
+          endTime: timeOfDay(shift.end),
+          lateGraceMinutes: DEFAULT_TIMESHEET_POLICY.lateGraceMinutes,
+        },
+      });
+      if (!defaultShiftTypeId) defaultShiftTypeId = createdShift.id;
+      await tx.shiftTypeWeekDay.createMany({
+        data: shift.weekdays.map((day, idx) => ({
+          id: generateDocId('SWD'),
+          shiftTypeId: createdShift.id,
+          day,
+          startTime: shift.start,
+          endTime: shift.end,
+          idx,
+        })),
+      });
+    }
+    if (defaultShiftTypeId) {
+      await tx.timeGateSystemSettings.update({
+        where: { companyId: companyId },
+        data: { defaultShiftTypeId },
+      });
+    }
+
+    return tx.timeGateSubscription.create({
+      data: {
+        id: generateDocId('SUB'),
+        companyId: companyId,
+        plan: 'TRIAL',
+        maxEmployees: settings.trialMaxEmployees,
+        maxKiosks: settings.trialMaxKiosks,
+        maxLocations: settings.trialMaxLocations ?? 1,
+        capabilities: ['anomaly_workflow', 'client_missions'],
+        status: TimeGateSubscriptionStatus.TRIAL,
+        source,
+        trialEndsAt,
+        expiresAt: trialEndsAt,
+      },
+    });
   }
 
   async login(dto: LoginDto) {
@@ -634,7 +647,10 @@ export class AuthService {
     const now = new Date();
     const activation = await this.prisma.timeGateActivationKey.findUnique({
       where: { keyHash },
-      include: { company: { select: { id: true, sku: true, name: true } } },
+      include: {
+        company: { select: { id: true, sku: true, name: true } },
+        planRef: { select: { maxLocations: true, capabilities: true } },
+      },
     });
     if (!activation) {
       throw new NotFoundException('Clé d’activation introuvable');
@@ -658,6 +674,14 @@ export class AuthService {
       select: { id: true },
     });
 
+    // Les droits suivent l'offre payée ; sans offre au catalogue, l'abonnement garde les siens.
+    const rights = activation.planRef
+      ? {
+          maxLocations: activation.planRef.maxLocations,
+          capabilities: parseCapabilitiesJson(activation.planRef.capabilities),
+        }
+      : {};
+
     const [subscription] = await this.prisma.$transaction([
       existingSubscription
         ? this.prisma.timeGateSubscription.update({
@@ -667,6 +691,7 @@ export class AuthService {
               planId: activation.planId,
               maxEmployees: activation.maxEmployees,
               maxKiosks: activation.maxKiosks,
+              ...rights,
               expiresAt: activation.expiresAt,
               status: TimeGateSubscriptionStatus.ACTIVE,
               source: TimeGateSubscriptionSource.ACTIVATION_KEY,
@@ -682,6 +707,7 @@ export class AuthService {
               planId: activation.planId,
               maxEmployees: activation.maxEmployees,
               maxKiosks: activation.maxKiosks,
+              ...rights,
               expiresAt: activation.expiresAt,
               status: TimeGateSubscriptionStatus.ACTIVE,
               source: TimeGateSubscriptionSource.ACTIVATION_KEY,
@@ -829,6 +855,17 @@ export class AuthService {
       companyId: k.companyId,
       company: k.company,
     }));
+  }
+
+  async revokeActivationKey(keyId: string) {
+    const { count } = await this.prisma.timeGateActivationKey.updateMany({
+      where: { id: keyId, usedAt: null, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    if (!count) {
+      throw new BadRequestException('Cette clé est introuvable, déjà utilisée ou déjà révoquée');
+    }
+    return { id: keyId, revoked: true };
   }
 
   private mapActivationKey(
@@ -1015,23 +1052,12 @@ export class AuthService {
   }
 
   async createOrganization(dto: CreateOrganizationDto) {
+    const settings = await this.subscriptionState.getPlatformSettings();
+    const name = dto.name.trim();
+    const sku = await this.resolveUniqueSignupSku(name, dto.sku);
     return this.prisma.$transaction(async (tx) => {
-      const company = await tx.company.create({
-        data: {
-          id: generateDocId('CO'),
-          name: dto.name.trim(),
-          sku: dto.sku.trim().toUpperCase(),
-        },
-      });
-      await tx.payGroup.create({
-        data: {
-          id: generateDocId('PGRP'),
-          companyId: company.id,
-          name: 'Paie mensuelle',
-          payDayOfMonth: 25,
-          isDefault: true,
-        },
-      });
+      const company = await tx.company.create({ data: { id: generateDocId('CO'), name, sku } });
+      await this.provisionCompany(tx, company.id, settings, {}, TimeGateSubscriptionSource.MANUAL);
       return company;
     });
   }
@@ -1906,7 +1932,7 @@ export class AuthService {
         name: updatedKiosk.kioskName,
         branchId: updatedKiosk.branchId,
       },
-      features: this.buildKioskFeatures(updatedKiosk, pinSettings),
+      features: await this.buildKioskFeatures(updatedKiosk, pinSettings),
       // Returned on every provision so the device can (re)store offline signing material.
       qrChallengeSecret: updatedKiosk.qrChallengeSecret ?? qrChallengeSecret,
     };
@@ -2010,12 +2036,12 @@ export class AuthService {
       kioskId: kiosk.id,
       status: kiosk.status,
       lastSeenAt: kiosk.lastSeenAt,
-      features: this.buildKioskFeatures(kiosk, pinSettings),
+      features: await this.buildKioskFeatures(kiosk, pinSettings),
     };
   }
 
-  private buildKioskFeatures(
-    kiosk: { faceEnabled: boolean; nfcEnabled: boolean; qrEnabled: boolean },
+  private async buildKioskFeatures(
+    kiosk: { companyId: string; faceEnabled: boolean; nfcEnabled: boolean; qrEnabled: boolean },
     pinSettings:
       | {
           pinFailureThreshold: number;
@@ -2025,7 +2051,11 @@ export class AuthService {
         }
       | null,
   ) {
+    const withPin = await this.prisma.employee.count({
+      where: { companyId: kiosk.companyId, status: EmployeeStatus.ACTIVE, kioskPinHash: { not: null } },
+    });
     return {
+      pinEnabled: withPin > 0,
       faceEnabled: kiosk.faceEnabled,
       nfcEnabled: kiosk.nfcEnabled,
       qrEnabled: kiosk.qrEnabled,
@@ -2130,7 +2160,6 @@ export class AuthService {
           employeeName: true,
           faceEmbedding: true,
         },
-        take: 500,
       });
       if (!employees.length) {
         throw new BadRequestException('Aucun visage n’est enregistré pour cette organisation');
@@ -2302,6 +2331,41 @@ export class AuthService {
       );
       throw error;
     }
+  }
+
+  /** Écran PIN de la borne : retrouver son nom. Seuls les employés qui ont un PIN apparaissent. */
+  async searchPinEmployees(token: string, search: string) {
+    const { kioskId } = await this.verifyMobileToken(token);
+    const words = this.plainName(search).split(' ').filter(Boolean);
+    if (words.join('').length < 2) return { employees: [] };
+    const kiosk = await this.prisma.timeGateKiosk.findUnique({
+      where: { id: kioskId },
+      select: { companyId: true, isActive: true },
+    });
+    if (!kiosk?.isActive) throw new ForbiddenException('Borne désactivée');
+    const rows = await this.prisma.employee.findMany({
+      where: { companyId: kiosk.companyId, status: EmployeeStatus.ACTIVE, kioskPinHash: { not: null } },
+      select: { id: true, employeeName: true },
+      orderBy: { employeeName: 'asc' },
+    });
+    // Chaque mot tapé doit commencer un des mots du nom : « ke ma » trouve Kevin Mabiala.
+    const employees = rows
+      .filter((row) => {
+        const parts = this.plainName(row.employeeName).split(' ');
+        return words.every((word) => parts.some((part) => part.startsWith(word)));
+      })
+      .slice(0, 8)
+      .map((row) => ({ id: row.id, name: row.employeeName }));
+    return { employees };
+  }
+
+  private plainName(text: string): string {
+    return text
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
   }
 
   async verifyMobilePin(
@@ -2496,7 +2560,8 @@ export class AuthService {
     });
     if (!employee) {
       // Pas de 401 : la borne le comprend comme « token révoqué » et efface sa configuration.
-      throw new BadRequestException('Badge NFC non reconnu');
+      // Le numéro affiché est celui à recopier sur la fiche de l'employé.
+      throw new BadRequestException(`Badge inconnu : ${badgeUid}. À enregistrer sur la fiche de l’employé.`);
     }
 
     return this.finalizeCredentialVerification({

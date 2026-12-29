@@ -40,7 +40,8 @@ export default function SubscriptionBanner() {
   const daysLeft = sub?.daysUntilExpiry
   const detailParts: string[] = []
   if (sub?.plan) detailParts.push(planLabel(sub.plan))
-  if (status.status) detailParts.push(subscriptionStatusLabel(status.status))
+  const statusText = status.status ? subscriptionStatusLabel(status.status) : ''
+  if (statusText && !detailParts.includes(statusText)) detailParts.push(statusText)
   if (daysLeft != null && daysLeft >= 0) {
     detailParts.push(
       daysLeft === 0
@@ -50,7 +51,7 @@ export default function SubscriptionBanner() {
   }
   if (usage) {
     detailParts.push(
-      `${usage.employees}/${usage.maxEmployees} employés · ${usage.kiosks}/${usage.maxKiosks} kiosks`,
+      `${usage.employees}/${usage.maxEmployees} employés · ${usage.kiosks}/${usage.maxKiosks} bornes`,
     )
   }
 

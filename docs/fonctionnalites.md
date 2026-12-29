@@ -15,8 +15,8 @@ Liste de référence, vérifiée dans le code le 28 décembre 2026.
 | Reconnaissance du visage | À confirmer sur la tablette du pilote |
 | Clignement demandé, pour écarter les photos | À confirmer : une photo doit être refusée, imprimée puis sur téléphone |
 | QR code affiché par la borne et scanné par l'employé | Disponible |
-| Badge NFC | Disponible, désactivé par défaut |
-| Code PIN, bloqué après plusieurs erreurs, côté serveur | Disponible |
+| Badge NFC : un badge inconnu affiche son numéro, à recopier sur la fiche | Disponible, désactivé par défaut |
+| Code PIN : l'employé cherche son nom puis tape son code ; bloqué après plusieurs erreurs, côté serveur. Proposé dès qu'un employé a un code | Disponible |
 | Arrivée, pause, reprise et départ selon l'horaire | Disponible |
 | Hors ligne : visage et badge gardés (1 000 passages), puis envoyés seuls au retour du réseau (12 h par défaut) | À confirmer sur site |
 | Écran toujours allumé, présence signalée toutes les 90 secondes | À confirmer sur site |
@@ -47,7 +47,8 @@ Le menu compte 10 entrées (9 pour un responsable). Les écrans voisins sont en 
 | Planning en grille, semaine ou mois : horaire de chacun, congés, fériés, nombre de personnes prévues. Un clic change l'horaire d'un jour ou d'une période | A, R | Disponible |
 | Affectations | A, R | Disponible |
 | Jours fériés | A | Disponible |
-| Demandes et types de congé, soldes | A | Disponible |
+| Accepter ou refuser une demande de congé, depuis sa fiche ou par l'Assistant IA. Un responsable décide pour ses sites | A, R | Disponible |
+| Types de congé, et soldes ajustables sur la fiche de l'employé | A | Disponible |
 | Employés, import CSV avec les noms des sites et des postes | A (R en lecture) | Disponible |
 | Contrats, alertes d'échéance | A | Disponible |
 | Sites (entreprise, client, temporaires), bornes | A (R en lecture) | Disponible |
@@ -76,7 +77,11 @@ L'adresse du site ouvre la page de présentation pour un visiteur, et le tableau
 
 ## La console (`console`), réservée à TimeGate
 
-Entreprises et suspension, offres et quotas, clés d'activation, essai et période de grâce, pays et villes, audit de la plateforme, paramètres.
+Entreprises et suspension, offres et quotas, clés d'activation, essai et période de grâce, pays et villes (consultation), audit de la plateforme, paramètres.
+
+- Une entreprise créée ici reçoit un site « Siège », un horaire et l'essai gratuit, comme après une inscription. Il reste à créer son administrateur.
+- Une clé activée donne à l'entreprise les limites et les options de l'offre choisie. Une clé pas encore utilisée peut être révoquée.
+- Une suspension coupe le tableau de bord et l'application employé. Les bornes continuent d'enregistrer les pointages, de même après la fin d'un abonnement.
 
 ## Offres et essai
 
@@ -110,7 +115,8 @@ Il sait répondre sur : l'équipe à une date, les heures d'une personne, les re
 - Un compte employé n'accède qu'à ses propres données (test UC-21).
 - Les entreprises sont séparées ; l'appartenance est lue côté serveur.
 - Connexion par e-mail et mot de passe. Après 10 erreurs, 15 minutes d'attente (test UC-22).
-- Les photos prises à la borne sont effacées après 30 jours, durée réglable. La photo d'inscription est conservée avec la fiche.
+- Les photos prises à la borne sont effacées après 30 jours, durée réglable. La photo d'inscription est conservée avec la fiche ; l'administrateur peut supprimer le visage à tout moment, et tout part avec la fiche si l'employé est supprimé.
+- Enregistrement d'un visage : une seule personne sur la photo, alerte si elle ressemble à un autre employé, refus si une photo ajoutée n'est pas la même personne.
 - Reconnaissance : seuil 0,92 et refus si deux employés se ressemblent trop.
 
 ## Règles de calcul

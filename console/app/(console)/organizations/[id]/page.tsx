@@ -19,12 +19,14 @@ import {
   createActivationKey,
   createOrganizationAdmin,
   getOrganization,
+  revokeActivationKey,
   setOrganizationSuspension,
 } from '@/lib/api/organizations'
 import { expiresAtFromMonths, listPlans } from '@/lib/api/saas'
 import type { Organization, OrganizationActivationKey, SubscriptionPlan } from '@/lib/api/types'
 import { formatApiDate, formatApiDateTime } from '@/lib/date-utils'
 import { HttpError } from '@/lib/http'
+import ConfirmModal from '@/components/ui/ConfirmModal'
 import StatusBadge from '@/components/ui/StatusBadge'
 import DataTable, { Column } from '@/components/ui/DataTable'
 
@@ -81,6 +83,8 @@ export default function OrganizationDetailPage() {
   const [adminSuccess, setAdminSuccess] = useState('')
   const [keySuccess, setKeySuccess] = useState('')
   const [plainKey, setPlainKey] = useState('')
+  const [confirmSuspend, setConfirmSuspend] = useState(false)
+  const [keyToRevoke, setKeyToRevoke] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState<'admin' | 'key' | 'suspend' | null>(null)
 
   const load = useCallback(async () => {
@@ -144,7 +148,7 @@ export default function OrganizationDetailPage() {
       })
       setPlainKey(created.activationKey)
       setKeySuccess(
-        `Clé générée (${selectedPlan?.label ?? created.plan}) — copiez-la maintenant.`,
+        `Clé ${selectedPlan?.label ?? created.plan} générée. Copiez-la maintenant : elle ne sera plus affichée.`,
       )
       await load()
     } catch (err) {
@@ -168,6 +172,19 @@ export default function OrganizationDetailPage() {
     }
   }
 
+  async function handleRevoke(keyId: string) {
+    setKeyToRevoke(null)
+    setError('')
+    try {
+      await revokeActivationKey(keyId)
+      setKeySuccess('')
+      setPlainKey('')
+      await load()
+    } catch (err) {
+      setError(err instanceof HttpError ? err.message : 'Révocation impossible.')
+    }
+  }
+
   const subscription = org?.subscriptions?.[0]
 
   const tabs = [
@@ -177,7 +194,7 @@ export default function OrganizationDetailPage() {
       content: () =>
         org ? (
           <DetailCard title={org.name}>
-            <DetailRow label="SKU" value={org.sku} />
+            <DetailRow label="Code" value={org.sku} />
             <DetailRow
               label="Statut"
               value={org.suspendedAt ? 'Suspendue' : 'Active'}
@@ -206,7 +223,18 @@ export default function OrganizationDetailPage() {
       id: 'admin',
       label: 'Administrateur',
       content: () => (
-        <form onSubmit={handleCreateAdmin}>
+        <form onSubmit={handleCreateAdmin} className="space-y-6">
+          {(org?.users ?? []).length > 0 && (
+            <DetailCard title="Comptes existants">
+              {(org?.users ?? []).map((u) => (
+                <DetailRow
+                  key={u.id}
+                  label={u.role === 'ADMIN' ? 'Administrateur' : 'Responsable'}
+                  value={u.email}
+                />
+              ))}
+            </DetailCard>
+          )}
           <FormCard
             title="Créer un administrateur"
             footer={
@@ -275,7 +303,7 @@ export default function OrganizationDetailPage() {
                   >
                     {plans.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.label} ({p.code}) — {p.maxEmployees} emp. / {p.maxKiosks} kiosks
+                        {p.label} : {p.maxEmployees} employés, {p.maxLocations} site{p.maxLocations > 1 ? 's' : ''}, {p.maxKiosks} borne{p.maxKiosks > 1 ? 's' : ''}
                       </option>
                     ))}
                   </select>
@@ -329,6 +357,17 @@ export default function OrganizationDetailPage() {
               entityLabel="clés"
               tableId="hs-org-activation-keys-table"
               emptyMessage="Aucune clé pour cette organisation."
+              actions={(row) =>
+                row.status === 'AVAILABLE' ? (
+                  <button
+                    type="button"
+                    className="text-sm text-red-600 hover:underline"
+                    onClick={() => setKeyToRevoke(row.id)}
+                  >
+                    Révoquer
+                  </button>
+                ) : null
+              }
             />
           </div>
         </div>
@@ -353,7 +392,7 @@ export default function OrganizationDetailPage() {
                 type="button"
                 disabled={submitting === 'suspend'}
                 className={primaryBtnClass}
-                onClick={() => void toggleSuspension()}
+                onClick={() => (org.suspendedAt ? void toggleSuspension() : setConfirmSuspend(true))}
               >
                 {org.suspendedAt ? 'Réactiver' : 'Suspendre'}
               </button>
@@ -362,6 +401,27 @@ export default function OrganizationDetailPage() {
         }
       />
       <ApiErrorBanner message={error} />
+      <ConfirmModal
+        open={confirmSuspend}
+        title={`Suspendre ${org?.name ?? 'cette organisation'} ?`}
+        message="Ses administrateurs, ses responsables et ses employés n’auront plus accès à TimeGate jusqu’à la réactivation. Ses bornes continuent d’enregistrer les pointages."
+        confirmLabel="Suspendre"
+        cancelLabel="Annuler"
+        onConfirm={() => {
+          setConfirmSuspend(false)
+          void toggleSuspension()
+        }}
+        onCancel={() => setConfirmSuspend(false)}
+      />
+      <ConfirmModal
+        open={keyToRevoke !== null}
+        title="Révoquer cette clé ?"
+        message="Elle ne pourra plus être activée. C’est définitif."
+        confirmLabel="Révoquer"
+        cancelLabel="Annuler"
+        onConfirm={() => keyToRevoke && void handleRevoke(keyToRevoke)}
+        onCancel={() => setKeyToRevoke(null)}
+      />
       {org?.suspendedAt && (
         <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800 dark:bg-amber-900/20 dark:border-amber-800 dark:text-amber-300">
           Organisation suspendue depuis le {new Date(org.suspendedAt).toLocaleString('fr-FR')}.
@@ -373,7 +433,7 @@ export default function OrganizationDetailPage() {
         <div className="bg-white border border-gray-200 shadow-xs rounded-xl dark:bg-neutral-900 dark:border-neutral-700">
           <div className="border-b border-gray-200 px-4 py-4 md:px-5 dark:border-neutral-700">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{org.name}</h2>
-            <p className="text-sm text-gray-500 dark:text-neutral-400">SKU {org.sku}</p>
+            <p className="text-sm text-gray-500 dark:text-neutral-400">Code {org.sku}</p>
           </div>
           <div className="p-4 md:p-5">
             <FormTabs

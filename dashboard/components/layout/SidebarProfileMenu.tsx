@@ -60,7 +60,7 @@ export default function SidebarProfileMenu() {
         ? 'Abonnement expiré'
         : planLabel(plan)
   const usageLine = sub?.usage
-    ? `${sub.usage.employees}/${sub.usage.maxEmployees} emp. · ${sub.usage.kiosks}/${sub.usage.maxKiosks} kiosks`
+    ? `${sub.usage.employees}/${sub.usage.maxEmployees} emp. · ${sub.usage.kiosks}/${sub.usage.maxKiosks} bornes`
     : null
   const countdown = isGrace
     ? graceDaysLabel(sub?.daysUntilGraceEnd)

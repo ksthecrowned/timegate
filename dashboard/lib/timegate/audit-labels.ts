@@ -3,6 +3,8 @@ const ACTIONS: Record<string, string> = {
   ANOMALY_TIMESHEET_NOTED: 'Anomalie rejetée',
   ATTENDANCE_DAYS_EXPORT_PDF_LEGAL: 'Registre exporté en PDF',
   CONTRACT_SOFT_END: 'Contrat terminé',
+  FACE_DELETED: 'Visage supprimé',
+  FACE_ENROLLED: 'Visage enregistré',
   FACE_LOG_PHOTO_PURGED: 'Photo de borne effacée',
   LOCATION_ARCHIVE: 'Site archivé',
   LOCATION_RESTORE: 'Site réactivé',

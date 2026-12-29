@@ -33,6 +33,7 @@ import { TimesheetsService } from '../timesheets/timesheets.service';
 import { FindTimesheetsQueryDto } from '../timesheets/dto/find-timesheets-query.dto';
 import { fromDecimal } from '../common/utils/money.util';
 import {
+  FindMyLeavesQueryDto,
   FindColleaguesQueryDto,
   FindMyTimesheetsQueryDto,
 } from './dto/find-my-self-service.dto';
@@ -202,8 +203,8 @@ export class EmployeePortalService {
     };
   }
 
-  findMyLeaves(user: JwtUser, query: PaginationQueryDto) {
-    const scoped = Object.assign(new PaginationQueryDto(), query, {
+  findMyLeaves(user: JwtUser, query: FindMyLeavesQueryDto) {
+    const scoped = Object.assign(new FindMyLeavesQueryDto(), query, {
       employeeId: user.employeeId!,
     });
     return this.leaves.findAll(scoped, user.companyId ?? undefined);

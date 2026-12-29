@@ -3,6 +3,12 @@ import type { PaginatedResponse } from '@/lib/http/types'
 
 export type ClientMissionStatus = 'DRAFT' | 'ACTIVE' | 'CLOSED'
 
+export const CLIENT_MISSION_STATUS_LABELS: Record<ClientMissionStatus, string> = {
+  DRAFT: 'Brouillon',
+  ACTIVE: 'Ouverte',
+  CLOSED: 'Clôturée',
+}
+
 export type ClientMission = {
   id: string
   companyId: string

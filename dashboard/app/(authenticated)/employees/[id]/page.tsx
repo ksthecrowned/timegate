@@ -52,8 +52,9 @@ export default function EmployeeDetailPage() {
     setTab(parseDetailTab(searchParams.get('tab')))
   }, [searchParams])
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  // Rechargement silencieux : les cartes gardent leur message (« Code enregistré »).
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
     setError('')
     try {
       setEmployee(await getEmployee(id))
@@ -90,7 +91,6 @@ export default function EmployeeDetailPage() {
                 items={[
                   { label: 'E-mail', value: employee.email },
                   { label: 'Téléphone', value: employee.phone },
-                  { label: 'WhatsApp', value: employee.whatsappPhone },
                   { label: 'Date de naissance', value: formatApiDate(employee.birthDate) },
                   { label: 'Genre', value: employeeGenderLabel(employee.gender) },
                   { label: 'Nationalité', value: employee.nationality },
@@ -144,14 +144,14 @@ export default function EmployeeDetailPage() {
       {
         id: 'punch',
         label: 'Pointage',
-        content: <EmployeeIdentityHub employee={employee} onUpdated={() => void load()} />,
+        content: <EmployeeIdentityHub employee={employee} onUpdated={() => void load(true)} />,
       },
       {
         id: 'access',
         label: 'Accès',
         content: (
           <div className="grid gap-4 lg:grid-cols-2">
-            <EmployeePortalAccessCard bare employee={employee} onUpdated={() => void load()} />
+            <EmployeePortalAccessCard bare employee={employee} onUpdated={() => void load(true)} />
             <EmployeeTrustedDevicesCard bare employeeId={employee.id} />
           </div>
         ),

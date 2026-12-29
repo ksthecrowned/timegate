@@ -23,6 +23,7 @@ type KioskInfoModalProps = {
   faceEnabled: boolean;
   nfcEnabled: boolean;
   qrEnabled: boolean;
+  pinEnabled: boolean;
 };
 
 export function KioskInfoModal({
@@ -31,6 +32,7 @@ export function KioskInfoModal({
   faceEnabled,
   nfcEnabled,
   qrEnabled,
+  pinEnabled,
 }: KioskInfoModalProps) {
   const [details, setDetails] = useState<KioskDetails | null>(null);
 
@@ -74,7 +76,7 @@ export function KioskInfoModal({
             />
             <DetailRow
               label="Modes actifs"
-              value={formatEnabledModes({ faceEnabled, nfcEnabled, qrEnabled })}
+              value={formatEnabledModes({ faceEnabled, nfcEnabled, qrEnabled, pinEnabled })}
             />
           </View>
         </Pressable>

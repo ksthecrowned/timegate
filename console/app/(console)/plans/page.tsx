@@ -1,6 +1,6 @@
 'use client'
 
-import { ApiErrorBanner, FormCard, primaryBtnClass } from '@/components/timegate/ui'
+import { ApiErrorBanner, FormCard, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
 import DataTable, { Column } from '@/components/ui/DataTable'
 import { FormField, Input } from '@/components/ui/FormField'
 import PageHeader from '@/components/ui/PageHeader'
@@ -15,6 +15,7 @@ const emptyForm = {
   label: '',
   maxEmployees: '50',
   maxKiosks: '5',
+  maxLocations: '1',
   durationDays: '365',
   sortOrder: '0',
   aiCopilotEnabled: true,
@@ -90,7 +91,8 @@ export default function PlansPage() {
         label: form.label.trim(),
         maxEmployees: Number(form.maxEmployees),
         maxKiosks: Number(form.maxKiosks),
-        durationDays: form.durationDays ? Number(form.durationDays) : undefined,
+        maxLocations: Number(form.maxLocations),
+        durationDays: form.durationDays ? Number(form.durationDays) : null,
         sortOrder: Number(form.sortOrder),
         features: buildFeatures(form),
       }
@@ -112,11 +114,13 @@ export default function PlansPage() {
   function startEdit(plan: SubscriptionPlan) {
     const ai = readAiFeatures(plan)
     setEditingId(plan.id)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
     setForm({
       code: plan.code,
       label: plan.label,
       maxEmployees: String(plan.maxEmployees),
       maxKiosks: String(plan.maxKiosks),
+      maxLocations: String(plan.maxLocations),
       durationDays: plan.durationDays != null ? String(plan.durationDays) : '',
       sortOrder: String(plan.sortOrder),
       ...ai,
@@ -137,6 +141,7 @@ export default function PlansPage() {
     { key: 'code', label: 'Code', sortable: true },
     { key: 'label', label: 'Libellé', sortable: true },
     { key: 'maxEmployees', label: 'Employés' },
+    { key: 'maxLocations', label: 'Sites' },
     { key: 'maxKiosks', label: 'Bornes' },
     {
       key: 'durationDays',
@@ -168,7 +173,7 @@ export default function PlansPage() {
               {editingId && (
                 <button
                   type="button"
-                  className={primaryBtnClass}
+                  className={secondaryBtnClass}
                   onClick={() => {
                     setEditingId(null)
                     setForm(emptyForm)
@@ -198,7 +203,7 @@ export default function PlansPage() {
                 onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
               />
             </FormField>
-            <FormField label="Durée (jours)">
+            <FormField label="Durée (jours, vide = 1 an)">
               <Input
                 type="number"
                 min={1}
@@ -222,6 +227,15 @@ export default function PlansPage() {
                 min={1}
                 value={form.maxKiosks}
                 onChange={(e) => setForm((f) => ({ ...f, maxKiosks: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="Sites max. *">
+              <Input
+                required
+                type="number"
+                min={1}
+                value={form.maxLocations}
+                onChange={(e) => setForm((f) => ({ ...f, maxLocations: e.target.value }))}
               />
             </FormField>
             <FormField label="Ordre">

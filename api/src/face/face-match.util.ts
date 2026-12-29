@@ -8,6 +8,9 @@ export const DEFAULT_FACE_MATCH_MARGIN = 0.015;
 /** Sous ce seuil, des personnes différentes sont régulièrement confondues. */
 export const UNSAFE_FACE_VERIFY_THRESHOLD = 0.9;
 
+/** Même personne sur deux photos ≈ 0,96 ; deux personnes proches ≈ 0,90. */
+export const SAME_PERSON_MIN_SIMILARITY = UNSAFE_FACE_VERIFY_THRESHOLD;
+
 export type FaceCandidate = { employeeId: string; similarity: number };
 
 export type FaceMatchResult<T extends FaceCandidate> =

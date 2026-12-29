@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 const columns: Column<Organization>[] = [
   { key: 'name', label: 'Organisation', sortable: true },
-  { key: 'sku', label: 'SKU', sortable: true },
+  { key: 'sku', label: 'Code', sortable: true },
   {
     key: 'suspendedAt',
     label: 'Statut',

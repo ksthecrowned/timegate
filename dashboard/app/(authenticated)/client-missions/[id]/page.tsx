@@ -13,6 +13,7 @@ import {
 } from '@/components/timegate/ui'
 import { HttpError } from '@/lib/http'
 import {
+  CLIENT_MISSION_STATUS_LABELS,
   getClientMission,
   updateClientMission,
   type ClientMission,
@@ -87,7 +88,7 @@ export default function ClientMissionDetailPage() {
         <>
           <DetailCard title="Mission">
             <DetailRow label="Titre" value={mission.title} />
-            <DetailRow label="Statut" value={mission.status} />
+            <DetailRow label="Statut" value={CLIENT_MISSION_STATUS_LABELS[mission.status]} />
             <DetailRow
               label="Site"
               value={

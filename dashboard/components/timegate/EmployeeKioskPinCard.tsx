@@ -2,113 +2,102 @@
 
 import { useState } from 'react'
 import { FormField, Input } from '@/components/ui/FormField'
+import ConfirmModal from '@/components/ui/ConfirmModal'
+import StatusBadge from '@/components/ui/StatusBadge'
 import { setEmployeeKioskPin } from '@/lib/timegate/shift-swaps'
 import { HttpError } from '@/lib/http'
-import { DetailCard } from './ui'
+import { ApiErrorBanner, FormCard, primaryBtnClass, secondaryBtnClass } from './ui'
 
 type Props = {
   employeeId: string
   hasKioskPin?: boolean
   onUpdated?: () => void
+  bare?: boolean
 }
 
-export default function EmployeeKioskPinCard({ employeeId, hasKioskPin, onUpdated }: Props) {
+export default function EmployeeKioskPinCard({ employeeId, hasKioskPin, onUpdated, bare }: Props) {
   const [pin, setPin] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [confirmRemove, setConfirmRemove] = useState(false)
 
-  async function save(nextPin?: string) {
+  async function save(nextPin: string) {
     setSaving(true)
     setError('')
     setMessage('')
     try {
       await setEmployeeKioskPin(employeeId, nextPin)
-      setMessage(nextPin ? 'PIN enregistré.' : 'PIN supprimé.')
+      setMessage(
+        nextPin
+          ? `Code ${nextPin} enregistré. Donnez-le à l’employé : il ne sera plus affiché.`
+          : 'Code PIN supprimé.',
+      )
       setPin('')
       onUpdated?.()
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Enregistrement impossible')
     } finally {
       setSaving(false)
+      setConfirmRemove(false)
     }
   }
 
   return (
-    <DetailCard title={'PIN de la borne'}>
-      <div className="px-5 py-3 gap-y-4 flex flex-col">
-        <p className="text-sm text-gray-500 dark:text-neutral-400 mb-1">
-          Code numérique 4–6 chiffres pour pointage sur borne si la reconnaissance faciale échoue.
-          {hasKioskPin ? ' Un PIN est déjà configuré.' : ' Aucun PIN configuré.'}
+    <FormCard title="Code PIN" bare={bare}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (pin.length >= 4) void save(pin)
+        }}
+      >
+        <div>
+          <StatusBadge status={hasKioskPin ? 'PIN actif' : 'Sans PIN'} />
+        </div>
+        <p className="text-sm text-gray-600 dark:text-neutral-400">
+          Sur la borne, l’employé cherche son nom puis tape ce code. Utile s’il refuse le visage, ou en
+          secours.
         </p>
-        <FormField label="Nouveau PIN">
+        <FormField label={hasKioskPin ? 'Nouveau code' : 'Code, de 4 à 6 chiffres'}>
           <Input
             value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-            placeholder="1234"
             inputMode="numeric"
+            autoComplete="off"
           />
         </FormField>
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
-        {message ? <p className="text-sm text-emerald-600">{message}</p> : null}
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={saving || pin.length < 4}
-            onClick={() => void save(pin)}
-            className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            Enregistrer PIN
+        <ApiErrorBanner message={error} />
+        {message ? (
+          <p className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-700 dark:border-teal-800 dark:bg-teal-900/20 dark:text-teal-400">
+            {message}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" disabled={saving || pin.length < 4} className={primaryBtnClass}>
+            {saving ? 'Enregistrement…' : 'Enregistrer'}
           </button>
           {hasKioskPin ? (
             <button
               type="button"
               disabled={saving}
-              onClick={() => void save('')}
-              className="rounded-lg border px-3 py-2 text-sm dark:border-border-dark"
+              onClick={() => setConfirmRemove(true)}
+              className={secondaryBtnClass}
             >
-              Supprimer PIN
+              Supprimer le code
             </button>
           ) : null}
         </div>
-      </div>
-    </DetailCard>
-    // <div className="rounded-xl border p-4 space-y-3 dark:border-border-dark">
-    //   <h3 className="font-semibold">PIN kiosk (fallback)</h3>
-    //   <p className="text-sm text-gray-500 dark:text-neutral-400">
-    //     Code numérique 4–6 chiffres pour pointage sur borne si la reconnaissance faciale échoue.
-    //     {hasKioskPin ? ' Un PIN est déjà configuré.' : ' Aucun PIN configuré.'}
-    //   </p>
-    //   <FormField label="Nouveau PIN">
-    //     <Input
-    //       value={pin}
-    //       onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-    //       placeholder="1234"
-    //       inputMode="numeric"
-    //     />
-    //   </FormField>
-    //   {error ? <p className="text-sm text-red-600">{error}</p> : null}
-    //   {message ? <p className="text-sm text-emerald-600">{message}</p> : null}
-    //   <div className="flex gap-2">
-    //     <button
-    //       type="button"
-    //       disabled={saving || pin.length < 4}
-    //       onClick={() => void save(pin)}
-    //       className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-    //     >
-    //       Enregistrer PIN
-    //     </button>
-    //     {hasKioskPin ? (
-    //       <button
-    //         type="button"
-    //         disabled={saving}
-    //         onClick={() => void save('')}
-    //         className="rounded-lg border px-3 py-2 text-sm dark:border-border-dark"
-    //       >
-    //         Supprimer PIN
-    //       </button>
-    //     ) : null}
-    //   </div>
-    // </div>
+      </form>
+      <ConfirmModal
+        open={confirmRemove}
+        title="Supprimer le code PIN ?"
+        message="L’employé ne pourra plus pointer avec son code."
+        confirmLabel="Supprimer"
+        cancelLabel="Annuler"
+        onConfirm={() => void save('')}
+        onCancel={() => setConfirmRemove(false)}
+      />
+    </FormCard>
   )
 }

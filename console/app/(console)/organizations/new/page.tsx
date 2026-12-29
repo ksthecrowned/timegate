@@ -11,7 +11,7 @@ import { HttpError } from '@/lib/http'
 
 export default function NewOrganizationPage() {
   const router = useRouter()
-  const [form, setForm] = useState({ name: '', sku: '' })
+  const [form, setForm] = useState({ name: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -22,7 +22,6 @@ export default function NewOrganizationPage() {
     try {
       const org = await createOrganization({
         name: form.name.trim(),
-        sku: form.sku.trim().toUpperCase(),
       })
       router.push(`/organizations/${org.id}`)
     } catch (err) {
@@ -59,19 +58,17 @@ export default function NewOrganizationPage() {
             <FormField label="Nom *">
               <Input
                 required
+                minLength={2}
+                maxLength={120}
                 value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              />
-            </FormField>
-            <FormField label="SKU *">
-              <Input
-                required
-                value={form.sku}
-                onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value.toUpperCase() }))}
-                placeholder="TMGT"
+                onChange={(e) => setForm({ name: e.target.value })}
               />
             </FormField>
           </div>
+          <p className="mt-4 text-sm text-gray-500 dark:text-neutral-400">
+            Créée avec un site « Siège », un horaire de journée et l’essai gratuit. Ajoutez ensuite son
+            administrateur.
+          </p>
         </FormCard>
       </form>
     </div>

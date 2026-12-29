@@ -97,7 +97,7 @@ export function KioskProvisionForm({
     <View style={styles.setupForm}>
       {step === "login" ? (
         <Text style={styles.setupIntro}>
-          Connectez-vous avec un compte ADMIN ou MANAGER, puis associez ce
+          Connectez-vous avec un compte administrateur ou responsable, puis associez ce
           terminal à un site et à un appareil.
         </Text>
       ) : null}

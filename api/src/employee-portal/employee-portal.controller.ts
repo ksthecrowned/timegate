@@ -32,6 +32,7 @@ import { ScanQrChallengeDto } from './dto/scan-qr-challenge.dto';
 import { SyncQrChallengesDto } from './dto/sync-qr-challenges.dto';
 import {
   FindColleaguesQueryDto,
+  FindMyLeavesQueryDto,
   FindMyTimesheetsQueryDto,
 } from './dto/find-my-self-service.dto';
 
@@ -115,7 +116,7 @@ export class EmployeePortalController {
   }
 
   @Get('leaves')
-  getLeaves(@CurrentUser() user: JwtUser, @Query() query: PaginationQueryDto) {
+  getLeaves(@CurrentUser() user: JwtUser, @Query() query: FindMyLeavesQueryDto) {
     return this.portal.findMyLeaves(user, query);
   }
 

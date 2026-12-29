@@ -289,7 +289,7 @@ export function SelectSearch({
         <input
           tabIndex={-1}
           aria-hidden
-          className="sr-only absolute h-0 w-0 opacity-0 pointer-events-none"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px w-full opacity-0"
           value={selectedValue}
           onChange={() => undefined}
           required

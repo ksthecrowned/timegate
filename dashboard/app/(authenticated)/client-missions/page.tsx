@@ -9,6 +9,7 @@ import AddPageLink from '@/components/timegate/AddPageLink'
 import { HttpError } from '@/lib/http'
 import { formatApiDateTime } from '@/lib/date-utils'
 import {
+  CLIENT_MISSION_STATUS_LABELS,
   listClientMissions,
   type ClientMission,
 } from '@/lib/timegate/client-missions'
@@ -20,7 +21,11 @@ const columns: Column<ClientMission>[] = [
     label: 'Site',
     render: (_, row) => row.location?.clientLabel ?? row.location?.name ?? '—',
   },
-  { key: 'status', label: 'Statut' },
+  {
+    key: 'status',
+    label: 'Statut',
+    render: (_, row) => CLIENT_MISSION_STATUS_LABELS[row.status],
+  },
   {
     key: 'publicPath',
     label: 'Lien',

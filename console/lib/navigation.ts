@@ -26,7 +26,7 @@ export const consoleNavSections: NavSection[] = [
   {
     title: 'Référentiels',
     items: [
-      { label: 'Audit logs', href: '/audit-logs', faIcon: 'fa-solid fa-clipboard-list' },
+      { label: 'Journal d’audit', href: '/audit-logs', faIcon: 'fa-solid fa-clipboard-list' },
       { label: 'Pays', href: '/countries', faIcon: 'fa-solid fa-globe' },
       { label: 'Villes', href: '/cities', faIcon: 'fa-solid fa-city' },
     ],

@@ -30,3 +30,7 @@ export function updateLeave(id: string, body: Partial<LeavePayload>) {
 export function deleteLeave(id: string) {
   return http.delete<{ id: string; deleted: boolean }>(`/leaves/${id}`)
 }
+
+export function decideLeave(id: string, status: 'APPROVED' | 'REJECTED') {
+  return http.patch<Leave>(`/leaves/${id}/decision`, { status })
+}

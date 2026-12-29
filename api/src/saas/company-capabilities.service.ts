@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubscriptionStateService } from './subscription-state.service';
 import {
+  CAPABILITY_LABELS,
   parseCapabilitiesJson,
   type TimeGateCapability,
 } from './capabilities.constants';
@@ -35,7 +36,7 @@ export class CompanyCapabilitiesService {
     const ok = await this.hasCapability(companyId, capability);
     if (!ok) {
       throw new ForbiddenException(
-        `Option non comprise dans votre offre : ${capability}. Passez à une offre supérieure ou activez-la.`,
+        `Votre offre ne comprend pas : ${CAPABILITY_LABELS[capability]}. Activez une offre supérieure.`,
       );
     }
   }

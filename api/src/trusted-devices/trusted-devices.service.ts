@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -257,6 +258,13 @@ export class TrustedDevicesService {
     });
     if (existing) {
       const user = await this.ensureEmployeePortalRole(existing.id);
+      const owner = await this.prisma.employee.findUnique({
+        where: { userId: user.id },
+        select: { employeeName: true },
+      });
+      if (owner) {
+        throw new ConflictException(`Cet e-mail est déjà celui du compte de ${owner.employeeName}.`);
+      }
       await this.prisma.employee.update({
         where: { id: employee.id },
         data: { userId: user.id },
@@ -317,7 +325,7 @@ export class TrustedDevicesService {
       user.timeGateRole === TimeGateUserRole.MANAGER
     ) {
       throw new ForbiddenException(
-        `L’e-mail ${user.email} est déjà un compte ${user.timeGateRole}. Utilisez un e-mail personnel distinct pour l’app employé.`,
+        `L’e-mail ${user.email} est déjà celui d’un ${user.timeGateRole === TimeGateUserRole.ADMIN ? 'administrateur' : 'responsable'}. Utilisez un autre e-mail pour l’application employé.`,
       );
     }
     if (user.timeGateRole !== TimeGateUserRole.EMPLOYEE) {

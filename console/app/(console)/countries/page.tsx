@@ -2,7 +2,7 @@
 
 import DataTable, { Column } from '@/components/ui/DataTable'
 import PageHeader from '@/components/ui/PageHeader'
-import { listCountries } from '@/lib/api/saas'
+import { listAll, listCountries } from '@/lib/api/saas'
 import type { Country } from '@/lib/api/types'
 import { HttpError } from '@/lib/http'
 import { useCallback, useEffect, useState } from 'react'
@@ -22,7 +22,7 @@ export default function CountriesPage() {
     setLoading(true)
     setError('')
     try {
-      setData((await listCountries({ limit: 100 })).data)
+      setData(await listAll(listCountries))
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {

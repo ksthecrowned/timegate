@@ -35,7 +35,6 @@ export default function ProfileEditScreen() {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
-  const [language, setLanguage] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -45,7 +44,6 @@ export default function ProfileEditScreen() {
         setFirstName(data.firstName ?? '');
         setLastName(data.lastName ?? '');
         setPhone(data.phone ?? '');
-        setLanguage(data.language ?? '');
       } catch (err: unknown) {
         setError(
           err instanceof Error ? err.message : STRINGS.profile.loadingError,
@@ -68,7 +66,6 @@ export default function ProfileEditScreen() {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         phone: phone.trim() || undefined,
-        language: language.trim() || undefined,
       });
       invalidateMeCache();
       router.back();
@@ -123,17 +120,8 @@ export default function ProfileEditScreen() {
             value={profile?.loginEmail ?? profile?.email ?? ''}
             editable={false}
             hint={
-              profile?.loginEmail ? `Login: ${profile.loginEmail}` : undefined
+              profile?.loginEmail ? `Connexion : ${profile.loginEmail}` : undefined
             }
-          />
-          <FormTextInput
-            label={STRINGS.profile.language}
-            value={language}
-            onChangeText={setLanguage}
-            maxLength={5}
-            autoCapitalize="none"
-            placeholder="fr"
-            disabled={saving}
           />
           <FormPrimaryButton
             label={STRINGS.app.save}

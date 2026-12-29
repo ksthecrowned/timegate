@@ -67,8 +67,8 @@ Légende résultats : `OK` · `KO` · `N/A` · `Partiel`
 | | |
 |--|--|
 | Rôle | Employé terrain / testeur |
-| Prérequis | PIN connu (démo Patrick `1234`) |
-| Étapes | 1. Dans la fenêtre d’arrivée : CHECK_IN PIN<br>2. Avant fin de shift : tenter départ → doit être refusé / message clair<br>3. Après fin de shift : CHECK_OUT |
+| Prérequis | PIN donné sur la fiche de l'employé, onglet Pointage (démo Patrick `1234`) |
+| Étapes | 1. Dans la fenêtre d’arrivée : sur la borne, « Code PIN », taper les premières lettres du nom, puis le code<br>2. Avant fin de shift : tenter départ → doit être refusé / message clair<br>3. Après fin de shift : CHECK_OUT |
 | Attendu | Événements visibles dashboard ; messages kiosk explicites |
 | Résultat | ☐ |
 
@@ -76,7 +76,7 @@ Légende résultats : `OK` · `KO` · `N/A` · `Partiel`
 
 | | |
 |--|--|
-| Prérequis | Enroll face sur fiche employé + face engine OK |
+| Prérequis | Visage enregistré sur la fiche de l'employé, onglet Pointage |
 | Étapes | 1. Scan visage CHECK_IN<br>2. Vérifier log biométrique / événement FACE |
 | Attendu | Match + pointage ; échec → message + éventuel fallback PIN |
 | Résultat | ☐ N/A si hors scope |

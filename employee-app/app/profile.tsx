@@ -184,12 +184,6 @@ export default function ProfileScreen() {
           value={profile?.organizationName}
           theme={theme}
         />
-        <InfoRow
-          icon="language-outline"
-          label={STRINGS.profile.language}
-          value={profile?.language ? profile.language.toUpperCase() : null}
-          theme={theme}
-        />
       </View>
 
       <View style={{ paddingHorizontal: S[4], marginTop: S[3] }}>

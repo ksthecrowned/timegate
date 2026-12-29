@@ -23,7 +23,7 @@ Pour compter les heures de chacun de la même façon et éviter les erreurs en f
 ## Combien de temps
 
 - Les photos prises à la borne sont effacées après ______ jours (30 par défaut).
-- La photo d'inscription et l'empreinte sont supprimées à votre départ ou si vous choisissez une autre méthode. L'entreprise en fait la demande à TimeGate.
+- La photo d'inscription et l'empreinte sont supprimées à votre départ ou si vous choisissez une autre méthode. L'entreprise les supprime elle-même depuis votre fiche.
 - Les heures de présence sont conservées ______________________.
 
 ## Qui y a accès

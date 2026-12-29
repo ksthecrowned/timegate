@@ -136,7 +136,7 @@ export default function ActivatePage() {
             {sub.usage ? (
               <p className="text-gray-600 dark:text-neutral-300">
                 {sub.usage.employees}/{sub.usage.maxEmployees} employés ·{' '}
-                {sub.usage.kiosks}/{sub.usage.maxKiosks} kiosks
+                {sub.usage.kiosks}/{sub.usage.maxKiosks} bornes
               </p>
             ) : null}
           </div>

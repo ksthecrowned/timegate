@@ -8,7 +8,6 @@ import type {
 
 export type CreateOrganizationPayload = {
   name: string
-  sku: string
 }
 
 export type CreateOrganizationAdminPayload = {
@@ -55,6 +54,13 @@ export function createActivationKey(organizationId: string, payload: CreateActiv
 
 export function listActivationKeys(): Promise<ActivationKey[]> {
   return http.get<ActivationKey[]>('/auth/super-admin/activation-keys')
+}
+
+export function revokeActivationKey(keyId: string) {
+  return http.patch<{ id: string; revoked: boolean }>(
+    `/auth/super-admin/activation-keys/${keyId}/revoke`,
+    {},
+  )
 }
 
 export function setOrganizationSuspension(organizationId: string, suspended: boolean) {

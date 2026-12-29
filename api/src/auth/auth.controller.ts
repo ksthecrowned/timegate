@@ -12,6 +12,7 @@ import {
   ParseFilePipeBuilder,
   Patch,
   Post,
+  Query,
   Sse,
   UseInterceptors,
 } from '@nestjs/common';
@@ -176,6 +177,12 @@ export class AuthController {
   }
 
   @Roles(PLATFORM_ADMIN)
+  @Patch('super-admin/activation-keys/:keyId/revoke')
+  revokeActivationKey(@Param('keyId', DocIdPipe) keyId: string) {
+    return this.auth.revokeActivationKey(keyId);
+  }
+
+  @Roles(PLATFORM_ADMIN)
   @Get('super-admin/organizations/:organizationId')
   getOrganization(@Param('organizationId', DocIdPipe) organizationId: string) {
     return this.auth.getOrganization(organizationId);
@@ -297,6 +304,15 @@ export class AuthController {
       latitude: latitude != null && Number.isFinite(latitude) ? latitude : undefined,
       longitude: longitude != null && Number.isFinite(longitude) ? longitude : undefined,
     });
+  }
+
+  @Public()
+  @Get('kiosk/pin-employees')
+  kioskPinEmployees(
+    @Headers('authorization') authorization: string | undefined,
+    @Query('search') search?: string,
+  ) {
+    return this.auth.searchPinEmployees(this.extractBearerToken(authorization), `${search ?? ''}`);
   }
 
   @Public()

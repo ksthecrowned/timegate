@@ -105,7 +105,7 @@ export default function PlatformDashboard() {
               <table className="min-w-full divide-y divide-gray-200 dark:divide-neutral-700">
                 <thead className="bg-gray-50 dark:bg-neutral-900">
                   <tr>
-                    {['Organisation', 'SKU', 'Employés', 'Branches', 'Bornes', 'Abonnement'].map(
+                    {['Organisation', 'Code', 'Employés', 'Sites', 'Bornes', 'Abonnement'].map(
                       (h) => (
                         <th
                           key={h}
@@ -143,7 +143,9 @@ export default function PlatformDashboard() {
                         >
                           {org.subscriptionActive
                             ? (org.subscriptionPlan ?? 'Actif')
-                            : 'Expiré'}
+                            : org.subscriptionPlan
+                              ? 'Expiré'
+                              : 'Aucun'}
                         </span>
                       </td>
                     </tr>

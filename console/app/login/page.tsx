@@ -73,7 +73,7 @@ function LoginForm() {
                   Console Plateforme
                 </h2>
                 <p className="mt-1 text-center text-sm text-gray-500 dark:text-neutral-400">
-                  Connexion sans SKU organisation
+                  Réservée à l’équipe TimeGate
                 </p>
               </div>
 

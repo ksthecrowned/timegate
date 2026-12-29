@@ -395,7 +395,7 @@ export default function ScanScreen() {
         setCoachSignal("none");
         if (blink === "expired") {
           const retry =
-            "Mouvement des yeux non détecté. Réessayez, ou utilisez le PIN ou le QR.";
+            "Mouvement des yeux non détecté. Réessayez, ou pointez autrement.";
           blinkRetryAtRef.current = Date.now() + BLINK_RETRY_DELAY_MS;
           setStatusMessage(retry);
           speakMessage(retry);

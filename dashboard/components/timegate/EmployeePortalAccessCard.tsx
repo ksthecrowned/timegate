@@ -31,14 +31,14 @@ export default function EmployeePortalAccessCard({
       const res = await ensureEmployeePortalUser(employee.id)
       if (res.created) {
         setMessage(
-          `Accès créé pour ${res.email}. L’employé pourra se connecter via OTP (sans mot de passe initial).`,
+          `Accès créé. Dites-lui d’ouvrir l’application TimeGate et de taper ${res.email} : il recevra un code par e-mail pour choisir son mot de passe.`,
         )
       } else if (!res.hasPassword) {
         setMessage(
-          `Compte existant (${res.email}) — en attente de première connexion OTP.`,
+          `${res.email} ne s’est pas encore connecté. Il doit ouvrir l’application et taper cet e-mail : il recevra un code.`,
         )
       } else {
-        setMessage(`Compte existant (${res.email}) — mot de passe déjà configuré.`)
+        setMessage(`${res.email} a déjà choisi son mot de passe.`)
       }
       onUpdated()
     } catch (err) {
@@ -67,7 +67,7 @@ export default function EmployeePortalAccessCard({
           Accès application employé
         </h3>
         <p className="mt-1 text-sm text-gray-500 dark:text-neutral-400">
-          Compte de connexion à l’app mobile TimeGate (e-mail personnel de l’employé).
+          Pour voir ses heures, demander un congé et pointer avec le QR code.
         </p>
       </div>
 
@@ -78,9 +78,7 @@ export default function EmployeePortalAccessCard({
             <span className="font-medium">{employee.linkedUser.email}</span>
           </p>
           <p className="text-xs text-gray-500 dark:text-neutral-400">
-            L’employé se connecte dans l’app avec cet e-mail. Si le compte a été
-            créé sans mot de passe, la première connexion passe par OTP (e-mail).
-            Cliquez « Vérifier / lier » pour confirmer l’état du compte.
+            À la première connexion, il reçoit un code par e-mail et choisit son mot de passe.
           </p>
         </div>
       ) : hasPortalUser ? (
@@ -89,7 +87,9 @@ export default function EmployeePortalAccessCard({
         </p>
       ) : (
         <p className="text-sm text-gray-500">
-          Aucun compte — l’employé ne peut pas se connecter à l’application.
+          {employee.email
+            ? 'Pas encore d’accès.'
+            : 'Ajoutez d’abord son e-mail avec le bouton « Modifier » de la fiche.'}
         </p>
       )}
 
@@ -103,7 +103,7 @@ export default function EmployeePortalAccessCard({
           disabled={loading || !employee.email}
           onClick={() => void handleCreate()}
         >
-          {loading ? 'Création…' : 'Créer accès app employé'}
+          {loading ? 'Création…' : 'Créer son accès'}
         </button>
       )}
 
@@ -115,7 +115,7 @@ export default function EmployeePortalAccessCard({
 
       {hasPortalUser && (
         <button type="button" className={secondaryBtnClass} disabled={loading} onClick={() => void handleCreate()}>
-          {loading ? 'Vérification…' : 'Vérifier / lier le compte'}
+          {loading ? 'Vérification…' : 'Vérifier sa connexion'}
         </button>
       )}
     </div>

@@ -24,7 +24,13 @@ export class CreateSubscriptionPlanDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  durationDays?: number;
+  maxLocations?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  durationDays?: number | null;
 
   @IsOptional()
   @IsObject()

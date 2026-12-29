@@ -310,8 +310,8 @@ export default function DataTable<T extends Record<string, unknown>>({
               <SkeletonBlock className="inline-block h-3 w-48 rounded-full align-middle" />
             ) : (
               <>
-                Affichage <span className="font-semibold">{from}</span> sur{' '}
-                <span className="font-semibold">{to}</span> des{' '}
+                Affichage <span className="font-semibold">{from}</span>–
+                <span className="font-semibold">{to}</span> sur{' '}
                 <span className="font-semibold">{sorted.length}</span> {entityLabel}
               </>
             )}

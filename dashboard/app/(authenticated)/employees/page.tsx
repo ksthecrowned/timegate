@@ -2,6 +2,7 @@
 
 import WriteLink from '@/components/timegate/WriteLink'
 import { fetchAllPages } from '@/lib/fetch-all-pages'
+import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
 import DataTable, { Column } from '@/components/ui/DataTable'
@@ -11,6 +12,7 @@ import AddPageLink from '@/components/timegate/AddPageLink'
 import { secondaryBtnClass } from '@/components/timegate/ui'
 import EmployeeTableCell from '@/components/timegate/EmployeeTableCell'
 import { deleteEmployee, listEmployees, updateEmployee } from '@/lib/timegate/employees'
+import { punchMethods } from '@/lib/timegate/punch-methods'
 import type { Employee } from '@/lib/timegate/types'
 import { HttpError } from '@/lib/http'
 
@@ -21,17 +23,23 @@ const columns: Column<Employee>[] = [
     sortable: true,
     render: (_, row) => <EmployeeTableCell employee={row} />,
   },
-  { key: 'email', label: 'E-mail', sortable: true },
   {
     key: 'branch',
     label: 'Site',
     render: (_, row) => row.branch?.name ?? '—',
   },
   {
-    key: 'department',
-    label: 'Département',
-    filterable: true,
-    filterPlaceholder: 'département',
+    key: 'punchMethods',
+    label: 'Pointe avec',
+    render: (_, row) =>
+      punchMethods(row).join(', ') ||
+      (row.isActive ? (
+        <Link href={`/employees/${row.id}?tab=punch`} className="font-medium text-red-600 hover:underline">
+          À configurer
+        </Link>
+      ) : (
+        '—'
+      )),
   },
   {
     key: 'status',
@@ -40,10 +48,12 @@ const columns: Column<Employee>[] = [
       <StatusBadge status={row.isActive ? 'active' : 'inactive'} />
     ),
   },
+  { key: 'email', label: 'E-mail', sortable: true },
   {
-    key: 'hasFaceEmbedding',
-    label: 'Visage',
-    render: (_, row) => (row.hasFaceEmbedding ? 'Enregistré' : '—'),
+    key: 'department',
+    label: 'Département',
+    filterable: true,
+    filterPlaceholder: 'département',
   },
 ]
 

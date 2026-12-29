@@ -1,7 +1,5 @@
 'use client'
 
-import EmployeeContractsCard from '@/components/timegate/EmployeeContractsCard'
-import { FaceEnrollContent } from '@/components/timegate/FaceEnrollCard'
 import { ApiErrorBanner, FormCard, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
 import {
     DateField,
@@ -34,7 +32,7 @@ import { useEffect, useState } from 'react'
 
 export type EmployeeFormValues = EmployeePayload
 
-type EmployeeFormTab = 'identity' | 'contact' | 'assignment' | 'face' | 'contracts'
+type EmployeeFormTab = 'identity' | 'contact' | 'assignment'
 
 type CountryMeta = {
   name: string
@@ -65,8 +63,6 @@ type EmployeeFormProps = {
   onSubmit: (values: EmployeeFormValues) => Promise<void>
   onCancel?: () => void
   employeeId?: string
-  hasFaceEmbedding?: boolean
-  faceEnrolledAt?: string | null
 }
 
 export default function EmployeeForm({
@@ -75,8 +71,6 @@ export default function EmployeeForm({
   onSubmit,
   onCancel,
   employeeId,
-  hasFaceEmbedding,
-  faceEnrolledAt,
 }: EmployeeFormProps) {
   const { company } = useOrganization()
   const [tab, setTab] = useState<EmployeeFormTab>('identity')
@@ -85,7 +79,6 @@ export default function EmployeeForm({
     lastName: initial?.lastName ?? '',
     email: initial?.email ?? '',
     phone: initial?.phone ?? '',
-    whatsappPhone: initial?.whatsappPhone ?? '',
     birthDate: normalizeApiDate(initial?.birthDate),
     hireDate: normalizeApiDate(initial?.hireDate),
     gender: initial?.gender ?? '',
@@ -194,6 +187,8 @@ export default function EmployeeForm({
     setError('')
     try {
       const { payGroupId, payDueDayOverride, ...baseForm } = form
+      // Modification : un champ vidé doit s'effacer. Création : on n'envoie pas les champs vides.
+      const empty = employeeId ? null : undefined
       if (!payGroupId) {
         setTab('assignment')
         setError('Le groupe de paie est obligatoire.')
@@ -201,28 +196,27 @@ export default function EmployeeForm({
       }
       await onSubmit({
         ...baseForm,
-        email: form.email?.trim() || undefined,
-        phone: form.phone?.trim() || undefined,
-        whatsappPhone: form.whatsappPhone?.trim() || undefined,
-        birthDate: form.birthDate || undefined,
-        hireDate: form.hireDate || undefined,
-        gender: form.gender || undefined,
-        nationality: form.nationality?.trim() || undefined,
-        maritalStatus: form.maritalStatus || undefined,
-        addressLine1: form.addressLine1?.trim() || undefined,
-        addressLine2: form.addressLine2?.trim() || undefined,
-        cityId: form.cityId || undefined,
-        countryId: form.countryId || undefined,
-        province: form.province?.trim() || undefined,
-        postalCode: form.postalCode?.trim() || undefined,
-        emergencyContactName: form.emergencyContactName?.trim() || undefined,
-        emergencyContactPhone: form.emergencyContactPhone?.trim() || undefined,
-        nationalIdNumber: form.nationalIdNumber?.trim() || undefined,
-        passportNumber: form.passportNumber?.trim() || undefined,
+        email: form.email?.trim() || empty,
+        phone: form.phone?.trim() || empty,
+        birthDate: form.birthDate || empty,
+        hireDate: form.hireDate || empty,
+        gender: form.gender || empty,
+        nationality: form.nationality?.trim() || empty,
+        maritalStatus: form.maritalStatus || empty,
+        addressLine1: form.addressLine1?.trim() || empty,
+        addressLine2: form.addressLine2?.trim() || empty,
+        cityId: form.cityId || empty,
+        countryId: form.countryId || empty,
+        province: form.province?.trim() || empty,
+        postalCode: form.postalCode?.trim() || empty,
+        emergencyContactName: form.emergencyContactName?.trim() || empty,
+        emergencyContactPhone: form.emergencyContactPhone?.trim() || empty,
+        nationalIdNumber: form.nationalIdNumber?.trim() || empty,
+        passportNumber: form.passportNumber?.trim() || empty,
         branchId: form.branchId || undefined,
-        departmentId: form.departmentId || undefined,
-        designationId: form.designationId || undefined,
-        employmentTypeId: form.employmentTypeId || undefined,
+        departmentId: form.departmentId || empty,
+        designationId: form.designationId || empty,
+        employmentTypeId: form.employmentTypeId || empty,
         holidayListId: form.holidayListId || null,
         payGroupId,
         payDueDayOverride,
@@ -297,14 +291,6 @@ export default function EmployeeForm({
             <PhoneInput
               value={form.phone ?? ''}
               onChange={(next) => set('phone', next)}
-              countryIsoCode={countryMetaById[form.countryId ?? '']?.isoCode}
-              organizationCountryIsoCode={(company as { countryIsoCode?: string | null } | null)?.countryIsoCode}
-            />
-          </FormField>
-          <FormField label="WhatsApp">
-            <PhoneInput
-              value={form.whatsappPhone ?? ''}
-              onChange={(next) => set('whatsappPhone', next)}
               countryIsoCode={countryMetaById[form.countryId ?? '']?.isoCode}
               organizationCountryIsoCode={(company as { countryIsoCode?: string | null } | null)?.countryIsoCode}
             />
@@ -475,7 +461,7 @@ export default function EmployeeForm({
   ]
 
   function handleFormKeyDown(e: React.KeyboardEvent) {
-    if (e.key !== 'Enter' || tab === 'contracts' || tab === 'face') return
+    if (e.key !== 'Enter') return
     const target = e.target as HTMLElement
     if (target.tagName === 'TEXTAREA' || target.closest('[role="combobox"]')) return
     e.preventDefault()

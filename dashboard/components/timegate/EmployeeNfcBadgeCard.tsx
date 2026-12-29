@@ -39,7 +39,7 @@ export default function EmployeeNfcBadgeCard({
     setMessage('')
     try {
       await setEmployeeNfcBadge(employeeId, nextUid)
-      setMessage(nextUid ? 'Badge NFC enregistré.' : 'Badge NFC retiré.')
+      setMessage(nextUid ? 'Badge enregistré.' : 'Badge retiré.')
       if (nextUid === null || nextUid === undefined) setUid('')
       onUpdated?.()
     } catch (err) {
@@ -51,16 +51,16 @@ export default function EmployeeNfcBadgeCard({
   }
 
   return (
-    <FormCard title="Carte NFC" bare={bare}>
+    <FormCard title="Badge" bare={bare}>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={hasNfcBadge ? 'Badge actif' : 'Sans badge'} />
         </div>
         <p className="text-sm text-gray-600 dark:text-neutral-400">
-          Identifiant UID de la carte (hex, min. 4 caractères). Un badge ne peut être lié qu’à un
+          Passez le badge sur la borne : elle affiche son numéro. Recopiez-le ici. Un badge sert à un
           seul employé.
         </p>
-        <FormField label="UID badge">
+        <FormField label="Numéro du badge">
           <Input
             value={uid}
             onChange={(e) => setUid(e.target.value.toUpperCase().replace(/[^0-9A-F:-\s]/g, ''))}
@@ -80,7 +80,7 @@ export default function EmployeeNfcBadgeCard({
             onClick={() => void save(uid)}
             className={primaryBtnClass}
           >
-            {saving ? 'Enregistrement…' : 'Enregistrer UID'}
+            {saving ? 'Enregistrement…' : 'Enregistrer'}
           </button>
           {hasNfcBadge ? (
             <button
@@ -97,8 +97,8 @@ export default function EmployeeNfcBadgeCard({
 
       <ConfirmModal
         open={confirmRemove}
-        title="Retirer le badge NFC ?"
-        message="L’employé ne pourra plus pointer avec cette carte jusqu’à ce qu’un nouvel UID soit enregistré."
+        title="Retirer le badge ?"
+        message="L’employé ne pourra plus pointer avec ce badge."
         confirmLabel="Retirer"
         cancelLabel="Annuler"
         danger

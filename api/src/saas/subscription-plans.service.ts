@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { generateDocId } from '../common/utils/doc-id.util';
+import { TIMEGATE_CAPABILITIES } from './capabilities.constants';
 import { CreateSubscriptionPlanDto } from './dto/create-subscription-plan.dto';
 import { UpdateSubscriptionPlanDto } from './dto/update-subscription-plan.dto';
 
@@ -41,6 +42,8 @@ export class SubscriptionPlansService {
         label: dto.label.trim(),
         maxEmployees: dto.maxEmployees,
         maxKiosks: dto.maxKiosks,
+        maxLocations: dto.maxLocations ?? 1,
+        capabilities: [...TIMEGATE_CAPABILITIES],
         durationDays: dto.durationDays ?? null,
         features: (dto.features as Prisma.InputJsonValue | undefined) ?? undefined,
         isActive: dto.isActive ?? true,
@@ -65,6 +68,7 @@ export class SubscriptionPlansService {
         ...(dto.label !== undefined ? { label: dto.label.trim() } : {}),
         ...(dto.maxEmployees !== undefined ? { maxEmployees: dto.maxEmployees } : {}),
         ...(dto.maxKiosks !== undefined ? { maxKiosks: dto.maxKiosks } : {}),
+        ...(dto.maxLocations !== undefined ? { maxLocations: dto.maxLocations } : {}),
         ...(dto.durationDays !== undefined ? { durationDays: dto.durationDays } : {}),
         ...(dto.features !== undefined
           ? { features: dto.features as Prisma.InputJsonValue }

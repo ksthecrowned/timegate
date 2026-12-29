@@ -26,6 +26,10 @@ export async function runUc10(ctx) {
   if (leaves.res.status === 200) pass(ctx, 'UC-10 Historique congés employé')
   else fail(ctx, 'UC-10 leaves list', String(leaves.res.status))
 
+  const pending = await request('/employee/leaves?status=pending&limit=100', { headers: empAuth })
+  if (pending.res.status === 200 && pending.json?.data?.every((l) => l.status === 'PENDING')) pass(ctx, 'UC-10 Filtre des congés en attente')
+  else fail(ctx, 'UC-10 Filtre des congés en attente', detail(pending.json))
+
   const ltypes = await request('/employee/leave-types', { headers: empAuth })
   if (ltypes.res.status === 200 && ltypes.json?.data?.length) pass(ctx, 'UC-10 Types congé employé')
   else fail(ctx, 'UC-10 leave-types', String(ltypes.res.status))
@@ -41,6 +45,17 @@ export async function runUc10(ctx) {
   })
   if (reqLeave.json?.status === 'PENDING' || reqLeave.json?.status === 'pending') {
     pass(ctx, 'UC-10 Demande congé PENDING')
+    const decide = (token, status) =>
+      request(`/leaves/${reqLeave.json.id}/decision`, { method: 'PATCH', headers: authHeader(token), body: JSON.stringify({ status }) })
+    const self = await decide(ctx.tokens.employee, 'APPROVED')
+    if (self.res.status === 403) pass(ctx, 'UC-10 Un employé ne décide pas de son congé')
+    else fail(ctx, 'UC-10 Un employé ne décide pas de son congé', String(self.res.status))
+    const byManager = await decide(ctx.tokens.manager, 'APPROVED')
+    if (byManager.json?.status === 'APPROVED') pass(ctx, 'UC-10 Le responsable accepte le congé')
+    else fail(ctx, 'UC-10 Le responsable accepte le congé', detail(byManager.json))
+    const twice = await decide(ctx.tokens.admin, 'REJECTED')
+    if (twice.res.status === 400) pass(ctx, 'UC-10 Une demande traitée ne se décide pas deux fois')
+    else fail(ctx, 'UC-10 Une demande traitée ne se décide pas deux fois', String(twice.res.status))
   } else {
     fail(ctx, 'UC-10 Demande congé', detail(reqLeave.json))
   }

@@ -98,7 +98,7 @@ export default function PunchClaimRequestScreen() {
             onPress={() => router.back()}
             accessibilityRole="button"
             accessibilityLabel={STRINGS.app.back}
-            style={[styles.primaryBtn, { backgroundColor: Brand.primary }]}
+            style={[styles.primaryBtn, { backgroundColor: Brand.primary, alignSelf: "stretch" }]}
           >
             <Text style={styles.primaryBtnText}>{STRINGS.app.back}</Text>
           </Pressable>

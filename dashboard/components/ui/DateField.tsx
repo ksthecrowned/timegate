@@ -24,7 +24,7 @@ export function DateField({ value, onChange, required, id, ...props }: DateField
           required
           value={value ?? ''}
           onChange={() => {}}
-          className="absolute opacity-0 pointer-events-none h-0 w-0"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px w-full opacity-0"
           aria-hidden
         />
       )}

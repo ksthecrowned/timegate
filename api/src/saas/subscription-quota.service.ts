@@ -56,7 +56,7 @@ export class SubscriptionQuotaService {
     const resolved = await this.subscriptionState.resolveForCompany(companyId);
     if (!resolved?.isOperational) {
       throw new ForbiddenException(
-        'Abonnement inactif. Activez votre abonnement pour ajouter des kiosks.',
+        'Abonnement inactif. Activez votre abonnement pour ajouter des bornes.',
       );
     }
 
