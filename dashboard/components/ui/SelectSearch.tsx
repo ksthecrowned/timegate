@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { DialogContainer } from '@/components/ui/dialog-container'
+import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 
 import ReactSelect, {
   components,
@@ -151,7 +152,14 @@ function SearchMenuList(props: MenuListProps<SelectOption, false, GroupBase<Sele
           }
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            e.stopPropagation()
+            // Ferme la liste seule, pas la popup qui la contient.
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              selectProps.onMenuClose()
+            }
+          }}
         />
       </div>
       {children}
@@ -240,6 +248,7 @@ export function SelectSearch({
   components: userComponents,
   onMenuClose,
   onMenuOpen,
+  onBlur,
   onInputChange,
   onChange,
   value,
@@ -247,7 +256,8 @@ export function SelectSearch({
 }: SelectSearchProps) {
   const fallbackId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
-  const menuPortalTarget = typeof document !== 'undefined' ? document.body : null
+  const dialog = useContext(DialogContainer)
+  const menuPortalTarget = dialog ?? (typeof document !== 'undefined' ? document.body : null)
   const [searchInput, setSearchInput] = useState('')
   const [menuIsOpen, setMenuIsOpen] = useState(false)
 
@@ -260,7 +270,14 @@ export function SelectSearch({
     onMenuOpen?.()
   }, [onMenuOpen])
 
+  // Le champ « Rechercher » prend le focus à la liste : ce n'est pas une sortie, elle reste ouverte.
+  const focusMovedToSearch = useRef(false)
+
   const handleMenuClose = useCallback(() => {
+    if (focusMovedToSearch.current) {
+      focusMovedToSearch.current = false
+      return
+    }
     setMenuIsOpen(false)
     setSearchInput('')
     onMenuClose?.()
@@ -319,6 +336,11 @@ export function SelectSearch({
         onInputChange={(nextValue, meta) => {
           setSearchInput(nextValue)
           onInputChange?.(nextValue, meta)
+        }}
+        onBlur={(event) => {
+          const menu = document.getElementById(`react-select-${selectId}-listbox`)
+          focusMovedToSearch.current = Boolean(menu?.contains(event.relatedTarget))
+          onBlur?.(event)
         }}
         onMenuOpen={handleMenuOpen}
         onMenuClose={handleMenuClose}

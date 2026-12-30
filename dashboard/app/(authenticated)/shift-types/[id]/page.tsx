@@ -171,10 +171,10 @@ export default function ShiftTypeDetailPage() {
               className={primaryBtnClass}
               onClick={() => {
                 setEditingException(null)
-                setShowCreateException((prev) => !prev)
+                setShowCreateException(true)
               }}
             >
-              {showCreateException ? 'Fermer' : 'Ajouter une exception'}
+              Ajouter une exception
             </button>
           }
         >
@@ -184,19 +184,16 @@ export default function ShiftTypeDetailPage() {
           </p>
 
           {showCreateException ? (
-            <div className="px-4 pb-4">
-              <ScheduleDayExceptionForm
-                initial={{ shiftTypeId: row.id, isOff: false }}
-                lockShiftType
-                submitLabel="Créer"
-                onCancel={() => setShowCreateException(false)}
-                onSubmit={async (values) => {
-                  await createScheduleDayException(values)
-                  setShowCreateException(false)
-                  await loadExceptions()
-                }}
-              />
-            </div>
+            <ScheduleDayExceptionForm
+              shiftTypeId={row.id}
+              submitLabel="Ajouter"
+              onClose={() => setShowCreateException(false)}
+              onSubmit={async (values) => {
+                await createScheduleDayException(values)
+                setShowCreateException(false)
+                await loadExceptions()
+              }}
+            />
           ) : null}
 
           {exceptionsLoading ? (
@@ -259,26 +256,23 @@ export default function ShiftTypeDetailPage() {
           )}
 
           {editingException ? (
-            <div className="border-t border-slate-200 px-4 py-4 dark:border-slate-700">
-              <ScheduleDayExceptionForm
-                initial={{
-                  shiftTypeId: row.id,
-                  workDate: editingException.workDate.slice(0, 10),
-                  isOff: editingException.isOff,
-                  startTime: editingException.startTime ?? '08:00',
-                  endTime: editingException.endTime ?? '12:00',
-                  note: editingException.note ?? '',
-                }}
-                lockShiftType
-                submitLabel="Enregistrer"
-                onCancel={() => setEditingException(null)}
-                onSubmit={async (values) => {
-                  await updateScheduleDayException(editingException.id, values)
-                  setEditingException(null)
-                  await loadExceptions()
-                }}
-              />
-            </div>
+            <ScheduleDayExceptionForm
+              shiftTypeId={row.id}
+              initial={{
+                workDate: editingException.workDate.slice(0, 10),
+                isOff: editingException.isOff,
+                startTime: editingException.startTime ?? '08:00',
+                endTime: editingException.endTime ?? '12:00',
+                note: editingException.note ?? '',
+              }}
+              submitLabel="Enregistrer"
+              onClose={() => setEditingException(null)}
+              onSubmit={async (values) => {
+                await updateScheduleDayException(editingException.id, values)
+                setEditingException(null)
+                await loadExceptions()
+              }}
+            />
           ) : null}
         </DetailCard>
       ) : null}

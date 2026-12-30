@@ -77,9 +77,9 @@ export default function PayrollVariableItemsCard({ runId, employeeOptions, emplo
         <button
           type="button"
           className={primaryBtnClass}
-          onClick={() => setShowCreate((prev) => !prev)}
+          onClick={() => setShowCreate(true)}
         >
-          {showCreate ? 'Fermer' : 'Ajouter'}
+          Ajouter
         </button>
       }
     >
@@ -88,24 +88,22 @@ export default function PayrollVariableItemsCard({ runId, employeeOptions, emplo
       </div>
 
       {showCreate ? (
-        <div className="px-4 pb-4 md:px-5">
-          <PayrollVariableItemForm
-            employeeOptions={employeeOptions}
-            submitLabel="Créer"
-            onCancel={() => setShowCreate(false)}
-            onSubmit={async (values) => {
-              await createPayrollVariableItem(runId, values)
-              setShowCreate(false)
-              await load()
-            }}
-          />
-        </div>
+        <PayrollVariableItemForm
+          employeeOptions={employeeOptions}
+          submitLabel="Ajouter"
+          onClose={() => setShowCreate(false)}
+          onSubmit={async (values) => {
+            await createPayrollVariableItem(runId, values)
+            setShowCreate(false)
+            await load()
+          }}
+        />
       ) : null}
 
       {loading ? (
         <p className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400 md:px-5">Chargement…</p>
       ) : items.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-amber-700 dark:text-amber-300 md:px-5">
+        <p className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400 md:px-5">
           Aucun élément variable pour ce mois.
         </p>
       ) : (

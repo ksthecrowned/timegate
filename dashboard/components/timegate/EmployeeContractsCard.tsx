@@ -1,5 +1,6 @@
 'use client'
 
+import FormDialog from '@/components/timegate/FormDialog'
 import { usePagedList } from '@/lib/hooks/use-paged-list'
 import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { ListFooter } from '@/components/ui/PagedList'
@@ -23,7 +24,6 @@ import {
   ApiErrorBanner,
   FormCard,
   primaryBtnClass,
-  secondaryBtnClass,
 } from '@/components/timegate/ui'
 import { useSubscriptionAccess, useViewOnly } from '@/components/providers/SubscriptionAccessProvider'
 import { HttpError } from '@/lib/http'
@@ -207,6 +207,10 @@ export default function EmployeeContractsCard({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!form.signedAt) {
+      setError('Choisissez la date de signature.')
+      return
+    }
     setLoading(true)
     setError('')
     try {
@@ -333,88 +337,70 @@ export default function EmployeeContractsCard({
 
   function renderForm() {
     return (
-      <form onSubmit={(e) => void handleSubmit(e)} className={panelClass}>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-semibold tracking-wide text-slate-800 dark:text-slate-100">
-              {mode === 'edit' ? 'Modifier le contrat' : 'Nouveau contrat'}
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              {mode === 'edit'
-                ? 'Mettez à jour les dates, le fichier ou les notes.'
-                : 'Le nouveau contrat devient le contrat courant.'}
-            </p>
-          </div>
-          <button type="button" className={secondaryBtnClass} onClick={backToList}>
-            Retour
-          </button>
+      <FormDialog
+        title={mode === 'edit' ? 'Modifier le contrat' : 'Nouveau contrat'}
+        description={
+          mode === 'edit'
+            ? 'Mettez à jour les dates, le fichier ou les notes.'
+            : 'Le nouveau contrat devient le contrat courant.'
+        }
+        submitLabel={mode === 'edit' ? 'Enregistrer' : 'Ajouter le contrat'}
+        saving={loading}
+        error={error}
+        onSubmit={(e) => void handleSubmit(e)}
+        onClose={backToList}
+      >
+        <FormField label="Date de signature *">
+          <DateField
+            required
+            value={form.signedAt}
+            onChange={(signedAt) => setForm((f) => ({ ...f, signedAt }))}
+          />
+        </FormField>
+        <FormField label="Date d’expiration">
+          <DateField
+            value={form.expiresAt ?? ''}
+            minDate={parseApiDate(form.signedAt) ?? undefined}
+            onChange={(expiresAt) =>
+              setForm((f) => ({ ...f, expiresAt: expiresAt || undefined }))
+            }
+          />
+        </FormField>
+        <FormField label="Renouvellements">
+          <Input
+            type="number"
+            min={0}
+            value={form.renewalsCount ?? 0}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, renewalsCount: Number(e.target.value) || 0 }))
+            }
+          />
+        </FormField>
+        <div className="sm:col-span-2">
+          <FormField
+            label={mode === 'edit' ? 'Nouveau fichier (optionnel)' : 'Fichier PDF / image'}
+          >
+            <FileUpload
+              key={fileUploadKey}
+              accept={{ 'application/pdf': ['.pdf'], 'image/*': [] }}
+              hint="Contrat scanné ou PDF — glissez-déposez ou parcourez."
+              onFiles={(files) => setFile(files[0])}
+              uploadHandler={async (_file, onProgress) => {
+                onProgress(100)
+              }}
+            />
+          </FormField>
         </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <FormField label="Date de signature *">
-            <DateField
-              required
-              value={form.signedAt}
-              onChange={(signedAt) => setForm((f) => ({ ...f, signedAt }))}
+        <div className="sm:col-span-2">
+          <FormField label="Notes">
+            <Textarea
+              rows={3}
+              value={form.notes ?? ''}
+              onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
             />
           </FormField>
-          <FormField label="Date d’expiration">
-            <DateField
-              value={form.expiresAt ?? ''}
-              minDate={parseApiDate(form.signedAt) ?? undefined}
-              onChange={(expiresAt) =>
-                setForm((f) => ({ ...f, expiresAt: expiresAt || undefined }))
-              }
-            />
-          </FormField>
-          <FormField label="Renouvellements">
-            <Input
-              type="number"
-              min={0}
-              value={form.renewalsCount ?? 0}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, renewalsCount: Number(e.target.value) || 0 }))
-              }
-            />
-          </FormField>
-          <div className="md:col-span-2">
-            <FormField
-              label={mode === 'edit' ? 'Nouveau fichier (optionnel)' : 'Fichier PDF / image'}
-            >
-              <FileUpload
-                key={fileUploadKey}
-                accept={{ 'application/pdf': ['.pdf'], 'image/*': [] }}
-                hint="Contrat scanné ou PDF — glissez-déposez ou parcourez."
-                onFiles={(files) => setFile(files[0])}
-                uploadHandler={async (_file, onProgress) => {
-                  onProgress(100)
-                }}
-              />
-            </FormField>
-          </div>
-          <div className="md:col-span-2">
-            <FormField label="Notes">
-              <Textarea
-                rows={3}
-                value={form.notes ?? ''}
-                onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-              />
-            </FormField>
-          </div>
-          <div className="md:col-span-2 flex justify-end gap-2">
-            <button type="button" className={secondaryBtnClass} onClick={backToList}>
-              Annuler
-            </button>
-            <button type="submit" disabled={loading} className={primaryBtnClass}>
-              {loading
-                ? 'Enregistrement…'
-                : mode === 'edit'
-                  ? 'Enregistrer'
-                  : 'Ajouter le contrat'}
-            </button>
-          </div>
         </div>
-      </form>
+      </FormDialog>
     )
   }
 
@@ -487,9 +473,10 @@ export default function EmployeeContractsCard({
 
   const body = (
     <div className="space-y-4">
-      <ApiErrorBanner message={error} />
-      {/* Appels directs : en composants, chaque frappe recréerait le champ et lui ferait perdre le focus. */}
-      {mode === 'list' ? renderList() : renderForm()}
+      <ApiErrorBanner message={mode === 'list' ? error : ''} />
+      {renderList()}
+      {/* Appel direct : en composant, chaque frappe recréerait le champ et lui ferait perdre le focus. */}
+      {mode === 'list' ? null : renderForm()}
     </div>
   )
 

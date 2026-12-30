@@ -2,8 +2,9 @@
 
 import { usePagedList } from '@/lib/hooks/use-paged-list'
 import { ListFooter } from '@/components/ui/PagedList'
+import FormDialog from '@/components/timegate/FormDialog'
 import { useCallback, useEffect, useState } from 'react'
-import { ApiErrorBanner, DetailCard, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
+import { ApiErrorBanner, DetailCard, primaryBtnClass } from '@/components/timegate/ui'
 import { FormField, Input, NumberInput } from '@/components/ui/FormField'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { formatApiDate } from '@/lib/date-utils'
@@ -33,6 +34,7 @@ export default function EmployeeSalaryAdvancesCard({
   const [notes, setNotes] = useState('')
   const [disbursed, setDisbursed] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -53,7 +55,7 @@ export default function EmployeeSalaryAdvancesCard({
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
     setSaving(true)
-    setError('')
+    setFormError('')
     try {
       await createSalaryAdvance(employeeId, {
         amount,
@@ -61,11 +63,9 @@ export default function EmployeeSalaryAdvancesCard({
         disbursed,
       })
       setShowCreate(false)
-      setAmount(0)
-      setNotes('')
       await load()
     } catch (err) {
-      setError(err instanceof HttpError ? err.message : 'Création impossible.')
+      setFormError(err instanceof HttpError ? err.message : 'Création impossible.')
     } finally {
       setSaving(false)
     }
@@ -102,9 +102,15 @@ export default function EmployeeSalaryAdvancesCard({
         <button
           type="button"
           className={primaryBtnClass}
-          onClick={() => setShowCreate((v) => !v)}
+          onClick={() => {
+            setAmount(0)
+            setNotes('')
+            setDisbursed(true)
+            setFormError('')
+            setShowCreate(true)
+          }}
         >
-          {showCreate ? 'Fermer' : 'Ajouter'}
+          Ajouter
         </button>
       }
     >
@@ -117,14 +123,22 @@ export default function EmployeeSalaryAdvancesCard({
       </div>
 
       {showCreate ? (
-        <form onSubmit={(e) => void handleCreate(e)} className="space-y-3 px-4 pb-4 md:px-5">
+        <FormDialog
+          title="Nouvelle avance sur salaire"
+          description="Une fois versée, elle est retenue à la prochaine préparation de la paie."
+          submitLabel="Ajouter"
+          saving={saving}
+          error={formError}
+          onSubmit={(e) => void handleCreate(e)}
+          onClose={() => setShowCreate(false)}
+        >
           <FormField label="Montant *">
             <NumberInput required min={1} value={amount} onChange={setAmount} />
           </FormField>
           <FormField label="Notes">
             <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
           </FormField>
-          <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+          <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2 dark:text-slate-200">
             <input
               type="checkbox"
               checked={disbursed}
@@ -133,15 +147,7 @@ export default function EmployeeSalaryAdvancesCard({
             />
             Marquer comme déjà versée
           </label>
-          <div className="flex gap-2">
-            <button type="button" className={secondaryBtnClass} onClick={() => setShowCreate(false)}>
-              Annuler
-            </button>
-            <button type="submit" disabled={saving || amount <= 0} className={primaryBtnClass}>
-              {saving ? 'Enregistrement…' : 'Créer'}
-            </button>
-          </div>
-        </form>
+        </FormDialog>
       ) : null}
 
       <div className="overflow-x-auto px-4 pb-4 md:px-5">

@@ -72,7 +72,18 @@ export function DatePicker({
   )
 
   return (
-    <div ref={containerRef} className={`relative ${className}`}>
+    <div
+      ref={containerRef}
+      className={`relative ${className}`}
+      onKeyDown={(e) => {
+        // Dans une popup, Échap ferme d'abord le calendrier.
+        if (open && e.key === 'Escape') {
+          e.preventDefault()
+          e.stopPropagation()
+          setOpen(false)
+        }
+      }}
+    >
       <div className="relative flex items-center">
         <input
           id={id}

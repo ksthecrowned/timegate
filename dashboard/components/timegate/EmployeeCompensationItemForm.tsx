@@ -9,7 +9,7 @@ import type {
   EmployeeCompensationItemPayload,
 } from '@/lib/timegate/employee-compensation'
 import { HttpError } from '@/lib/http'
-import { ApiErrorBanner, FormCard, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
+import FormDialog from '@/components/timegate/FormDialog'
 
 const KIND_OPTIONS: SelectOption[] = [
   { value: 'ALLOWANCE', label: 'Indemnité' },
@@ -20,14 +20,14 @@ type Props = {
   initial?: Partial<EmployeeCompensationItemPayload>
   submitLabel: string
   onSubmit: (values: EmployeeCompensationItemPayload) => Promise<void>
-  onCancel?: () => void
+  onClose: () => void
 }
 
 export default function EmployeeCompensationItemForm({
   initial,
   submitLabel,
   onSubmit,
-  onCancel,
+  onClose,
 }: Props) {
   const [form, setForm] = useState({
     label: initial?.label ?? '',
@@ -41,6 +41,10 @@ export default function EmployeeCompensationItemForm({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!form.effectiveFrom) {
+      setError('Choisissez la date de début.')
+      return
+    }
     setLoading(true)
     setError('')
     try {
@@ -59,71 +63,59 @@ export default function EmployeeCompensationItemForm({
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <FormCard
-        title="Élément de rémunération"
-        hint="Indemnité ou retenue récurrente appliquée à la paie de cet employé."
-        footer={
-          <>
-            {onCancel ? (
-              <button type="button" onClick={onCancel} className={secondaryBtnClass}>
-                Annuler
-              </button>
-            ) : null}
-            <button type="submit" disabled={loading} className={primaryBtnClass}>
-              {loading ? 'Enregistrement…' : submitLabel}
-            </button>
-          </>
-        }
-      >
-        <ApiErrorBanner message={error} />
-        <div className="grid gap-4 md:grid-cols-2">
-          <FormField label="Libellé *">
-            <Input
-              required
-              value={form.label}
-              onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
-              placeholder="Ex. Prime de transport"
-            />
-          </FormField>
-          <FormField label="Type *">
-            <SelectSearch
-              instanceId="compensation-item-kind"
-              options={KIND_OPTIONS}
-              value={findOption(KIND_OPTIONS, form.kind)}
-              onChange={(opt) =>
-                setForm((f) => ({
-                  ...f,
-                  kind: (opt?.value as CompensationItemKind) ?? 'ALLOWANCE',
-                }))
-              }
-            />
-          </FormField>
-          <FormField label="Montant *">
-            <NumberInput
-              required
-              min={0}
-              step="0.01"
-              value={form.amount}
-              onChange={(amount) => setForm((f) => ({ ...f, amount }))}
-            />
-          </FormField>
-          <div />
-          <FormField label="Depuis *">
-            <DateField
-              required
-              value={form.effectiveFrom}
-              onChange={(effectiveFrom) => setForm((f) => ({ ...f, effectiveFrom }))}
-            />
-          </FormField>
-          <FormField label="Jusqu'au">
-            <DateField
-              value={form.effectiveTo}
-              onChange={(effectiveTo) => setForm((f) => ({ ...f, effectiveTo }))}
-            />
-          </FormField>
-        </div>
-      </FormCard>
-    </form>
+    <FormDialog
+      title={initial ? 'Modifier l’élément' : 'Nouvelle indemnité ou retenue'}
+      description="Appliquée à chaque paie de cet employé, entre les dates choisies."
+      submitLabel={submitLabel}
+      saving={loading}
+      error={error}
+      onSubmit={handleSubmit}
+      onClose={onClose}
+    >
+      <FormField label="Libellé *">
+        <Input
+          required
+          value={form.label}
+          onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
+          placeholder="Ex. Prime de transport"
+        />
+      </FormField>
+      <FormField label="Type *">
+        <SelectSearch
+          instanceId="compensation-item-kind"
+          options={KIND_OPTIONS}
+          value={findOption(KIND_OPTIONS, form.kind)}
+          onChange={(opt) =>
+            setForm((f) => ({
+              ...f,
+              kind: (opt?.value as CompensationItemKind) ?? 'ALLOWANCE',
+            }))
+          }
+        />
+      </FormField>
+      <FormField label="Montant *">
+        <NumberInput
+          required
+          min={0}
+          step="0.01"
+          value={form.amount}
+          onChange={(amount) => setForm((f) => ({ ...f, amount }))}
+        />
+      </FormField>
+      <div className="max-sm:hidden" />
+      <FormField label="Depuis *">
+        <DateField
+          required
+          value={form.effectiveFrom}
+          onChange={(effectiveFrom) => setForm((f) => ({ ...f, effectiveFrom }))}
+        />
+      </FormField>
+      <FormField label="Jusqu'au">
+        <DateField
+          value={form.effectiveTo}
+          onChange={(effectiveTo) => setForm((f) => ({ ...f, effectiveTo }))}
+        />
+      </FormField>
+    </FormDialog>
   )
 }

@@ -72,10 +72,10 @@ export default function EmployeeCompensationItemsCard({
           className={primaryBtnClass}
           onClick={() => {
             setEditingItem(null)
-            setShowCreate((prev) => !prev)
+            setShowCreate(true)
           }}
         >
-          {showCreate ? 'Fermer' : 'Ajouter'}
+          Ajouter
         </button>
       }
     >
@@ -84,24 +84,22 @@ export default function EmployeeCompensationItemsCard({
       </div>
 
       {showCreate ? (
-        <div className="px-4 pb-4 md:px-5">
-          <EmployeeCompensationItemForm
-            submitLabel="Créer"
-            onCancel={() => setShowCreate(false)}
-            onSubmit={async (values) => {
-              await createEmployeeCompensationItem(employeeId, values)
-              setShowCreate(false)
-              await load()
-              onChanged?.()
-            }}
-          />
-        </div>
+        <EmployeeCompensationItemForm
+          submitLabel="Ajouter"
+          onClose={() => setShowCreate(false)}
+          onSubmit={async (values) => {
+            await createEmployeeCompensationItem(employeeId, values)
+            setShowCreate(false)
+            await load()
+            onChanged?.()
+          }}
+        />
       ) : null}
 
       {loading ? (
         <p className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400 md:px-5">Chargement…</p>
       ) : items.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-amber-700 dark:text-amber-300 md:px-5">
+        <p className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400 md:px-5">
           Aucune indemnité ou retenue configurée pour cet employé.
         </p>
       ) : (
@@ -156,25 +154,23 @@ export default function EmployeeCompensationItemsCard({
       )}
 
       {editingItem ? (
-        <div className="border-t border-slate-200 px-4 py-4 md:px-5 dark:border-slate-700">
-          <EmployeeCompensationItemForm
-            initial={{
-              label: editingItem.label,
-              kind: editingItem.kind,
-              amount: editingItem.amount,
-              effectiveFrom: editingItem.effectiveFrom.slice(0, 10),
-              effectiveTo: editingItem.effectiveTo ? editingItem.effectiveTo.slice(0, 10) : undefined,
-            }}
-            submitLabel="Enregistrer"
-            onCancel={() => setEditingItem(null)}
-            onSubmit={async (values) => {
-              await updateEmployeeCompensationItem(employeeId, editingItem.id, values)
-              setEditingItem(null)
-              await load()
-              onChanged?.()
-            }}
-          />
-        </div>
+        <EmployeeCompensationItemForm
+          initial={{
+            label: editingItem.label,
+            kind: editingItem.kind,
+            amount: editingItem.amount,
+            effectiveFrom: editingItem.effectiveFrom.slice(0, 10),
+            effectiveTo: editingItem.effectiveTo ? editingItem.effectiveTo.slice(0, 10) : undefined,
+          }}
+          submitLabel="Enregistrer"
+          onClose={() => setEditingItem(null)}
+          onSubmit={async (values) => {
+            await updateEmployeeCompensationItem(employeeId, editingItem.id, values)
+            setEditingItem(null)
+            await load()
+            onChanged?.()
+          }}
+        />
       ) : null}
     </DetailCard>
   )

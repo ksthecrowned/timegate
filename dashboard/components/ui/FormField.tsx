@@ -4,6 +4,10 @@ import ReactSelect, { type Props as ReactSelectProps, type StylesConfig } from '
 
 import { SelectSearch, type SelectSearchProps } from '@/components/ui/SelectSearch'
 
+import { useContext } from 'react'
+
+import { DialogContainer } from '@/components/ui/dialog-container'
+
 import { HintTooltip } from '@/components/ui/HintTooltip'
 
 import type { SelectOption } from '@/components/ui/select-search-types'
@@ -158,6 +162,8 @@ export function MultiSelect({
 
 }: MultiSelectProps) {
 
+  const dialog = useContext(DialogContainer)
+
   return (
 
     <ReactSelect<SelectOption, true>
@@ -184,7 +190,7 @@ export function MultiSelect({
 
       classNamePrefix="rs"
 
-      menuPortalTarget={typeof document !== 'undefined' ? document.body : undefined}
+      menuPortalTarget={dialog ?? (typeof document !== 'undefined' ? document.body : undefined)}
 
       menuPosition="fixed"
 
