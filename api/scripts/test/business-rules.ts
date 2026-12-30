@@ -797,12 +797,19 @@ await group('Téléphones et périmètre du responsable', async () => {
     return { second, id: (await db.timeGateTrustedDevice.findFirstOrThrow({ where: { userId: u.id, status: 'PENDING' } })).id }
   }
   const [a, b] = [await pending(mine.id), await pending(other.id)]
+  const alerts = (deviceId: string, unread = false) => db.timeGateNotification.findMany({ where: { type: 'DEVICE_APPROVAL_PENDING', meta: { path: ['deviceId'], equals: deviceId }, ...(unread ? { readAt: null } : {}) }, select: { userId: true } })
+  const told = async (deviceId: string) => { const ids = (await alerts(deviceId)).map((n) => n.userId); return [ids.includes(admin.id), ids.includes(chef.id)] }
+  check('Alerte : l’administrateur pour tous, le responsable pour son site seulement', [await told(a.id), await told(b.id)], [[true, true], [true, false]])
+  const before = (await alerts(a.id)).length
+  await devices.registerOnLogin(a.second)
+  check('Nouvelle connexion du même téléphone : pas de seconde alerte', (await alerts(a.id)).length, before)
   const scope = devices.managerScope.capabilities
   devices.managerScope.capabilities = { hasCapability: async () => true }
   const seen = async (who: unknown) => (await devices.listPending(who)).data.map((d: any) => d.id).filter((id: string) => [a.id, b.id].includes(id)).length
   check('L’administrateur voit les deux demandes, le responsable celle de son site', [await seen(boss), await seen(manager)], [2, 1])
   const code = (p: Promise<unknown>) => p.then(() => 200, (x: any) => x.getStatus())
   check('Responsable : ni décision, ni accès créé hors de ses sites', [await code(devices.updateStatus(other.id, b.id, manager, 'TRUSTED')), await code(devices.ensurePortalUser(other.id, manager)), await code(devices.updateStatus(mine.id, a.id, manager, 'REVOKED'))], [404, 404, 200])
+  check('Décision prise : l’alerte est close pour tous, l’autre reste', [(await alerts(a.id, true)).length, (await alerts(b.id, true)).length > 0], [0, true])
   check('Téléphone bloqué : connexion refusée', await code(devices.registerOnLogin(a.second)), 403)
   await devices.updateStatus(mine.id, a.id, manager, 'TRUSTED')
   check('Réautorisé : connexion acceptée', (await devices.registerOnLogin(a.second)).status, 'TRUSTED')

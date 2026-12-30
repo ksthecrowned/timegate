@@ -7,6 +7,7 @@ const NEEDS_ACTION = new Set([
   'UNCLOSED_CHECK_IN',
   'ANOMALY_BEFORE_PAYROLL',
   'LEAVE_REQUEST_PENDING',
+  'DEVICE_APPROVAL_PENDING',
   'HR_CONTRACT_EXPIRING',
   'HR_DOCUMENT_MISSING',
   'PAYROLL_DUE_SOON',
@@ -78,6 +79,9 @@ function actionTarget(
   // Envoyée aussi à l'employé concerné, qui n'a rien à valider : sans site dans ce cas.
   if (type === 'PUNCH_REVIEW_REQUIRED') return forManager ? '/manager/inbox' : null
   if (type === 'LEAVE_REQUEST_PENDING') return id('leaveId') ? `/leaves/${id('leaveId')}` : '/leaves'
+  if (type === 'DEVICE_APPROVAL_PENDING') {
+    return id('employeeId') ? `/employees/${id('employeeId')}?tab=access` : '/trusted-devices'
+  }
   if (type.startsWith('HR_')) return id('employeeId') ? `/employees/${id('employeeId')}?tab=contracts` : null
   if (type.startsWith('SUBSCRIPTION_')) return '/activate'
   return null

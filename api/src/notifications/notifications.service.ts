@@ -1017,6 +1017,41 @@ export class NotificationsService {
     });
   }
 
+  async notifyDeviceApprovalPending(params: {
+    companyId: string;
+    branchId?: string | null;
+    employeeId: string;
+    employeeName: string;
+    deviceId: string;
+    deviceName: string;
+    shared: boolean;
+  }) {
+    const managerIds = await this.recipients.resolveManagers(params.companyId, params.branchId ?? undefined);
+    await this.emit({
+      companyId: params.companyId,
+      userIds: managerIds,
+      type: TimeGateNotificationType.DEVICE_APPROVAL_PENDING,
+      title: 'Téléphone à approuver',
+      body:
+        `${params.employeeName} s’est connecté avec un nouveau téléphone (${params.deviceName}) et attend votre accord pour pointer.` +
+        (params.shared ? ' Ce téléphone est aussi utilisé par un autre employé.' : ''),
+      meta: { deviceId: params.deviceId, employeeId: params.employeeId },
+      dedupeKey: `device-pending:${params.deviceId}`,
+    });
+  }
+
+  /** Une personne a décidé : l'alerte n'est plus à traiter pour les autres. */
+  async closeDeviceApproval(deviceId: string) {
+    await this.prisma.timeGateNotification.updateMany({
+      where: {
+        type: TimeGateNotificationType.DEVICE_APPROVAL_PENDING,
+        readAt: null,
+        meta: { path: ['deviceId'], equals: deviceId },
+      },
+      data: { readAt: new Date() },
+    });
+  }
+
   async notifyLeaveDecision(params: {
     companyId: string;
     employeeId: string;

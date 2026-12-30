@@ -2,6 +2,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -13,6 +14,7 @@ import {
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { requireCompanyId } from '../common/utils/company-scope.util';
 import { ManagerScopeService } from '../manager/manager-scope.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { generateDocId } from '../common/utils/doc-id.util';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -27,9 +29,12 @@ export type RegisterDeviceParams = {
 
 @Injectable()
 export class TrustedDevicesService {
+  private readonly logger = new Logger(TrustedDevicesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly managerScope: ManagerScopeService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Employés que cet utilisateur gère : un responsable ne décide que pour ses sites. */
@@ -95,7 +100,7 @@ export class TrustedDevicesService {
     }
 
     const now = new Date();
-    await this.prisma.timeGateTrustedDevice.create({
+    const device = await this.prisma.timeGateTrustedDevice.create({
       data: {
         id: generateDocId('TDV'),
         userId: params.userId,
@@ -108,7 +113,35 @@ export class TrustedDevicesService {
       },
     });
 
+    if (status === TimeGateTrustedDeviceStatus.PENDING) {
+      // Une alerte ratée ne doit pas empêcher l'employé de se connecter.
+      await this.alertPending(device, otherTrustedOnDevice > 0).catch((err: unknown) =>
+        this.logger.warn(`Alerte téléphone ${device.id} non envoyée : ${err instanceof Error ? err.message : err}`),
+      );
+    }
+
     return { status, trust: this.toTrustLevel(status) };
+  }
+
+  private async alertPending(
+    device: { id: string; userId: string; deviceLabel: string | null; platform: TimeGateDevicePlatform },
+    shared: boolean,
+  ) {
+    const employee = await this.prisma.employee.findUnique({
+      where: { userId: device.userId },
+      select: { id: true, employeeName: true, companyId: true, branchId: true },
+    });
+    if (!employee) return;
+    const platforms = { IOS: 'iPhone', ANDROID: 'Android', WEB: 'navigateur web' };
+    await this.notifications.notifyDeviceApprovalPending({
+      companyId: employee.companyId,
+      branchId: employee.branchId,
+      employeeId: employee.id,
+      employeeName: employee.employeeName,
+      deviceId: device.id,
+      deviceName: device.deviceLabel ?? platforms[device.platform],
+      shared,
+    });
   }
 
   /**
@@ -237,6 +270,8 @@ export class TrustedDevicesService {
         trustedAt: nextStatus === TimeGateTrustedDeviceStatus.TRUSTED ? new Date() : row.trustedAt,
       },
     });
+
+    await this.notifications.closeDeviceApproval(updated.id);
 
     const shared = await this.isSharedDevice(updated.deviceInstallId);
     return this.toApiShape(updated, shared);

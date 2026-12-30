@@ -21,6 +21,7 @@ export const ACTIONABLE_NOTIFICATION_TYPES = new Set<TimeGateNotificationType>([
   TimeGateNotificationType.KIOSK_OFFLINE,
   TimeGateNotificationType.VERIFY_FAILURE_SPIKE,
   TimeGateNotificationType.LEAVE_REQUEST_PENDING,
+  TimeGateNotificationType.DEVICE_APPROVAL_PENDING,
   TimeGateNotificationType.HR_CONTRACT_EXPIRING,
   TimeGateNotificationType.HR_DOCUMENT_MISSING,
   TimeGateNotificationType.OVERTIME_THRESHOLD,

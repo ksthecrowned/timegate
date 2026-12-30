@@ -200,6 +200,8 @@ enum TimeGateNotificationType {
   MISSION_NO_PUNCH
   /** Anomalies ouvertes alors qu’une clôture paie approche. */
   ANOMALY_BEFORE_PAYROLL
+  /** Le téléphone d'un employé attend un accord pour pointer. */
+  DEVICE_APPROVAL_PENDING
 }
 
 enum TimeGateTrustedDeviceStatus {

@@ -58,7 +58,7 @@ Le menu compte 10 entrées (9 pour un responsable). Les écrans voisins sont en 
 | Inviter un administrateur ou un responsable par e-mail ou par lien : la personne choisit son mot de passe, le lien vaut 7 jours et peut être renvoyé ou annulé | A | Disponible |
 | Retirer ou rétablir l'accès d'un administrateur ou d'un responsable, avec déconnexion immédiate | A | Disponible |
 | Utilisateurs, journal d'audit, abonnement | A | Disponible |
-| Téléphones employés à approuver, bloquer ou réautoriser. Un responsable décide pour ses sites | A, R | Disponible |
+| Téléphones employés à approuver, bloquer ou réautoriser, avec une alerte à chaque nouveau téléphone. Un responsable décide pour ses sites | A, R | Disponible |
 | Webhooks signés | A | Disponible |
 
 ## L'application employé (`employee-app`)

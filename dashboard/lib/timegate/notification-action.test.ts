@@ -22,6 +22,7 @@ test('une alerte à traiter mène au bon écran, même envoyée sans lien', () =
   assert.deepEqual(next('UNCLOSED_CHECK_IN', { employeeId: 'E1' }), ['Traiter', '/manager/inbox'])
   assert.deepEqual(next('PUNCH_REVIEW_REQUIRED', { branchId: null }), ['Traiter', '/manager/inbox'])
   assert.deepEqual(next('LEAVE_REQUEST_PENDING', { leaveId: 'L1' }), ['Traiter', '/leaves/L1'])
+  assert.deepEqual(next('DEVICE_APPROVAL_PENDING', { employeeId: 'E1', deviceId: 'D1' }), ['Traiter', '/employees/E1?tab=access'])
   assert.deepEqual(next('HR_CONTRACT_EXPIRING', { employeeId: 'E1' }), ['Traiter', '/employees/E1?tab=contracts'])
 })
 
