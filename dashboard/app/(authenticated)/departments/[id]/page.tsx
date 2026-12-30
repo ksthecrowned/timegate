@@ -1,5 +1,6 @@
 'use client'
 
+import DetailColumns from '@/components/timegate/DetailColumns'
 import AssignedEmployeesCard from '@/components/timegate/AssignedEmployeesCard'
 import { formatApiDateTime } from '@/lib/date-utils'
 import WriteLink from '@/components/timegate/WriteLink'
@@ -48,14 +49,14 @@ export default function DepartmentDetailPage() {
       />
       <ApiErrorBanner message={error} />
       {loading ? <SkeletonDetailCard /> : row ? (
-        <DetailCard title={row.name}>
-          <DetailRow label="Code" value={row.code || '—'} />
-          <DetailRow label="Description" value={row.description || '—'} />
-          <DetailRow label="Créé le" value={formatApiDateTime(row.createdAt)} />
-        </DetailCard>
-      ) : null}
-      {row ? (
-        <AssignedEmployeesCard field="departmentId" id={id} emptyText="Rattachez un employé à ce département depuis sa fiche." />
+        <DetailColumns>
+          <DetailCard title={row.name}>
+            <DetailRow label="Code" value={row.code || '—'} />
+            <DetailRow label="Description" value={row.description || '—'} />
+            <DetailRow label="Créé le" value={formatApiDateTime(row.createdAt)} />
+          </DetailCard>
+          <AssignedEmployeesCard field="departmentId" id={id} emptyText="Rattachez un employé à ce département depuis sa fiche." />
+        </DetailColumns>
       ) : null}
     </div>
   )

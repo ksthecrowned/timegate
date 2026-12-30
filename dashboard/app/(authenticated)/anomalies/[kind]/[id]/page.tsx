@@ -1,5 +1,6 @@
 'use client'
 
+import DetailColumns from '@/components/timegate/DetailColumns'
 import RecordHeader from '@/components/timegate/RecordHeader'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -96,60 +97,62 @@ export default function AnomalyDetailPage() {
               },
             ]}
           />
-          <DetailCard title="Anomalie">
-            <DetailRow label="Détail" value={item.detail ?? '—'} />
-            <DetailRow
-              label="Fiche liée"
-              value={
-                <Link href={item.href} className="text-primary hover:underline">
-                  Ouvrir
+          <DetailColumns>
+            <DetailCard title="Anomalie">
+              <DetailRow label="Détail" value={item.detail ?? '—'} />
+              <DetailRow
+                label="Fiche liée"
+                value={
+                  <Link href={item.href} className="text-primary hover:underline">
+                    Ouvrir
+                  </Link>
+                }
+              />
+            </DetailCard>
+
+            {item.status === 'OPEN' && item.kind === 'PUNCH_CLAIM' && (
+              <FormCard title="Résolution">
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  La décision se prend sur la réclamation : vous y saisissez l’heure réelle et les heures
+                  sont recalculées.
+                </p>
+                <Link href={item.href} className={`${primaryBtnClass} mt-4 inline-flex`}>
+                  Traiter la réclamation
                 </Link>
-              }
-            />
-          </DetailCard>
+              </FormCard>
+            )}
 
-          {item.status === 'OPEN' && item.kind === 'PUNCH_CLAIM' && (
-            <FormCard title="Résolution">
-              <p className="text-sm text-slate-600 dark:text-slate-300">
-                La décision se prend sur la réclamation : vous y saisissez l’heure réelle et les heures
-                sont recalculées.
-              </p>
-              <Link href={item.href} className={`${primaryBtnClass} mt-4 inline-flex`}>
-                Traiter la réclamation
-              </Link>
-            </FormCard>
-          )}
-
-          {item.status === 'OPEN' && item.kind !== 'PUNCH_CLAIM' && (
-            <FormCard title="Résolution">
-              <FormField label="Motif (obligatoire)" required>
-                <Textarea
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  rows={3}
-                  placeholder="Ex. Confirmé site client / oubli de pointage / rejet hors affectation"
-                />
-              </FormField>
-              <div className="flex justify-end gap-3 mt-4">
-                <button
-                  type="button"
-                  disabled={submitting}
-                  className={secondaryBtnClass}
-                  onClick={() => void handleResolve('REJECTED')}
-                >
-                  Rejeter
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  className={primaryBtnClass}
-                  onClick={() => void handleResolve('APPROVED')}
-                >
-                  Approuver
-                </button>
-              </div>
-            </FormCard>
-          )}
+            {item.status === 'OPEN' && item.kind !== 'PUNCH_CLAIM' && (
+              <FormCard title="Résolution">
+                <FormField label="Motif (obligatoire)" required>
+                  <Textarea
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    rows={3}
+                    placeholder="Ex. Confirmé site client / oubli de pointage / rejet hors affectation"
+                  />
+                </FormField>
+                <div className="flex justify-end gap-3 mt-4">
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    className={secondaryBtnClass}
+                    onClick={() => void handleResolve('REJECTED')}
+                  >
+                    Rejeter
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    className={primaryBtnClass}
+                    onClick={() => void handleResolve('APPROVED')}
+                  >
+                    Approuver
+                  </button>
+                </div>
+              </FormCard>
+            )}
+          </DetailColumns>
         </>
       )}
     </div>

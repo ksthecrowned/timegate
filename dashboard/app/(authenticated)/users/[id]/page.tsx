@@ -1,5 +1,6 @@
 'use client'
 
+import DetailColumns from '@/components/timegate/DetailColumns'
 import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
@@ -105,54 +106,56 @@ export default function UserDetailPage() {
         <p className="text-sm text-slate-500">Chargement…</p>
       ) : user ? (
         <div className="space-y-4">
-          <DetailCard title={user.email}>
-            <DetailRow label="Rôle" value={<AdminRoleBadge role={user.role} />} />
-            <DetailRow
-              label="Sites"
-              value={
-                user.managedLocations?.length
-                  ? user.managedLocations.map((l) => l.name).join(', ')
-                  : '—'
-              }
-            />
-          </DetailCard>
+          <DetailColumns>
+            <DetailCard title={user.email}>
+              <DetailRow label="Rôle" value={<AdminRoleBadge role={user.role} />} />
+              <DetailRow
+                label="Sites"
+                value={
+                  user.managedLocations?.length
+                    ? user.managedLocations.map((l) => l.name).join(', ')
+                    : '—'
+                }
+              />
+            </DetailCard>
 
-          {user.role === 'MANAGER' && (
-            <FormCard
-              title="Sites gérés"
-              footer={
-                scopedManagers ? (
-                  <button
-                    type="button"
-                    disabled={saving}
-                    className={primaryBtnClass}
-                    onClick={() => void saveScope()}
+            {user.role === 'MANAGER' && (
+              <FormCard
+                title="Sites gérés"
+                footer={
+                  scopedManagers ? (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      className={primaryBtnClass}
+                      onClick={() => void saveScope()}
+                    >
+                      {saving ? 'Enregistrement…' : 'Enregistrer'}
+                    </button>
+                  ) : undefined
+                }
+              >
+                {!scopedManagers ? (
+                  <p className="text-sm text-slate-500">
+                    Activez la capacité <code>scoped_managers</code> sur le plan pour limiter ce
+                    responsable à des sites (pas au département).
+                  </p>
+                ) : (
+                  <FormField
+                    label="Sites gérés"
+                    hint="Le responsable ne voit que l’équipe et les anomalies de ces sites."
                   >
-                    {saving ? 'Enregistrement…' : 'Enregistrer'}
-                  </button>
-                ) : undefined
-              }
-            >
-              {!scopedManagers ? (
-                <p className="text-sm text-slate-500">
-                  Activez la capacité <code>scoped_managers</code> sur le plan pour limiter ce
-                  responsable à des sites (pas au département).
-                </p>
-              ) : (
-                <FormField
-                  label="Sites gérés"
-                  hint="Le responsable ne voit que l’équipe et les anomalies de ces sites."
-                >
-                  <MultiSelect
-                    options={locationOptions}
-                    value={selected}
-                    onChange={(opts) => setSelected([...opts])}
-                    placeholder="Sélectionner des sites…"
-                  />
-                </FormField>
-              )}
-            </FormCard>
-          )}
+                    <MultiSelect
+                      options={locationOptions}
+                      value={selected}
+                      onChange={(opts) => setSelected([...opts])}
+                      placeholder="Sélectionner des sites…"
+                    />
+                  </FormField>
+                )}
+              </FormCard>
+            )}
+          </DetailColumns>
         </div>
       ) : (
         <p className="text-sm text-slate-500">Utilisateur introuvable.</p>

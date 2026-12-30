@@ -1,5 +1,6 @@
 'use client'
 
+import DetailColumns from '@/components/timegate/DetailColumns'
 import AssignedEmployeesCard from '@/components/timegate/AssignedEmployeesCard'
 import { isModuleEnabled } from '@/lib/modules'
 import { formatApiDateTime } from '@/lib/date-utils'
@@ -64,29 +65,29 @@ export default function EmploymentTypeDetailPage() {
       {loading ? (
         <SkeletonDetailCard />
       ) : row ? (
-        <DetailCard title={row.name}>
-          {isModuleEnabled('payroll') ? (
-            <>
-              <DetailRow
-                label="Mode de paie"
-                value={row.payMode === 'FLAT' ? 'Forfait (indemnité fixe)' : 'Mensuel (prorata)'}
-              />
-              <DetailRow
-                label="Dans la préparation de la paie"
-                value={row.includeInPayroll ? 'Oui' : 'Non'}
-              />
-            </>
-          ) : null}
-          <DetailRow label="Congés payés" value={row.accruesLeave ? 'Oui' : 'Non'} />
-          <DetailRow label="Créé le" value={formatApiDateTime(row.createdAt)} />
-        </DetailCard>
-      ) : null}
-      {row ? (
-        <AssignedEmployeesCard
-          field="employmentTypeId"
-          id={id}
-          emptyText="Choisissez ce type de contrat sur la fiche d’un employé."
-        />
+        <DetailColumns>
+          <DetailCard title={row.name}>
+            {isModuleEnabled('payroll') ? (
+              <>
+                <DetailRow
+                  label="Mode de paie"
+                  value={row.payMode === 'FLAT' ? 'Forfait (indemnité fixe)' : 'Mensuel (prorata)'}
+                />
+                <DetailRow
+                  label="Dans la préparation de la paie"
+                  value={row.includeInPayroll ? 'Oui' : 'Non'}
+                />
+              </>
+            ) : null}
+            <DetailRow label="Congés payés" value={row.accruesLeave ? 'Oui' : 'Non'} />
+            <DetailRow label="Créé le" value={formatApiDateTime(row.createdAt)} />
+          </DetailCard>
+          <AssignedEmployeesCard
+            field="employmentTypeId"
+            id={id}
+            emptyText="Choisissez ce type de contrat sur la fiche d’un employé."
+          />
+        </DetailColumns>
       ) : null}
     </div>
   )

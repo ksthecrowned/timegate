@@ -1,5 +1,6 @@
 'use client'
 
+import DetailColumns from '@/components/timegate/DetailColumns'
 import RecordHeader from '@/components/timegate/RecordHeader'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
@@ -114,112 +115,114 @@ export default function PunchClaimDetailPage() {
             subtitle={PUNCH_CLAIM_TYPE_LABELS[claim.type] ?? claim.type}
             facts={[{ label: 'Date concernée', value: formatApiDate(claim.workDate) }]}
           />
-          <DetailCard title="Réclamation de pointage">
-            <DetailRow label="Motif" value={claim.reason} />
-            {claim.day ? (
-              <>
+          <DetailColumns>
+            <DetailCard title="Réclamation de pointage">
+              <DetailRow label="Motif" value={claim.reason} />
+              {claim.day ? (
+                <>
+                  <DetailRow
+                    label="Horaire prévu"
+                    value={
+                      claim.day.shiftStart
+                        ? `${claim.day.shiftStart} à ${claim.day.shiftEnd}`
+                        : 'Aucun horaire ce jour-là'
+                    }
+                  />
+                  <DetailRow
+                    label="Passages enregistrés"
+                    value={`Arrivée ${claim.day.checkIn ?? 'manquante'}, départ ${claim.day.checkOut ?? 'manquant'}`}
+                  />
+                </>
+              ) : null}
+              <DetailRow
+                label="Statut"
+                value={<StatusBadge status={claim.status === 'OPEN' ? 'pending' : claim.status.toLowerCase()} />}
+              />
+              {claim.timesheetDayId ? (
                 <DetailRow
-                  label="Horaire prévu"
+                  label="Feuille de temps"
                   value={
-                    claim.day.shiftStart
-                      ? `${claim.day.shiftStart} à ${claim.day.shiftEnd}`
-                      : 'Aucun horaire ce jour-là'
+                    <Link href={`/timesheets/${claim.timesheetDayId}`} className="text-teal-700 underline">
+                      Voir la fiche jour
+                    </Link>
                   }
                 />
-                <DetailRow
-                  label="Passages enregistrés"
-                  value={`Arrivée ${claim.day.checkIn ?? 'manquante'}, départ ${claim.day.checkOut ?? 'manquant'}`}
-                />
-              </>
-            ) : null}
-            <DetailRow
-              label="Statut"
-              value={<StatusBadge status={claim.status === 'OPEN' ? 'pending' : claim.status.toLowerCase()} />}
-            />
-            {claim.timesheetDayId ? (
-              <DetailRow
-                label="Feuille de temps"
-                value={
-                  <Link href={`/timesheets/${claim.timesheetDayId}`} className="text-teal-700 underline">
-                    Voir la fiche jour
-                  </Link>
-                }
-              />
-            ) : null}
-            {claim.reviewNote ? (
-              <DetailRow label="Note de revue" value={claim.reviewNote} />
-            ) : null}
-          </DetailCard>
+              ) : null}
+              {claim.reviewNote ? (
+                <DetailRow label="Note de revue" value={claim.reviewNote} />
+              ) : null}
+            </DetailCard>
 
-          {canReview ? (
-            <FormCard title="Décision">
-              {claim.type === 'OTHER' ? (
-                <div className="mb-4">
-                <FormField label="Passage à corriger">
-                  <select
-                    className="w-full rounded-lg border border-slate-200 bg-surface-card px-3 py-2 text-sm dark:border-border-dark dark:bg-surface-card-dark"
-                    value={punchType}
-                    onChange={(e) => {
-                      const target = e.target.value as typeof punchType
-                      setPunchType(target)
-                      setPunchTime(target ? defaultTime(claim, target) : '')
-                    }}
-                  >
-                    <option value="">Aucun, les pointages sont justes</option>
-                    <option value="CHECK_IN">L’arrivée</option>
-                    <option value="CHECK_OUT">Le départ</option>
-                  </select>
-                </FormField>
-                </div>
-              ) : null}
-              {claim.type === 'BREAK_NOT_TAKEN' ? (
-                <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">
-                  En approuvant, la pause n’est plus déduite de cette journée.
-                </p>
-              ) : null}
-              {punchType ? (
-                <div className="my-4 max-w-xs">
-                  <FormField
-                    label={punchType === 'CHECK_IN' ? 'Heure réelle d’arrivée' : 'Heure réelle de départ'}
-                    hint="À l’heure du site. Les heures, le retard et le registre sont recalculés dès l’approbation."
-                    required
-                  >
-                    <Input
-                      type="time"
-                      value={punchTime}
-                      onChange={(e) => setPunchTime(e.target.value)}
-                    />
+            {canReview ? (
+              <FormCard title="Décision">
+                {claim.type === 'OTHER' ? (
+                  <div className="mb-4">
+                  <FormField label="Passage à corriger">
+                    <select
+                      className="w-full rounded-lg border border-slate-200 bg-surface-card px-3 py-2 text-sm dark:border-border-dark dark:bg-surface-card-dark"
+                      value={punchType}
+                      onChange={(e) => {
+                        const target = e.target.value as typeof punchType
+                        setPunchType(target)
+                        setPunchTime(target ? defaultTime(claim, target) : '')
+                      }}
+                    >
+                      <option value="">Aucun, les pointages sont justes</option>
+                      <option value="CHECK_IN">L’arrivée</option>
+                      <option value="CHECK_OUT">Le départ</option>
+                    </select>
                   </FormField>
+                  </div>
+                ) : null}
+                {claim.type === 'BREAK_NOT_TAKEN' ? (
+                  <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">
+                    En approuvant, la pause n’est plus déduite de cette journée.
+                  </p>
+                ) : null}
+                {punchType ? (
+                  <div className="my-4 max-w-xs">
+                    <FormField
+                      label={punchType === 'CHECK_IN' ? 'Heure réelle d’arrivée' : 'Heure réelle de départ'}
+                      hint="À l’heure du site. Les heures, le retard et le registre sont recalculés dès l’approbation."
+                      required
+                    >
+                      <Input
+                        type="time"
+                        value={punchTime}
+                        onChange={(e) => setPunchTime(e.target.value)}
+                      />
+                    </FormField>
+                  </div>
+                ) : null}
+                <FormField label="Note (obligatoire si refus)">
+                  <Textarea
+                    value={reviewNote}
+                    onChange={(e) => setReviewNote(e.target.value)}
+                    rows={3}
+                    placeholder="Commentaire pour l'employé ou l'admin RH…"
+                  />
+                </FormField>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    className={primaryBtnClass}
+                    disabled={submitting || (punchType !== '' && !punchTime)}
+                    onClick={() => void handleReview('APPROVED')}
+                  >
+                    {punchType || claim.type === 'BREAK_NOT_TAKEN' ? 'Approuver et recalculer' : 'Approuver'}
+                  </button>
+                  <button
+                    type="button"
+                    className={secondaryBtnClass}
+                    disabled={submitting}
+                    onClick={() => void handleReview('REJECTED')}
+                  >
+                    Rejeter
+                  </button>
                 </div>
-              ) : null}
-              <FormField label="Note (obligatoire si refus)">
-                <Textarea
-                  value={reviewNote}
-                  onChange={(e) => setReviewNote(e.target.value)}
-                  rows={3}
-                  placeholder="Commentaire pour l'employé ou l'admin RH…"
-                />
-              </FormField>
-              <div className="mt-4 flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  className={primaryBtnClass}
-                  disabled={submitting || (punchType !== '' && !punchTime)}
-                  onClick={() => void handleReview('APPROVED')}
-                >
-                  {punchType || claim.type === 'BREAK_NOT_TAKEN' ? 'Approuver et recalculer' : 'Approuver'}
-                </button>
-                <button
-                  type="button"
-                  className={secondaryBtnClass}
-                  disabled={submitting}
-                  onClick={() => void handleReview('REJECTED')}
-                >
-                  Rejeter
-                </button>
-              </div>
-            </FormCard>
-          ) : null}
+              </FormCard>
+            ) : null}
+          </DetailColumns>
         </div>
       ) : null}
     </div>

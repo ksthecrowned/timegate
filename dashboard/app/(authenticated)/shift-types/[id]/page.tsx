@@ -1,5 +1,6 @@
 'use client'
 
+import DetailColumns from '@/components/timegate/DetailColumns'
 import { usePagedList } from '@/lib/hooks/use-paged-list'
 import { ListFooter, ListSearch } from '@/components/ui/PagedList'
 import { fetchAllPages } from '@/lib/fetch-all-pages'
@@ -104,60 +105,62 @@ export default function ShiftTypeDetailPage() {
       {loading ? (
         <SkeletonDetailCard />
       ) : row ? (
-        <DetailCard title={row.name}>
-          <DetailRow label="Site" value={row.branch?.name ?? '—'} />
-          <DetailRow
-            label="Horaires"
-            value={`${formatTime(row.startTime)} — ${formatTime(row.endTime)}`}
-          />
-          <DetailRow label="Tolérance de retard" value={row.lateGraceMinutes != null ? `${row.lateGraceMinutes} min` : '—'} />
-          <DetailRow
-            label="Plage d’arrivée"
-            value={
-              row.checkInWindowStart && row.checkInWindowEnd
-                ? `${formatTime(row.checkInWindowStart)} — ${formatTime(row.checkInWindowEnd)}`
-                : 'Dès 1 h avant le début'
-            }
-          />
-          <DetailRow
-            label="Plage de départ"
-            value={
-              row.checkOutWindowStart && row.checkOutWindowEnd
-                ? `${formatTime(row.checkOutWindowStart)} — ${formatTime(row.checkOutWindowEnd)}`
-                : 'À partir de la fin'
-            }
-          />
-          <DetailRow
-            label="Pause"
-            value={
-              row.breakWindowStart && row.breakWindowEnd
-                ? `${formatTime(row.breakWindowStart)} — ${formatTime(row.breakWindowEnd)}`
-                : 'Aucune pause retirée'
-            }
-          />
-          <DetailRow
-            label="Créé le"
-            value={formatApiDateTime(row.createdAt)}
-          />
-        </DetailCard>
-      ) : null}
-      {row?.weekDays && row.weekDays.length > 0 ? (
-        <DetailCard title="Jours travaillés">
-          {row.weekDays.map((wd: WorkDay) => (
+        <DetailColumns>
+          <DetailCard title={row.name}>
+            <DetailRow label="Site" value={row.branch?.name ?? '—'} />
             <DetailRow
-              key={wd.id}
-              label={WEEK_DAY_LABELS[wd.day] ?? wd.day}
-              value={`${formatTime(wd.startTime)} — ${formatTime(wd.endTime)}`}
+              label="Horaires"
+              value={`${formatTime(row.startTime)} — ${formatTime(row.endTime)}`}
             />
-          ))}
-        </DetailCard>
-      ) : row ? (
-        <DetailCard title="Jours travaillés">
-          <p className="px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
-            Aucun jour configuré — cet horaire ne planifie personne. Modifiez l&apos;horaire pour
-            cocher les jours.
-          </p>
-        </DetailCard>
+            <DetailRow label="Tolérance de retard" value={row.lateGraceMinutes != null ? `${row.lateGraceMinutes} min` : '—'} />
+            <DetailRow
+              label="Plage d’arrivée"
+              value={
+                row.checkInWindowStart && row.checkInWindowEnd
+                  ? `${formatTime(row.checkInWindowStart)} — ${formatTime(row.checkInWindowEnd)}`
+                  : 'Dès 1 h avant le début'
+              }
+            />
+            <DetailRow
+              label="Plage de départ"
+              value={
+                row.checkOutWindowStart && row.checkOutWindowEnd
+                  ? `${formatTime(row.checkOutWindowStart)} — ${formatTime(row.checkOutWindowEnd)}`
+                  : 'À partir de la fin'
+              }
+            />
+            <DetailRow
+              label="Pause"
+              value={
+                row.breakWindowStart && row.breakWindowEnd
+                  ? `${formatTime(row.breakWindowStart)} — ${formatTime(row.breakWindowEnd)}`
+                  : 'Aucune pause retirée'
+              }
+            />
+            <DetailRow
+              label="Créé le"
+              value={formatApiDateTime(row.createdAt)}
+            />
+          </DetailCard>
+          {row.weekDays && row.weekDays.length > 0 ? (
+          <DetailCard title="Jours travaillés">
+            {row.weekDays.map((wd: WorkDay) => (
+              <DetailRow
+                key={wd.id}
+                label={WEEK_DAY_LABELS[wd.day] ?? wd.day}
+                value={`${formatTime(wd.startTime)} — ${formatTime(wd.endTime)}`}
+              />
+            ))}
+          </DetailCard>
+          ) : (
+          <DetailCard title="Jours travaillés">
+            <p className="px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
+              Aucun jour configuré — cet horaire ne planifie personne. Modifiez l&apos;horaire pour
+              cocher les jours.
+            </p>
+          </DetailCard>
+          )}
+        </DetailColumns>
       ) : null}
       {row ? (
         <DetailCard
@@ -176,8 +179,8 @@ export default function ShiftTypeDetailPage() {
           }
         >
           <ApiErrorBanner message={exceptionError} />
-          <p className="px-4 pb-2 text-sm text-slate-500 dark:text-slate-400">
-            Géré directement sur cet horaire : pas de page dédiée.
+          <p className="px-4 pt-3 pb-2 text-sm text-slate-500 md:px-5 dark:text-slate-400">
+            Jours où cet horaire change : non travaillés, ou avec d’autres heures.
           </p>
 
           {showCreateException ? (
@@ -199,7 +202,7 @@ export default function ShiftTypeDetailPage() {
           {exceptionsLoading ? (
             <p className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">Chargement…</p>
           ) : exceptions.length === 0 ? (
-            <p className="px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
+            <p className="px-4 py-3 text-sm text-slate-500 md:px-5 dark:text-slate-400">
               Aucune exception configurée pour cet horaire.
             </p>
           ) : (

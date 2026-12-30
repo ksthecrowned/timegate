@@ -1,15 +1,17 @@
 'use client'
 
+import DetailColumns from '@/components/timegate/DetailColumns'
 import RecordHeader from '@/components/timegate/RecordHeader'
 import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
-import { RecordCard, RecordCardField, RecordCardList } from '@/components/ui/RecordCard'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { DurationInput } from '@/components/ui/DurationInput'
 import { FormField, Textarea } from '@/components/ui/FormField'
 import {
   ApiErrorBanner,
+  DetailCard,
+  DetailRow,
   FormCard,
   primaryBtnClass,
   secondaryBtnClass,
@@ -173,74 +175,75 @@ export default function TimesheetDetailPage() {
             ) : null}
           </RecordHeader>
 
-          <form onSubmit={handleOverride}>
-            <FormCard
-              title="Correction manuelle"
-              footer={
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setWorkedMinutes(row.workedMinutes)
-                      setLateMinutes(row.lateMinutes)
-                      setBreakMinutes(row.breakMinutes)
-                      setOvertimeMinutes(row.overtimeMinutes)
-                      setReason('')
-                    }}
-                    className={secondaryBtnClass}
-                  >
-                    Réinitialiser
-                  </button>
-                  <button type="submit" disabled={submitting} className={primaryBtnClass}>
-                    {submitting ? 'Enregistrement…' : 'Appliquer la correction'}
-                  </button>
-                </>
-              }
-            >
-              <div className="grid gap-4 md:grid-cols-2">
-                <FormField label="Temps travaillé">
-                  <DurationInput label="Temps travaillé" value={workedMinutes} onChange={setWorkedMinutes} max={1440} />
-                </FormField>
-                <FormField label="Retard">
-                  <DurationInput label="Retard" value={lateMinutes} onChange={setLateMinutes} max={1440} />
-                </FormField>
-                <FormField label="Pause">
-                  <DurationInput label="Pause" value={breakMinutes} onChange={setBreakMinutes} max={1440} />
-                </FormField>
-                <FormField label="Heures sup.">
-                  <DurationInput label="Heures sup." value={overtimeMinutes} onChange={setOvertimeMinutes} max={1440} />
-                </FormField>
-                <div className="md:col-span-2">
-                  <FormField label="Motif *">
-                    <Textarea
-                      required
-                      rows={3}
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                      placeholder="Raison de la correction…"
-                    />
+          <DetailColumns>
+            <form onSubmit={handleOverride}>
+              <FormCard
+                title="Correction manuelle"
+                footer={
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWorkedMinutes(row.workedMinutes)
+                        setLateMinutes(row.lateMinutes)
+                        setBreakMinutes(row.breakMinutes)
+                        setOvertimeMinutes(row.overtimeMinutes)
+                        setReason('')
+                      }}
+                      className={secondaryBtnClass}
+                    >
+                      Réinitialiser
+                    </button>
+                    <button type="submit" disabled={submitting} className={primaryBtnClass}>
+                      {submitting ? 'Enregistrement…' : 'Appliquer la correction'}
+                    </button>
+                  </>
+                }
+              >
+                <div className="grid gap-4 md:grid-cols-2">
+                  <FormField label="Temps travaillé">
+                    <DurationInput label="Temps travaillé" value={workedMinutes} onChange={setWorkedMinutes} max={1440} />
                   </FormField>
+                  <FormField label="Retard">
+                    <DurationInput label="Retard" value={lateMinutes} onChange={setLateMinutes} max={1440} />
+                  </FormField>
+                  <FormField label="Pause">
+                    <DurationInput label="Pause" value={breakMinutes} onChange={setBreakMinutes} max={1440} />
+                  </FormField>
+                  <FormField label="Heures sup.">
+                    <DurationInput label="Heures sup." value={overtimeMinutes} onChange={setOvertimeMinutes} max={1440} />
+                  </FormField>
+                  <div className="md:col-span-2">
+                    <FormField label="Motif *">
+                      <Textarea
+                        required
+                        rows={3}
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                        placeholder="Raison de la correction…"
+                      />
+                    </FormField>
+                  </div>
                 </div>
-              </div>
-            </FormCard>
-          </form>
+              </FormCard>
+            </form>
 
-          <div>
-            <h3 className="mb-3 text-base font-semibold text-slate-900 dark:text-white">
-              Historique des corrections
-            </h3>
-            <RecordCardList
-              items={overrides}
-              emptyMessage="Aucune correction enregistrée."
-              keyFn={(item) => item.id}
-              renderItem={(item) => (
-                <RecordCard title={formatApiDateTime(item.createdAt)}>
-                  <RecordCardField label="Motif" value={item.reason} />
-                  <RecordCardField label="Responsable" value={item.manager?.email ?? '—'} />
-                </RecordCard>
+            <DetailCard title="Historique des corrections">
+              {overrides.length === 0 ? (
+                <p className="px-4 py-3 text-sm text-slate-500 md:px-5 dark:text-slate-400">
+                  Aucune correction enregistrée.
+                </p>
+              ) : (
+                overrides.map((item) => (
+                  <DetailRow
+                    key={item.id}
+                    label={formatApiDateTime(item.createdAt)}
+                    value={`${item.reason}${item.manager?.email ? ` — ${item.manager.email}` : ''}`}
+                  />
+                ))
               )}
-            />
-          </div>
+            </DetailCard>
+          </DetailColumns>
         </div>
       ) : null}
     </div>

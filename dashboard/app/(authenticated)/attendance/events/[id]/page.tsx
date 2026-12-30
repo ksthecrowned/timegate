@@ -1,5 +1,6 @@
 'use client'
 
+import DetailColumns, { DetailStack } from '@/components/timegate/DetailColumns'
 import RecordHeader from '@/components/timegate/RecordHeader'
 import { attendanceSourceLabel, attendanceTypeLabel, authMethodLabel } from '@/lib/timegate/attendance-labels'
 import { formatApiDateTime } from '@/lib/date-utils'
@@ -107,147 +108,150 @@ export default function AttendanceEventDetailPage() {
               { label: 'Borne', value: event.kiosk?.name },
             ]}
           />
-          <DetailCard title="Détails du pointage">
-            <DetailRow label="Source" value={attendanceSourceLabel(event.source)} />
-            {event.receivedAt && (
-              <DetailRow
-                label="Reçu le"
-                value={formatApiDateTime(event.receivedAt)}
-              />
-            )}
-            {event.rejectReason && (
-              <DetailRow label="Motif de rejet" value={event.rejectReason} />
-            )}
-            <DetailRow
-              label="Confiance"
-              value={
-                event.confidence != null
-                  ? `${Math.round(Number(event.confidence) * 100)} %`
-                  : '—'
-              }
-            />
-          </DetailCard>
-
-          {event.verificationContext && (
-            <DetailCard title="Registre vérifiable">
-              <DetailRow
-                label="Site"
-                value={
-                  event.verificationContext.location
-                    ? `${event.verificationContext.location.name}${
-                        event.verificationContext.location.clientLabel
-                          ? ` (${event.verificationContext.location.clientLabel})`
-                          : ''
-                      }`
-                    : '—'
-                }
-              />
-              <DetailRow
-                label="Canal"
-                value={
-                  event.verificationContext.kiosk
-                    ? `${event.verificationContext.kiosk.name} · ${
-                        event.verificationContext.kiosk.channel === 'client_page'
-                          ? 'Page client'
-                          : 'Borne'
-                      }`
-                    : '—'
-                }
-              />
-              {event.verificationContext.mission ? (
-                <DetailRow label="Mission" value={event.verificationContext.mission.title} />
-              ) : null}
-              <DetailRow
-                label="Affectation"
-                value={
-                  event.verificationContext.assignment
-                    ? event.verificationContext.assignment.id
-                    : '—'
-                }
-              />
-              <DetailRow
-                label="Horaire"
-                value={event.verificationContext.shift?.name ?? '—'}
-              />
-              <DetailRow
-                label="Méthode (contexte)"
-                value={authMethodLabel(event.verificationContext.authMethod)}
-              />
-              <DetailRow
-                label="Appareil"
-                value={
-                  event.verificationContext.device?.trustedDeviceId ?? '—'
-                }
-              />
-              <DetailRow
-                label="GPS"
-                value={
-                  event.verificationContext.gps
-                    ? `${event.verificationContext.gps.latitude}, ${event.verificationContext.gps.longitude}`
-                    : 'Non capturé (prévu plus tard)'
-                }
-              />
-              {(event.verificationContext.flags.wrongSite ||
-                event.verificationContext.flags.lateAbsent) && (
+          <DetailColumns>
+            <DetailStack>
+              <DetailCard title="Détails du pointage">
+                <DetailRow label="Source" value={attendanceSourceLabel(event.source)} />
+                {event.receivedAt && (
+                  <DetailRow
+                    label="Reçu le"
+                    value={formatApiDateTime(event.receivedAt)}
+                  />
+                )}
+                {event.rejectReason && (
+                  <DetailRow label="Motif de rejet" value={event.rejectReason} />
+                )}
                 <DetailRow
-                  label="À vérifier"
-                  value={[
-                    event.verificationContext.flags.wrongSite
-                      ? 'Mauvais site'
-                      : null,
-                    event.verificationContext.flags.lateAbsent
-                      ? 'Retard'
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  label="Confiance"
+                  value={
+                    event.confidence != null
+                      ? `${Math.round(Number(event.confidence) * 100)} %`
+                      : '—'
+                  }
                 />
+              </DetailCard>
+
+              {canReview && (
+                <FormCard title="Revue manuelle">
+                  <FormField label="Motif (obligatoire si rejet)">
+                    <Textarea
+                      rows={3}
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      placeholder="Motif de rejet…"
+                    />
+                  </FormField>
+                  <div className="mt-4 flex gap-2">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void handleReview('ACCEPTED')}
+                      className={primaryBtnClass}
+                    >
+                      Accepter
+                    </button>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void handleReview('REJECTED')}
+                      className={secondaryBtnClass}
+                    >
+                      Rejeter
+                    </button>
+                  </div>
+                </FormCard>
               )}
-            </DetailCard>
-          )}
 
-          {canReview && (
-            <FormCard title="Revue manuelle">
-              <FormField label="Motif (obligatoire si rejet)">
-                <Textarea
-                  rows={3}
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder="Motif de rejet…"
-                />
-              </FormField>
-              <div className="mt-4 flex gap-2">
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => void handleReview('ACCEPTED')}
-                  className={primaryBtnClass}
-                >
-                  Accepter
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => void handleReview('REJECTED')}
-                  className={secondaryBtnClass}
-                >
-                  Rejeter
-                </button>
-              </div>
-            </FormCard>
-          )}
-
-          {reviews.length > 0 && (
-            <DetailCard title="Historique des revues">
-              {reviews.map((review) => (
+              {reviews.length > 0 && (
+                <DetailCard title="Historique des revues">
+                  {reviews.map((review) => (
+                    <DetailRow
+                      key={review.id}
+                      label={formatApiDateTime(review.createdAt)}
+                      value={`${findOption(STATUS_OPTIONS, review.action)?.label ?? review.action}${review.user?.email ? ` — ${review.user.email}` : ''}`}
+                    />
+                  ))}
+                </DetailCard>
+              )}
+            </DetailStack>
+            {event.verificationContext && (
+              <DetailCard title="Registre vérifiable">
                 <DetailRow
-                  key={review.id}
-                  label={formatApiDateTime(review.createdAt)}
-                  value={`${review.action}${review.user?.email ? ` — ${review.user.email}` : ''}`}
+                  label="Site"
+                  value={
+                    event.verificationContext.location
+                      ? `${event.verificationContext.location.name}${
+                          event.verificationContext.location.clientLabel
+                            ? ` (${event.verificationContext.location.clientLabel})`
+                            : ''
+                        }`
+                      : '—'
+                  }
                 />
-              ))}
-            </DetailCard>
-          )}
+                <DetailRow
+                  label="Canal"
+                  value={
+                    event.verificationContext.kiosk
+                      ? `${event.verificationContext.kiosk.name} · ${
+                          event.verificationContext.kiosk.channel === 'client_page'
+                            ? 'Page client'
+                            : 'Borne'
+                        }`
+                      : '—'
+                  }
+                />
+                {event.verificationContext.mission ? (
+                  <DetailRow label="Mission" value={event.verificationContext.mission.title} />
+                ) : null}
+                <DetailRow
+                  label="Affectation"
+                  value={
+                    event.verificationContext.assignment
+                      ? event.verificationContext.assignment.id
+                      : '—'
+                  }
+                />
+                <DetailRow
+                  label="Horaire"
+                  value={event.verificationContext.shift?.name ?? '—'}
+                />
+                <DetailRow
+                  label="Méthode (contexte)"
+                  value={authMethodLabel(event.verificationContext.authMethod)}
+                />
+                <DetailRow
+                  label="Appareil"
+                  value={
+                    event.verificationContext.device?.trustedDeviceId ?? '—'
+                  }
+                />
+                <DetailRow
+                  label="GPS"
+                  value={
+                    event.verificationContext.gps
+                      ? `${event.verificationContext.gps.latitude}, ${event.verificationContext.gps.longitude}`
+                      : 'Non capturé (prévu plus tard)'
+                  }
+                />
+                {(event.verificationContext.flags.wrongSite ||
+                  event.verificationContext.flags.lateAbsent) && (
+                  <DetailRow
+                    label="À vérifier"
+                    value={[
+                      event.verificationContext.flags.wrongSite
+                        ? 'Mauvais site'
+                        : null,
+                      event.verificationContext.flags.lateAbsent
+                        ? 'Retard'
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  />
+                )}
+              </DetailCard>
+            )}
+          </DetailColumns>
         </div>
       ) : null}
     </div>
