@@ -13,8 +13,16 @@ export type TrustedDevice = {
   employee?: { id: string; name: string; email: string | null } | null
 }
 
+/** Demande en attente, avec de quoi décider. Champs absents si l'API est plus ancienne. */
+export type PendingDevice = TrustedDevice & {
+  site?: string | null
+  jobTitle?: string | null
+  currentDevices?: Pick<TrustedDevice, 'id' | 'platform' | 'deviceLabel' | 'lastSeenAt'>[]
+  sharedWith?: { id: string; name: string }[]
+}
+
 export function listPendingTrustedDevices() {
-  return http.get<{ data: TrustedDevice[] }>('/trusted-devices/pending')
+  return http.get<{ data: PendingDevice[] }>('/trusted-devices/pending')
 }
 
 export function listEmployeeTrustedDevices(employeeId: string) {
@@ -35,6 +43,15 @@ export function ensureEmployeePortalUser(employeeId: string) {
   return http.post<{ userId: string; email: string; hasPassword: boolean; created: boolean }>(
     `/employees/${employeeId}/portal-user`,
   )
+}
+
+/** Modèle et système. L'app envoie « Samsung SM-A155F · Android 14 » ; avant, seul le système est connu. */
+export function deviceFacts(d: Pick<TrustedDevice, 'platform' | 'deviceLabel'>): {
+  model: string | null
+  system: string
+} {
+  const [model, system] = (d.deviceLabel ?? '').split(' · ').map((part) => part.trim())
+  return { model: model || null, system: system || platformLabel(d.platform) }
 }
 
 export function platformLabel(platform: string): string {

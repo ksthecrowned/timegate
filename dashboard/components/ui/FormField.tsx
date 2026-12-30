@@ -1,10 +1,10 @@
 'use client'
 
-import ReactSelect, { type Props as ReactSelectProps, type StylesConfig } from 'react-select'
+import ReactSelect, { type Props as ReactSelectProps, type ClassNamesConfig } from 'react-select'
 
 import { SelectSearch, type SelectSearchProps } from '@/components/ui/SelectSearch'
 
-import { useContext } from 'react'
+import { useContext, useId } from 'react'
 
 import { DialogContainer } from '@/components/ui/dialog-container'
 
@@ -22,115 +22,37 @@ export type { SelectSearchProps }
 
 
 
-function buildMultiSelectStyles(error?: boolean): StylesConfig<SelectOption, true> {
-
+/** Mêmes couleurs que SelectSearch, en clair comme en sombre. */
+function multiSelectClassNames(error?: boolean): ClassNamesConfig<SelectOption, true> {
+  const border = error ? 'border-red-400' : 'border-slate-200 dark:border-border-dark'
+  const message = () => 'py-2 px-4 text-sm text-slate-500 dark:text-slate-400'
   return {
-
-    control: (base, state) => ({
-
-      ...base,
-
-      minHeight: '46px',
-
-      borderRadius: '0.5rem',
-
-      borderColor: error ? '#f87171' : state.isFocused ? 'var(--color-primary, #1273eb)' : '#e5e7eb',
-
-      boxShadow: state.isFocused
-
-        ? `0 0 0 2px ${error ? '#f87171' : 'rgb(18 115 235 / 0.2)'}`
-
-        : 'none',
-
-      backgroundColor: 'white',
-
-      fontSize: '0.875rem',
-
-      paddingLeft: '0.25rem',
-
-      '&:hover': {
-
-        borderColor: error ? '#f87171' : 'var(--color-primary, #1273eb)',
-
-      },
-
-    }),
-
-    menu: (base) => ({
-
-      ...base,
-
-      borderRadius: '0.5rem',
-
-      border: '1px solid #e5e7eb',
-
-      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-
-      zIndex: 60,
-
-    }),
-
-    option: (base, state) => ({
-
-      ...base,
-
-      fontSize: '0.875rem',
-
-      backgroundColor: state.isFocused ? '#f3f4f6' : 'white',
-
-      color: '#374151',
-
-      cursor: 'pointer',
-
-      borderRadius: '0.5rem',
-
-    }),
-
-    multiValue: (base) => ({
-
-      ...base,
-
-      backgroundColor: '#eef5ff',
-
-      borderRadius: '9999px',
-
-      border: '1px solid #cfe4ff',
-
-    }),
-
-    multiValueLabel: (base) => ({
-
-      ...base,
-
-      color: '#1273eb',
-
-      fontSize: '0.75rem',
-
-      fontWeight: 600,
-
-      paddingLeft: '0.5rem',
-
-    }),
-
-    multiValueRemove: (base) => ({
-
-      ...base,
-
-      color: '#1273eb',
-
-      borderRadius: '9999px',
-
-      ':hover': { backgroundColor: '#1273eb', color: 'white' },
-
-    }),
-
-    indicatorSeparator: () => ({ display: 'none' }),
-
+    control: ({ isFocused, isDisabled }) =>
+      `min-h-[46px] rounded-lg border bg-surface px-3 py-1.5 text-sm dark:bg-surface-dark ${border} ${
+        isFocused ? 'ring-2 ring-primary dark:ring-1 dark:ring-neutral-600' : ''
+      } ${isDisabled ? 'opacity-50' : ''}`,
+    valueContainer: () => 'gap-1.5',
+    input: () => 'text-slate-800 dark:text-slate-200',
+    placeholder: () => 'text-slate-500 dark:text-slate-400',
+    multiValue: () =>
+      'items-center rounded-full border border-primary/25 bg-primary/10 dark:border-primary/50 dark:bg-primary/25',
+    multiValueLabel: () => 'py-0.5 pl-2.5 pr-1 text-xs font-semibold text-primary dark:text-blue-100',
+    multiValueRemove: () =>
+      'rounded-full px-1 text-primary hover:bg-primary hover:text-white dark:text-blue-100',
+    indicatorsContainer: () => 'gap-1 self-center',
+    clearIndicator: () => 'cursor-pointer text-slate-400 hover:text-primary dark:hover:text-slate-200',
+    dropdownIndicator: () => 'cursor-pointer text-slate-500 dark:text-slate-400',
+    menu: () =>
+      'my-2 rounded-lg border text-sm border-slate-200 bg-surface-card shadow-lg dark:border-border-dark dark:bg-surface-card-dark',
+    menuList: () => 'p-1',
+    option: ({ isFocused }) =>
+      `cursor-pointer rounded-lg px-4 py-2 text-slate-800 dark:text-slate-200 ${
+        isFocused ? 'bg-slate-100 dark:bg-border-dark' : ''
+      }`,
+    loadingMessage: message,
+    noOptionsMessage: message,
   }
-
 }
-
-
 
 interface MultiSelectProps extends Omit<ReactSelectProps<SelectOption, true>, 'isMulti' | 'options'> {
 
@@ -162,13 +84,14 @@ export function MultiSelect({
 
 }: MultiSelectProps) {
 
+  const fallbackId = useId()
   const dialog = useContext(DialogContainer)
 
   return (
 
     <ReactSelect<SelectOption, true>
 
-      instanceId={instanceId}
+      instanceId={instanceId ?? fallbackId}
 
       isMulti
 
@@ -186,7 +109,11 @@ export function MultiSelect({
 
       noOptionsMessage={() => 'Aucun résultat'}
 
-      styles={buildMultiSelectStyles(error)}
+      unstyled
+
+      classNames={multiSelectClassNames(error)}
+
+      styles={{ menuPortal: (base) => ({ ...base, zIndex: 9999 }) }}
 
       classNamePrefix="rs"
 

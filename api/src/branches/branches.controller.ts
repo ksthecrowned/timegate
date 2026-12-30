@@ -30,7 +30,7 @@ export class BranchesController {
   findAll(@Query() query: PaginationQueryDto, @CurrentUser() user: JwtUser) {
     const companyId =
       user.role === PLATFORM_ADMIN ? undefined : user.companyId ?? undefined;
-    return this.branches.findAll(query, companyId);
+    return this.branches.findAll(query, companyId, user);
   }
 
   @Get(':id')

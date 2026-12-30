@@ -28,6 +28,9 @@ import { PlanningService } from '../../dist/planning/planning.service.js'
 import { PayrollRunsService } from '../../dist/payroll-runs/payroll-runs.service.js'
 import { BranchesService } from '../../dist/branches/branches.service.js'
 import { LocationsService } from '../../dist/locations/locations.service.js'
+import { KiosksService } from '../../dist/kiosks/kiosks.service.js'
+import { SearchService } from '../../dist/search/search.service.js'
+import { ShiftSwapsService } from '../../dist/shift-swaps/shift-swaps.service.js'
 import { TrustedDevicesService } from '../../dist/trusted-devices/trusted-devices.service.js'
 import { AuthService } from '../../dist/auth/auth.service.js'
 import { InvitationsService } from '../../dist/auth/invitations.service.js'
@@ -807,6 +810,9 @@ await group('Téléphones et périmètre du responsable', async () => {
   devices.managerScope.capabilities = { hasCapability: async () => true }
   const seen = async (who: unknown) => (await devices.listPending(who)).data.map((d: any) => d.id).filter((id: string) => [a.id, b.id].includes(id)).length
   check('L’administrateur voit les deux demandes, le responsable celle de son site', [await seen(boss), await seen(manager)], [2, 1])
+  await db.timeGateTrustedDevice.create({ data: { id: `T-TDV-${uid()}`, userId: b.second.userId, deviceInstallId: a.second.deviceInstallId, platform: 'ANDROID', status: 'REVOKED' } })
+  const detail = async (who: unknown) => { const d = (await devices.listPending(who)).data.find((x: any) => x.id === a.id); return [d.site, d.currentDevices.length, d.sharedDevice, d.sharedWith.map((x: any) => x.id)] }
+  check('Demande : site, téléphone déjà autorisé, et partage nommé dans la limite de ses sites', [await detail(boss), await detail(manager)], [['Site du responsable', 1, true, [other.id]], ['Site du responsable', 1, true, []]])
   const code = (p: Promise<unknown>) => p.then(() => 200, (x: any) => x.getStatus())
   check('Responsable : ni décision, ni accès créé hors de ses sites', [await code(devices.updateStatus(other.id, b.id, manager, 'TRUSTED')), await code(devices.ensurePortalUser(other.id, manager)), await code(devices.updateStatus(mine.id, a.id, manager, 'REVOKED'))], [404, 404, 200])
   check('Décision prise : l’alerte est close pour tous, l’autre reste', [(await alerts(a.id, true)).length, (await alerts(b.id, true)).length > 0], [0, true])
@@ -816,6 +822,27 @@ await group('Téléphones et périmètre du responsable', async () => {
   await Promise.all([devices.updateStatus(mine.id, a.id, manager, 'REVOKED'), devices.updateStatus(mine.id, a.id, boss, 'REVOKED')])
   const heard = await db.timeGateNotification.findMany({ where: { type: 'DEVICE_DECISION', userId: a.second.userId }, orderBy: { createdAt: 'asc' } })
   check('L’employé est prévenu de chaque décision, une seule fois', heard.map((n) => n.title), ['Téléphone refusé', 'Téléphone approuvé', 'Téléphone bloqué'])
+  const all = { limit: 100, resolvedBranchId: () => undefined } as any
+  const ids = async (p: Promise<any>) => (await p).data.map((x: any) => x.id)
+  const elsewhere = await app.get(BranchesService).create({ name: 'Autre site du test', address: 'Rue 4' } as never, company.id)
+  const bornes = [site, elsewhere].map((s) => ({ id: `T-KSK-${uid()}`, kioskName: `Borne du test ${uid()}`, companyId: company.id, branchId: s.id, locationId: s.locationId }))
+  await db.timeGateKiosk.createMany({ data: bornes as never })
+  const kiosks = app.get(KiosksService)
+  check('Responsable d’un site : ne liste que son site et ses bornes', [await ids(app.get(BranchesService).findAll(all, company.id, manager as never)), await ids(app.get(LocationsService).findAll(all, manager as never)), await ids(kiosks.findAll(all, manager as never))], [[site.id], [site.locationId], [bornes[0].id]])
+  check('Administrateur : voit toujours les deux sites', (await ids(app.get(BranchesService).findAll(all, company.id, boss as never))).filter((id: string) => [site.id, elsewhere.id].includes(id)).length, 2)
+  const found = async (who: unknown) => { const r = (await app.get(SearchService).search({ q: 'du test', limit: 20 } as never, who as never)).results; return [r.branches.some((x) => x.id === elsewhere.id), r.kiosks.some((x) => x.id === bornes[1].id)] }
+  check('Recherche globale : autres sites et bornes cachés au responsable', [await found(boss), await found(manager)], [[true, true], [false, false]])
+  check('Adresse directe d’un autre site ou de sa borne : introuvable', [await code(app.get(BranchesService).findOne(elsewhere.id, manager as never)), await code(app.get(LocationsService).findOne(elsewhere.locationId!, manager as never)), await code(kiosks.findOne(bornes[1].id, manager as never)), await code(app.get(BranchesService).findOne(site.id, manager as never))], [404, 404, 404, 200])
+  const slots = [mine, other].map((e) => ({ id: `T-SASN-${uid()}`, employeeId: e.id, shiftTypeId: day.id, companyId: company.id, startDate: new Date('2031-01-06'), endDate: new Date('2031-01-07') }))
+  await db.shiftAssignment.createMany({ data: slots as never })
+  const swaps = [mine, other].map((e) => ({ id: `T-SSWP-${uid()}`, companyId: company.id, requesterEmployeeId: e.id, swapDate: new Date('2031-01-06') }))
+  await db.timeGateShiftSwapRequest.createMany({ data: swaps as never })
+  const claims = [mine, other].map((e) => ({ id: `T-PCL-${uid()}`, companyId: company.id, employeeId: e.id, workDate: new Date('2026-01-06'), type: 'OTHER', reason: 'Test', status: 'OPEN' }))
+  await db.timeGatePunchClaim.createMany({ data: claims as never })
+  const mineOnly = async (p: Promise<any>, pair: { id: string }[]) => { const got = await ids(p); return pair.map((x) => got.includes(x.id)) }
+  const [asn, swp, pcl] = [app.get(ShiftAssignmentsService), app.get(ShiftSwapsService), app.get(PunchClaimsService)]
+  check('Affectations, échanges et corrections : ceux de son site seulement', [await mineOnly(asn.findAll(all, manager as never), slots), await mineOnly(swp.findAll(all, manager as never), swaps), await mineOnly(pcl.findAll(all, manager as never), claims)], [[true, false], [true, false], [true, false]])
+  check('Affectation, échange et correction d’un autre site : aucune action possible', [await code(asn.remove(slots[1].id, manager as never)), await code(asn.close(slots[1].id, {} as never, manager as never)), await code(swp.review(swaps[1].id, { status: 'REJECTED' } as never, manager as never)), await code(pcl.review(claims[1].id, { status: 'REJECTED', reviewNote: 'non' } as never, manager as never)), await code(asn.remove(slots[0].id, manager as never))], [404, 404, 404, 404, 200])
   devices.managerScope.capabilities = scope
   const listed = (await app.get(AuthService).listUsers(boss as never)).find((u) => u.employee?.id === mine.id)
   check('Liste des utilisateurs : le site de l’employé est indiqué', listed?.employee?.site, 'Site du responsable')

@@ -248,17 +248,19 @@ export default function InboxApprovalsPanel() {
           </>
         ) : null}
 
-        <div className="min-w-48 flex-1 sm:max-w-xs">
-          <SelectSearch
-            instanceId="inbox-branch"
-            variant="toolbar"
-            options={branchOptions}
-            value={findOption(branchOptions, branchId) ?? ALL_BRANCHES_OPTION}
-            onChange={(opt) => changeBranch(opt?.value ?? '')}
-            placeholder="Tous les sites"
-            isClearable={Boolean(branchId)}
-          />
-        </div>
+        {branchOptions.length > 2 || branchId ? (
+          <div className="min-w-48 flex-1 sm:max-w-xs">
+            <SelectSearch
+              instanceId="inbox-branch"
+              variant="toolbar"
+              options={branchOptions}
+              value={findOption(branchOptions, branchId) ?? ALL_BRANCHES_OPTION}
+              onChange={(opt) => changeBranch(opt?.value ?? '')}
+              placeholder="Tous les sites"
+              isClearable={Boolean(branchId)}
+            />
+          </div>
+        ) : null}
 
         <button
           type="button"

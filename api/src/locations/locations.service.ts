@@ -7,6 +7,7 @@ import {
 import { Prisma, TimeGateLocationType } from '@prisma/client';
 import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
 import { JwtUser } from '../common/decorators/current-user.decorator';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { generateDocId } from '../common/utils/doc-id.util';
 import { AuditTrailService } from '../audit/audit-trail.service';
@@ -21,6 +22,7 @@ export class LocationsService {
     private readonly prisma: PrismaService,
     private readonly quotas: SubscriptionQuotaService,
     private readonly audit: AuditTrailService,
+    private readonly managerScope: ManagerScopeService,
   ) {}
 
   async create(dto: CreateLocationDto, companyId: string) {
@@ -97,7 +99,9 @@ export class LocationsService {
   async findAll(query: LocationQueryDto, user: JwtUser) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
+    const scope = await this.managerScope.locationFilter(user);
     const where: Prisma.TimeGateLocationWhereInput = {
+      ...(scope ? { AND: [scope] } : {}),
       ...(user.role === PLATFORM_ADMIN ? {} : { companyId: user.companyId ?? undefined }),
       ...(query.type ? { type: query.type } : {}),
       ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
@@ -119,7 +123,8 @@ export class LocationsService {
   }
 
   async findOne(id: string, user: JwtUser) {
-    const row = await this.prisma.timeGateLocation.findUnique({ where: { id } });
+    const scope = await this.managerScope.locationFilter(user);
+    const row = await this.prisma.timeGateLocation.findFirst({ where: { AND: [{ id }, scope ?? {}] } });
     if (!row) throw new NotFoundException('Site introuvable');
     this.assertCompanyAccess(user, row.companyId);
     return this.toApiShape(row);

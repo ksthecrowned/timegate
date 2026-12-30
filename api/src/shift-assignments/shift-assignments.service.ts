@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Prisma } from '@prisma/client';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { generateDocId } from '../common/utils/doc-id.util';
 import { employeeSummarySelect, toEmployeeSummary } from '../common/utils/employee-summary.util';
@@ -29,6 +30,7 @@ export class ShiftAssignmentsService {
   constructor(
     private prisma: PrismaService,
     private auditTrail: AuditTrailService,
+    private managerScope: ManagerScopeService,
   ) {}
 
   async create(dto: CreateShiftAssignmentDto, user: JwtUser) {
@@ -38,6 +40,7 @@ export class ShiftAssignmentsService {
     });
     if (!employee) throw new NotFoundException('Employé introuvable');
     this.assertCompanyAccess(user, employee.companyId);
+    await this.managerScope.assertEmployee(user, employee.id);
 
     const shiftType = await this.prisma.shiftType.findUnique({ where: { id: dto.shiftTypeId } });
     if (!shiftType) throw new NotFoundException('Horaire introuvable');
@@ -132,7 +135,9 @@ export class ShiftAssignmentsService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
 
+    const scope = await this.managerScope.employeeFilter(user);
     const where: Prisma.ShiftAssignmentWhereInput = {
+      ...(scope ? { AND: [{ employee: scope }] } : {}),
       ...(user.role === PLATFORM_ADMIN ? {} : { companyId: user.companyId }),
       ...(query.employeeId ? { employeeId: query.employeeId } : {}),
       ...(query.shiftTypeId ? { shiftTypeId: query.shiftTypeId } : {}),
@@ -179,6 +184,7 @@ export class ShiftAssignmentsService {
     });
     if (!row) throw new NotFoundException('Affectation introuvable');
     this.assertCompanyAccess(user, row.companyId);
+    await this.managerScope.assertEmployee(user, row.employeeId);
     return this.toApiShape(row);
   }
 
@@ -186,6 +192,7 @@ export class ShiftAssignmentsService {
     const current = await this.prisma.shiftAssignment.findUnique({ where: { id } });
     if (!current) throw new NotFoundException('Affectation introuvable');
     this.assertCompanyAccess(user, current.companyId);
+    await this.managerScope.assertEmployee(user, current.employeeId);
 
     if (dto.employeeId) {
       const employee = await this.prisma.employee.findUnique({
@@ -194,6 +201,7 @@ export class ShiftAssignmentsService {
       });
       if (!employee) throw new NotFoundException('Employé introuvable');
       this.assertCompanyAccess(user, employee.companyId);
+      await this.managerScope.assertEmployee(user, employee.id);
     }
     if (dto.shiftTypeId) {
       const shiftType = await this.prisma.shiftType.findUnique({ where: { id: dto.shiftTypeId } });
@@ -261,6 +269,7 @@ export class ShiftAssignmentsService {
     });
     if (!current) throw new NotFoundException('Affectation introuvable');
     this.assertCompanyAccess(user, current.companyId);
+    await this.managerScope.assertEmployee(user, current.employeeId);
     if (!current.companyId) {
       throw new BadRequestException('Affectation sans société');
     }

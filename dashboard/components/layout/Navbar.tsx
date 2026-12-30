@@ -3,7 +3,9 @@
 import CopilotNavButton from '@/components/ai/CopilotNavButton'
 import OrgLogo from '@/components/brand/OrgLogo'
 import GlobalSearchBox from '@/components/layout/GlobalSearchBox'
+import ManagedSiteChip from '@/components/layout/ManagedSiteChip'
 import NotificationBell from '@/components/layout/NotificationBell'
+import QuickAddMenu from '@/components/layout/QuickAddMenu'
 import { navTitleForPath } from '@/lib/navigation'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -31,22 +33,14 @@ export default function Navbar() {
           <GlobalSearchBox />
 
           {/* Right section */}
-          <div className="flex shrink-0 items-center justify-end gap-x-1 md:w-full md:shrink md:justify-between md:gap-x-3">
-
-            {/* Greeting */}
-            <div className="hidden md:block">
-              {/* <h1 className="tracking-wider">
-                {getGreeting()},{' '}
-                <span className="font-semibold uppercase">
-                  {roleLabel}
-                </span>
-              </h1> */}
-            </div>
+          <div className="flex shrink-0 items-center justify-end gap-x-1 md:w-full md:shrink md:gap-x-3">
 
             {/* Actions */}
             <div className="flex flex-row items-center justify-end gap-1 gap-x-2">
 
-              {/* <StartTourButton variant="navbar" /> */}
+              <ManagedSiteChip />
+
+              <QuickAddMenu />
 
               <CopilotNavButton />
 
@@ -55,10 +49,11 @@ export default function Navbar() {
               {/* Dark mode — mode sombre */}
               <button
                 type="button"
-                className="hs-dark-mode hs-dark-mode-active:hidden inline-flex items-center gap-x-2 py-2 px-3 bg-black/10 dark:bg-white/10 rounded-full text-sm text-black dark:text-white hover:bg-black/20 dark:hover:bg-white/20 focus:outline-none focus:bg-black/20 dark:focus:bg-white/20"
+                className="hs-dark-mode hs-dark-mode-active:hidden inline-flex items-center gap-x-2 p-2.5 rounded-full text-sm text-black dark:text-white hover:bg-black/10 dark:hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 data-hs-theme-click-value="dark"
+                aria-label="Passer en mode sombre"
               >
-                <svg className="shrink-0 size-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg className="shrink-0 size-5" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
                 </svg>
               </button>
@@ -66,10 +61,11 @@ export default function Navbar() {
               {/* Dark mode — mode clair */}
               <button
                 type="button"
-                className="hs-dark-mode hs-dark-mode-active:inline-flex hidden items-center gap-x-2 py-2 px-3 bg-black/10 dark:bg-white/10 rounded-full text-sm text-black dark:text-white hover:bg-black/20 dark:hover:bg-white/20 focus:outline-none focus:bg-black/20 dark:focus:bg-white/20"
+                className="hs-dark-mode hs-dark-mode-active:inline-flex hidden items-center gap-x-2 p-2.5 rounded-full text-sm text-black dark:text-white hover:bg-black/10 dark:hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 data-hs-theme-click-value="light"
+                aria-label="Passer en mode clair"
               >
-                <svg className="shrink-0 size-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg className="shrink-0 size-5" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="12" cy="12" r="4" />
                   <path d="M12 2v2" />
                   <path d="M12 20v2" />

@@ -202,12 +202,13 @@ export class TrustedDevicesService {
   }
 
   async listPending(user: JwtUser) {
+    const managed = await this.managedEmployees(user);
     const rows = await this.prisma.timeGateTrustedDevice.findMany({
       where: {
         status: TimeGateTrustedDeviceStatus.PENDING,
         user: {
           timeGateRole: TimeGateUserRole.EMPLOYEE,
-          employee: await this.managedEmployees(user),
+          employee: managed,
         },
       },
       orderBy: { createdAt: 'desc' },
@@ -221,6 +222,8 @@ export class TrustedDevicesService {
                 firstName: true,
                 lastName: true,
                 employeeName: true,
+                branch: { select: { branchName: true } },
+                designation: { select: { designationName: true } },
               },
             },
           },
@@ -239,8 +242,44 @@ export class TrustedDevicesService {
     );
     const sharedMap = new Map(sharedCounts.map((s) => [s.installId, s.count > 1]));
 
+    const [trusted, sharedRows] = await Promise.all([
+      this.prisma.timeGateTrustedDevice.findMany({
+        where: {
+          status: TimeGateTrustedDeviceStatus.TRUSTED,
+          userId: { in: rows.map((r) => r.userId) },
+        },
+        orderBy: { lastSeenAt: 'desc' },
+      }),
+      // Noms limités aux employés que cet utilisateur gère : le téléphone peut servir ailleurs.
+      this.prisma.timeGateTrustedDevice.findMany({
+        where: { deviceInstallId: { in: installIds }, user: { employee: managed } },
+        select: {
+          userId: true,
+          deviceInstallId: true,
+          user: { select: { employee: { select: { id: true, employeeName: true } } } },
+        },
+      }),
+    ]);
+
     return {
-      data: rows.map((row) => this.toApiShape(row, sharedMap.get(row.deviceInstallId) ?? false)),
+      data: rows.map((row) => ({
+        ...this.toApiShape(row, sharedMap.get(row.deviceInstallId) ?? false),
+        site: row.user.employee?.branch?.branchName ?? null,
+        jobTitle: row.user.employee?.designation?.designationName ?? null,
+        currentDevices: trusted
+          .filter((d) => d.userId === row.userId)
+          .map((d) => ({
+            id: d.id,
+            platform: d.platform,
+            deviceLabel: d.deviceLabel,
+            lastSeenAt: d.lastSeenAt.toISOString(),
+          })),
+        sharedWith: sharedRows.flatMap((d) =>
+          d.deviceInstallId === row.deviceInstallId && d.userId !== row.userId && d.user.employee
+            ? [{ id: d.user.employee.id, name: d.user.employee.employeeName }]
+            : [],
+        ),
+      })),
     };
   }
 

@@ -16,6 +16,7 @@ import {
   TimeGateUserRole,
 } from '@prisma/client';
 import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { generateDocId } from '../common/utils/doc-id.util';
@@ -47,6 +48,7 @@ export class PunchClaimsService {
     private readonly punchWindows: PunchWindowService,
     private readonly timesheets: TimesheetsService,
     private readonly attendanceDays: AttendanceDaysService,
+    private readonly managerScope: ManagerScopeService,
   ) {}
 
   async findAll(query: FindPunchClaimsQueryDto, user: JwtUser) {
@@ -54,7 +56,9 @@ export class PunchClaimsService {
     const limit = query.limit ?? 20;
     const companyId = this.resolveCompanyFilter(user);
 
+    const scope = await this.managerScope.employeeFilter(user);
     const where: Prisma.TimeGatePunchClaimWhereInput = {
+      ...(scope ? { AND: [{ employee: scope }] } : {}),
       ...(companyId ? { companyId } : {}),
       ...(query.employeeId ? { employeeId: query.employeeId } : {}),
       ...(query.status ? { status: query.status } : {}),
@@ -99,6 +103,7 @@ export class PunchClaimsService {
     });
     if (!row) throw new NotFoundException('Réclamation introuvable');
     this.assertCompanyAccess(user, row.companyId);
+    await this.managerScope.assertEmployee(user, row.employeeId);
     if (user.role === TimeGateUserRole.EMPLOYEE && user.employeeId !== row.employeeId) {
       throw new ForbiddenException('Accès refusé');
     }
@@ -176,6 +181,7 @@ export class PunchClaimsService {
     const row = await this.prisma.timeGatePunchClaim.findUnique({ where: { id } });
     if (!row) throw new NotFoundException('Réclamation introuvable');
     this.assertCompanyAccess(user, row.companyId);
+    await this.managerScope.assertEmployee(user, row.employeeId);
 
     if (row.status !== TimeGatePunchClaimStatus.OPEN) {
       throw new BadRequestException('Cette réclamation a déjà été traitée');

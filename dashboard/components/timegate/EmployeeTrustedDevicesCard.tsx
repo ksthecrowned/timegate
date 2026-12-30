@@ -3,6 +3,7 @@
 import { formatApiDateTime } from '@/lib/date-utils'
 import { useCallback, useEffect, useState } from 'react'
 import {
+  deviceFacts,
   listEmployeeTrustedDevices,
   platformLabel,
   updateTrustedDeviceStatus,
@@ -113,7 +114,7 @@ export default function EmployeeTrustedDevicesCard({
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-medium text-gray-900 dark:text-white">
-                      {d.deviceLabel ?? platformLabel(d.platform)}
+                      {deviceFacts(d).model ?? platformLabel(d.platform)}
                     </p>
                     <StatusBadge status={d.status} />
                     {d.sharedDevice ? (
@@ -123,7 +124,7 @@ export default function EmployeeTrustedDevicesCard({
                     ) : null}
                   </div>
                   <p className="text-xs text-gray-500 dark:text-neutral-400">
-                    {platformLabel(d.platform)}
+                    {deviceFacts(d).model ? deviceFacts(d).system : 'Modèle inconnu'}
                     {d.status === 'TRUSTED' && d.trustedAt ? ` · approuvé le ${formatApiDateTime(d.trustedAt)}` : null}
                     {` · dernière connexion le ${formatApiDateTime(d.lastSeenAt)}`}
                   </p>

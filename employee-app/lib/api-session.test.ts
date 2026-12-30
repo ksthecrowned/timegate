@@ -11,6 +11,7 @@ mock.module('expo-secure-store', () => ({
 }));
 mock.module('expo-constants', () => ({ default: { expoConfig: null } }));
 mock.module('react-native', () => ({ NativeModules: {}, Platform: { OS: 'android' } }));
+mock.module('expo-device', () => ({ brand: null, modelName: null, osName: null, osVersion: null }));
 mock.module('./push', () => ({ getPushPlatform: () => 'ANDROID' }));
 (globalThis as { __DEV__?: boolean }).__DEV__ = false;
 

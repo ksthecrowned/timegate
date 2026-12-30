@@ -17,7 +17,12 @@ export class SearchService {
     const companyId = user.role === 'PLATFORM_ADMIN' ? undefined : user.companyId ?? undefined;
     const contains = { contains: q, mode: 'insensitive' as const };
 
-    const scopedEmployee = await this.managerScope.employeeFilter(user);
+    const [scopedEmployee, scopedBranch, scopedLocation, scopedKiosk] = await Promise.all([
+      this.managerScope.employeeFilter(user),
+      this.managerScope.branchFilter(user),
+      this.managerScope.locationFilter(user),
+      this.managerScope.kioskFilter(user),
+    ]);
     const employeeWhere = {
       ...(companyId ? { companyId } : {}),
       ...(scopedEmployee ? { AND: [scopedEmployee] } : {}),
@@ -39,6 +44,7 @@ export class SearchService {
       this.prisma.branch.findMany({
         where: {
           ...(companyId ? { companyId } : {}),
+          ...(scopedBranch ? { AND: [scopedBranch] } : {}),
           OR: [{ branchName: contains }, { address: contains }],
         },
         take: limit,
@@ -66,6 +72,7 @@ export class SearchService {
       this.prisma.timeGateKiosk.findMany({
         where: {
           ...(companyId ? { companyId } : {}),
+          ...(scopedKiosk ? { AND: [scopedKiosk] } : {}),
           kioskName: contains,
         },
         take: limit,
@@ -76,6 +83,7 @@ export class SearchService {
       this.prisma.timeGateLocation.findMany({
         where: {
           ...(companyId ? { companyId } : {}),
+          ...(scopedLocation ? { AND: [scopedLocation] } : {}),
           branchId: null,
           OR: [{ name: contains }, { address: contains }, { clientLabel: contains }],
         },

@@ -195,17 +195,19 @@ export default function ManagerLeavesCalendarPage() {
             </button>
           </div>
 
-          <div className="min-w-48 flex-1 sm:max-w-xs">
-            <SelectSearch
-              instanceId="manager-leaves-branch"
-              variant="toolbar"
-              options={branchOptions}
-              value={findOption(branchOptions, branchId)}
-              onChange={(opt) => setBranchId(opt?.value ?? '')}
-              placeholder="Tous les sites"
-              isClearable={Boolean(branchId)}
-            />
-          </div>
+          {branchOptions.length > 1 || branchId ? (
+            <div className="min-w-48 flex-1 sm:max-w-xs">
+              <SelectSearch
+                instanceId="manager-leaves-branch"
+                variant="toolbar"
+                options={branchOptions}
+                value={findOption(branchOptions, branchId)}
+                onChange={(opt) => setBranchId(opt?.value ?? '')}
+                placeholder="Tous les sites"
+                isClearable={Boolean(branchId)}
+              />
+            </div>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-4 py-2.5 dark:border-border-dark">

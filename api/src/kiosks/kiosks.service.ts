@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { KioskStatus, TimeGateUserRole } from '@prisma/client';
 import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { generateDocId } from '../common/utils/doc-id.util';
 import { JwtUser } from '../common/decorators/current-user.decorator';
@@ -18,6 +19,7 @@ export class KiosksService {
     private prisma: PrismaService,
     private readonly subscriptionQuota: SubscriptionQuotaService,
     private readonly realtime: KioskRealtimeService,
+    private readonly managerScope: ManagerScopeService,
   ) {}
 
   async create(dto: CreateKioskDto, user: JwtUser) {
@@ -79,7 +81,9 @@ export class KiosksService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const branchId = query.resolvedBranchId();
+    const scope = await this.managerScope.kioskFilter(user);
     const where = {
+      ...(scope ? { AND: [scope] } : {}),
       ...(this.resolveCompanyFilter(user) ? { companyId: this.resolveCompanyFilter(user) } : {}),
       ...(branchId ? { branchId } : {}),
       ...(query.status ? { status: query.status } : {}),
@@ -112,8 +116,9 @@ export class KiosksService {
   }
 
   async findOne(id: string, user?: JwtUser) {
-    const kiosk = await this.prisma.timeGateKiosk.findUnique({
-      where: { id },
+    const scope = await this.managerScope.kioskFilter(user);
+    const kiosk = await this.prisma.timeGateKiosk.findFirst({
+      where: { AND: [{ id }, scope ?? {}] },
       include: { branch: true, shiftLocation: { select: { id: true, locationName: true } } },
     });
     if (!kiosk) {

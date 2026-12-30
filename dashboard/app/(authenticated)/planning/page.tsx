@@ -217,17 +217,19 @@ export default function PlanningPage() {
 
           <div className="ms-auto flex w-full flex-wrap items-center gap-3 sm:w-auto">
             <ListSearch list={list} placeholder="Rechercher un employé" className="sm:w-56" />
-            <div className="min-w-44 flex-1">
-              <SelectSearch
-                instanceId="planning-branch"
-                variant="toolbar"
-                options={branchOptions}
-                value={findOption(branchOptions, branchId)}
-                onChange={(opt) => setBranchId(opt?.value ?? '')}
-                placeholder="Tous les sites"
-                isClearable={Boolean(branchId)}
-              />
-            </div>
+            {branchOptions.length > 1 || branchId ? (
+              <div className="min-w-44 flex-1">
+                <SelectSearch
+                  instanceId="planning-branch"
+                  variant="toolbar"
+                  options={branchOptions}
+                  value={findOption(branchOptions, branchId)}
+                  onChange={(opt) => setBranchId(opt?.value ?? '')}
+                  placeholder="Tous les sites"
+                  isClearable={Boolean(branchId)}
+                />
+              </div>
+            ) : null}
             <div className="hidden rounded-lg bg-slate-100 p-1 md:flex dark:bg-white/10" role="group" aria-label="Affichage">
               {(['week', 'month'] as const).map((key) => (
                 <button

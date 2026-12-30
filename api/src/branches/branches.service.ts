@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { Prisma } from '@prisma/client';
 import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
 import { JwtUser } from '../common/decorators/current-user.decorator';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { generateDocId } from '../common/utils/doc-id.util';
@@ -16,6 +17,7 @@ export class BranchesService {
     private prisma: PrismaService,
     private readonly locations: LocationsService,
     private readonly quotas: SubscriptionQuotaService,
+    private readonly managerScope: ManagerScopeService,
   ) {}
 
   async create(dto: CreateBranchDto, companyId: string) {
@@ -38,12 +40,14 @@ export class BranchesService {
     return this.toApiShape(branch, location.id);
   }
 
-  async findAll(query: PaginationQueryDto, companyId?: string) {
+  async findAll(query: PaginationQueryDto, companyId?: string, user?: JwtUser) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const branchId = query.resolvedBranchId();
-    const where = {
+    const scope = await this.managerScope.branchFilter(user);
+    const where: Prisma.BranchWhereInput = {
       ...(companyId ? { companyId } : {}),
+      ...(scope ? { AND: [scope] } : {}),
       ...(branchId ? { id: branchId } : {}),
       ...(query.from || query.to
         ? {
@@ -74,8 +78,9 @@ export class BranchesService {
   }
 
   async findOne(id: string, user?: JwtUser) {
-    const branch = await this.prisma.branch.findUnique({
-      where: { id },
+    const scope = await this.managerScope.branchFilter(user);
+    const branch = await this.prisma.branch.findFirst({
+      where: { AND: [{ id }, scope ?? {}] },
       include: {
         ...this.branchIncludes(),
         punchLocation: { select: { id: true } },

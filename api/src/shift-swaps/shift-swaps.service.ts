@@ -11,6 +11,7 @@ import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { generateDocId } from '../common/utils/doc-id.util';
 import { employeeSummarySelect, toEmployeeSummary } from '../common/utils/employee-summary.util';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateShiftSwapDto } from './dto/create-shift-swap.dto';
 import { ReviewShiftSwapDto } from './dto/review-shift-swap.dto';
@@ -29,7 +30,10 @@ type AssignmentRow = {
 
 @Injectable()
 export class ShiftSwapsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private managerScope: ManagerScopeService,
+  ) {}
 
   async create(dto: CreateShiftSwapDto, user: JwtUser) {
     const companyId = this.requireCompanyId(user);
@@ -40,6 +44,7 @@ export class ShiftSwapsService {
     if (!requester || requester.companyId !== companyId) {
       throw new NotFoundException('Employé introuvable');
     }
+    await this.managerScope.assertEmployee(user, requester.id);
 
     if (dto.targetEmployeeId) {
       const target = await this.prisma.employee.findUnique({
@@ -88,7 +93,10 @@ export class ShiftSwapsService {
     const limit = query.limit ?? 20;
     const companyId = this.resolveCompanyFilter(user);
 
+    const scope = await this.managerScope.employeeFilter(user);
     const where: Prisma.TimeGateShiftSwapRequestWhereInput = {
+      // Un échange entre deux sites concerne les deux responsables.
+      ...(scope ? { AND: [{ OR: [{ requester: scope }, { target: scope }] }] } : {}),
       ...(companyId ? { companyId } : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(user.role === 'EMPLOYEE'
@@ -125,6 +133,7 @@ export class ShiftSwapsService {
     });
     if (!row) throw new NotFoundException('Demande d’échange introuvable');
     this.assertCompanyAccess(user, row.companyId);
+    await this.managerScope.assertEmployee(user, row.requesterEmployeeId);
     if (row.status !== TimeGateShiftSwapStatus.PENDING) {
       throw new BadRequestException('Cette demande a déjà été traitée');
     }

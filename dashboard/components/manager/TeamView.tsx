@@ -309,20 +309,22 @@ export default function TeamView({ aside, refreshKey = 0 }: { aside?: ReactNode;
             />
           </div>
 
-          <div className="min-w-48 flex-1 sm:max-w-xs">
-            <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
-              Site
-            </label>
-            <SelectSearch
-              instanceId="manager-team-branch"
-              variant="toolbar"
-              options={branchOptions}
-              value={findOption(branchOptions, branchId)}
-              onChange={(opt) => setBranchId(opt?.value ?? '')}
-              placeholder="Tous"
-              isClearable={Boolean(branchId)}
-            />
-          </div>
+          {branchOptions.length > 1 || branchId ? (
+            <div className="min-w-48 flex-1 sm:max-w-xs">
+              <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                Site
+              </label>
+              <SelectSearch
+                instanceId="manager-team-branch"
+                variant="toolbar"
+                options={branchOptions}
+                value={findOption(branchOptions, branchId)}
+                onChange={(opt) => setBranchId(opt?.value ?? '')}
+                placeholder="Tous"
+                isClearable={Boolean(branchId)}
+              />
+            </div>
+          ) : null}
 
           <div className="min-w-48 flex-1 sm:max-w-sm">
             <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">

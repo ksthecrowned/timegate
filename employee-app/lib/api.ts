@@ -3,7 +3,9 @@ import * as SecureStore from "expo-secure-store";
 import { NativeModules } from "react-native";
 
 import { dispatchLogin, dispatchLogout } from "./authEvents";
+import * as Device from "expo-device";
 import { getDeviceInstallId, setDeviceTrust } from "./deviceInstallId";
+import { buildDeviceLabel } from "./deviceLabel";
 import { getPushPlatform } from "./push";
 import type { PlanningCalendarDay } from "./planning";
 import type {
@@ -255,6 +257,7 @@ export const employeeApi = {
         password: credentials.password,
         deviceInstallId,
         platform: getPushPlatform(),
+        deviceLabel: buildDeviceLabel(Device),
       }),
     });
     const token = data.access_token ?? data.token;
