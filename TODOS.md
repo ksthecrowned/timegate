@@ -36,7 +36,7 @@ Pattern cible : passer `page`/`limit` à l’API, utiliser `ListPagination` (ou 
 
 - [ ] Migrer le moteur facial vers une lib plus récente et maintenue (ex. InsightFace / équivalent)
 
-**Pourquoi :** `face_recognition` + `face_recognition_models` sont peu maintenus. `face_recognition_models` importe encore `pkg_resources` (API Setuptools dépréciée, retrait prévu ~nov 2025). Pin actuel `setuptools>=65,<81` dans `api/python/requirements.txt` — mitigation temporaire, pas une solution.
+**Pourquoi :** `face_recognition` + `face_recognition_models` sont peu maintenus. `face_engine.py` charge déjà les modèles sans `pkg_resources` ; le pin `setuptools>=65,<81` reste une mitigation tant que la stack n’est pas remplacée.
 
 **Impact :** enroll dashboard, verify kiosk, worker Python (`api/python/face_engine.py`), embeddings stockés, seuil `FACE_VERIFY_THRESHOLD`. Probable ré-enroll des employés si la dimension / l’espace des vecteurs change.
 

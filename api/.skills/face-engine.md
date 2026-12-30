@@ -1,6 +1,6 @@
 ---
 status: stable
-last-verified: 2026-09-04
+last-verified: 2026-12-30
 owner: timegate@api
 scope: face
 audience: agents
@@ -39,7 +39,7 @@ audience: agents
 
 ## Dette
 
-Stack `face_recognition` / dlib peu maintenue (`pkg_resources` déprécié). Ne pas « corriger » en bumpant Setuptools sans migration moteur. Backlog : `TODOS.md` § Face engine.
+Stack `face_recognition` / dlib peu maintenue. `face_engine.py` charge les modèles sans importer `face_recognition_models` (`pkg_resources`). Ne pas bumper Setuptools à 81+ sans migration moteur. Backlog : `TODOS.md` § Face engine.
 
 ## Liens
 

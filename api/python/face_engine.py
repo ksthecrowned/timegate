@@ -1,17 +1,47 @@
 #!/usr/bin/env python3
+import importlib.util
 import io
 import json
 import struct
 import sys
+import types
+from pathlib import Path
 
 # Same limit as the API: a phone photo easily weighs 3 to 8 MB.
 MAX_IMAGE_BYTES = 12 * 1024 * 1024
 # 800px is enough for kiosk face verify; smaller images decode and encode faster on CPU.
 MAX_IMAGE_DIM = 800
 
+# face_recognition_models still resolves these files through pkg_resources, which
+# Setuptools warns about and plans to remove. The engine points at the same files.
+FACE_MODEL_FILES = {
+    "pose_predictor_model_location": "shape_predictor_68_face_landmarks.dat",
+    "pose_predictor_five_point_model_location": "shape_predictor_5_face_landmarks.dat",
+    "face_recognition_model_location": "dlib_face_recognition_resnet_model_v1.dat",
+    "cnn_face_detector_model_location": "mmod_human_face_detector.dat",
+}
+
+
+def install_face_model_paths() -> None:
+    """Expose model paths without importing face_recognition_models."""
+    if "face_recognition_models" in sys.modules:
+        return
+    spec = importlib.util.find_spec("face_recognition_models")
+    if spec is None or not spec.origin:
+        return
+    models_dir = Path(spec.origin).resolve().parent / "models"
+    module = types.ModuleType("face_recognition_models")
+    for attr, filename in FACE_MODEL_FILES.items():
+        path = models_dir / filename
+        if not path.is_file():
+            raise FileNotFoundError(f"face model missing: {path}")
+        setattr(module, attr, lambda model_path=str(path): model_path)
+    sys.modules["face_recognition_models"] = module
+
 
 def load_face_recognition():
     try:
+        install_face_model_paths()
         import face_recognition  # type: ignore
         return face_recognition, None
     except Exception as exc:

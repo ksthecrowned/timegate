@@ -13,5 +13,18 @@ class LargestFaceTest(unittest.TestCase):
         self.assertEqual(face_engine.largest_face([in_front, behind]), in_front)
 
 
+class FaceModelLoadTest(unittest.TestCase):
+    def test_import_does_not_use_pkg_resources(self):
+        import warnings
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            loaded, err = face_engine.load_face_recognition()
+        self.assertIsNone(err)
+        self.assertIsNotNone(loaded)
+        messages = [str(item.message) for item in caught]
+        self.assertFalse(any("pkg_resources" in message for message in messages), messages)
+
+
 if __name__ == "__main__":
     unittest.main()
