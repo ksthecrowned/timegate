@@ -1,4 +1,5 @@
 import type { WeekDay } from '@prisma/client';
+import { assignmentLevel, pickAssignment } from '../common/utils/assignment-precedence.util';
 import { resolveShiftBounds, timeDateToMinutes, toWeekDay } from '../common/utils/punch-time.util';
 
 type ShiftLike = {
@@ -7,15 +8,20 @@ type ShiftLike = {
   endTime: Date | null;
   weekDays: Array<{ day: WeekDay; startTime: string; endTime: string }>;
 };
-type AssignmentLike<S> = { startDate: Date | null; endDate: Date | null; shiftType: S };
+type AssignmentLike<S> = {
+  id?: string;
+  createdAt?: Date;
+  startDate: Date | null;
+  endDate: Date | null;
+  shiftType: S;
+};
 type ExceptionLike = { isOff: boolean; startTime: Date | null; endTime: Date | null };
 
 const keyOf = (date: Date) => date.toISOString().slice(0, 10);
 
 /**
  * Horaire prévu d'un employé un jour donné, ou `null` s'il ne travaille pas.
- * Même règle que le pointage : affectation d'un jour, puis à durée limitée, puis ouverte,
- * et à défaut l'horaire habituel. `assignments` : les plus récentes d'abord.
+ * Même règle que le pointage (`pickAssignment`), et à défaut l'horaire habituel.
  */
 export function resolveDaySchedule<
   S extends ShiftLike,
@@ -28,20 +34,7 @@ export function resolveDaySchedule<
   day: Date;
 }) {
   const dayKey = keyOf(params.day);
-  const covering = params.assignments.filter(
-    (row) =>
-      (!row.startDate || keyOf(row.startDate) <= dayKey) && (!row.endDate || dayKey <= keyOf(row.endDate)),
-  );
-  const isSingle = (row: A) =>
-    row.startDate != null &&
-    row.endDate != null &&
-    keyOf(row.startDate) === dayKey &&
-    keyOf(row.endDate) === dayKey;
-  const assignment =
-    covering.find(isSingle) ??
-    covering.find((row) => row.startDate != null && row.endDate != null) ??
-    covering[0] ??
-    null;
+  const assignment = pickAssignment(params.assignments, params.day);
   const shiftType = assignment?.shiftType ?? params.fallback;
   if (!shiftType) return null;
 
@@ -54,7 +47,7 @@ export function resolveDaySchedule<
   }
 
   const weekDay = shiftType.weekDays.find((row) => row.day === toWeekDay(params.day));
-  if (!weekDay && shiftType.weekDays.length > 0 && !(assignment && isSingle(assignment))) return null;
+  if (!weekDay && shiftType.weekDays.length > 0 && !(assignment && assignmentLevel(assignment) === 0)) return null;
   const bounds = resolveShiftBounds(
     shiftType.startTime,
     shiftType.endTime,

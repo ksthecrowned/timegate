@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { pickAssignment } from '../common/utils/assignment-precedence.util';
 import {
   Prisma,
   TimeGateAttendanceEvent,
@@ -252,8 +253,6 @@ export class AttendancePunchRecorderService {
         params.occurredAt.getUTCDate(),
       ),
     );
-    const dayKey = day.toISOString().slice(0, 10);
-
     const assignments = await this.prisma.shiftAssignment.findMany({
       where: { employeeId: params.employeeId },
       select: {
@@ -262,19 +261,13 @@ export class AttendancePunchRecorderService {
         shiftTypeId: true,
         startDate: true,
         endDate: true,
+        createdAt: true,
         shiftType: { select: { id: true, shiftName: true } },
       },
       orderBy: { startDate: 'desc' },
     });
 
-    const covering = assignments.find((row) => {
-      const s = row.startDate ? row.startDate.toISOString().slice(0, 10) : null;
-      const e = row.endDate ? row.endDate.toISOString().slice(0, 10) : null;
-      if (!s && !e) return true;
-      if (s && !e) return dayKey >= s;
-      if (!s && e) return dayKey <= e;
-      return dayKey >= s! && dayKey <= e!;
-    });
+    const covering = pickAssignment(assignments, day);
 
     const mission = kiosk?.clientMission ?? null;
 

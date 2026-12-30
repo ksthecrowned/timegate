@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { pickAssignment } from '../common/utils/assignment-precedence.util';
 import { DocStatus, Prisma, TimeGateShiftSwapStatus } from '@prisma/client';
 import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
 import { JwtUser } from '../common/decorators/current-user.decorator';
@@ -313,11 +314,7 @@ export class ShiftSwapsService {
         ...(excludeId ? { id: { not: excludeId } } : {}),
       },
     });
-    return (
-      rows.find((assignment) =>
-        this.coversDate(assignment.startDate, assignment.endDate, swapDate),
-      ) ?? null
-    );
+    return pickAssignment(rows, swapDate);
   }
 
   private coversDate(start: Date | null, end: Date | null, day: Date): boolean {

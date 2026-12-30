@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { pickAssignment } from '../common/utils/assignment-precedence.util';
 import {
   EmployeeStatus,
   KioskStatus,
@@ -45,15 +46,6 @@ function shiftMinutes(startTime: Date | null | undefined, endTime: Date | null |
   const start = startTime.getUTCHours() * 60 + startTime.getUTCMinutes();
   const end = endTime.getUTCHours() * 60 + endTime.getUTCMinutes();
   return shiftDurationMinutes(start, end);
-}
-
-function isAssignmentActive(
-  assignment: { startDate: Date | null; endDate: Date | null },
-  day: Date,
-): boolean {
-  if (assignment.startDate && day < assignment.startDate) return false;
-  if (assignment.endDate && day > assignment.endDate) return false;
-  return true;
 }
 
 function weekLabel(day: Date): { week: string; label: string } {
@@ -422,7 +414,7 @@ export class DashboardService {
         }
 
         const employeeAssignments = assignmentsByEmployee.get(employee.id) ?? [];
-        const activeAssignment = employeeAssignments.find((a) => isAssignmentActive(a, day));
+        const activeAssignment = pickAssignment(employeeAssignments, day);
         const shift = activeAssignment?.shiftType ?? employee.defaultShift;
         if (!shift) continue;
 

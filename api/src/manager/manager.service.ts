@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { pickAssignment } from '../common/utils/assignment-precedence.util';
 import {
   EmployeeStatus,
   LeaveApplicationStatus,
@@ -403,12 +404,12 @@ export class ManagerService {
           },
           select: {
             employeeId: true,
+            id: true,
             locationId: true,
             startDate: true,
             endDate: true,
-            updatedAt: true,
+            createdAt: true,
           },
-          orderBy: { updatedAt: 'desc' },
         }),
         this.prisma.timeGateAttendanceEvent.count({
           where: {
@@ -434,9 +435,9 @@ export class ManagerService {
       ]);
 
     const locationByEmployee = new Map<string, string | null>();
-    for (const row of assignments) {
-      if (locationByEmployee.has(row.employeeId)) continue;
-      locationByEmployee.set(row.employeeId, row.locationId);
+    for (const employeeId of new Set(assignments.map((row) => row.employeeId))) {
+      const own = assignments.filter((row) => row.employeeId === employeeId);
+      locationByEmployee.set(employeeId, pickAssignment(own, workDate)?.locationId ?? null);
     }
 
     const locationStats = new Map<

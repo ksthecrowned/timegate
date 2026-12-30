@@ -22,6 +22,7 @@ import { ManagerService } from '../../dist/manager/manager.service.js'
 import { ManagerTeamTodayQueryDto } from '../../dist/manager/dto/manager-query.dto.js'
 import { DashboardService } from '../../dist/dashboard/dashboard.service.js'
 import { AiToolRegistry } from '../../dist/ai/ai-tool.registry.js'
+import { ShiftAssignmentsService } from '../../dist/shift-assignments/shift-assignments.service.js'
 import { PlanningService } from '../../dist/planning/planning.service.js'
 import { PayrollRunsService } from '../../dist/payroll-runs/payroll-runs.service.js'
 import { BranchesService } from '../../dist/branches/branches.service.js'
@@ -402,6 +403,40 @@ await group('Planning', async () => {
   check('Un employé qui n’a que son horaire habituel apparaît', [(await row())?.isDefault, (await row())?.shiftType.id], [true, day.id])
   await db.shiftAssignment.create({ data: { id: `T-SA-${uid()}`, companyId: company.id, employeeId: usual.id, shiftTypeId: night.id, startDate: new Date(`${D}T00:00:00Z`), endDate: new Date(`${D}T00:00:00Z`) } })
   check('Un changement d’un jour remplace l’horaire habituel, au planning comme au pointage', [(await row())?.shiftType.id, (await app.get(PunchWindowService).resolveScheduleForEmployee(usual.id, at(D, '12:00'))).shiftTypeId], [night.id, night.id])
+})
+
+await group('Affectations : un seul horaire par jour', async () => {
+  const service = app.get(ShiftAssignmentsService)
+  const e = await person(day.id)
+  const add = (shiftTypeId: string, startDate?: string, endDate?: string, replaceOverlaps?: boolean) =>
+    service.create({ employeeId: e.id, shiftTypeId, startDate, endDate, replaceOverlaps }, user)
+  const refused = (run: Promise<unknown>) => run.then(() => 'accepté', (error) => error.status)
+  const rows = async () =>
+    (await db.shiftAssignment.findMany({ where: { employeeId: e.id }, orderBy: [{ startDate: 'asc' }, { endDate: 'asc' }] }))
+      .map((r) => [r.shiftTypeId === day.id ? 'jour' : 'nuit', r.startDate?.toISOString().slice(5, 10) ?? null, r.endDate?.toISOString().slice(5, 10) ?? null])
+  const on = async (date: string) => (await app.get(PunchWindowService).resolveScheduleForEmployee(e.id, at(date, '12:00'))).shiftTypeId
+
+  const range = await add(day.id, '2026-12-01', '2026-12-20')
+  check('Mêmes dates : refusé', await refused(add(night.id, '2026-12-01', '2026-12-20')), 409)
+  check('Dates qui se chevauchent : refusé', await refused(add(night.id, '2026-12-15', '2026-12-31')), 409)
+  await add(night.id, D, D)
+  check('Exception d’un jour : acceptée et appliquée', [await on(D), await on('2026-12-15')], [night.id, day.id])
+  check('Deuxième exception le même jour : refusée', await refused(add(day.id, D, D)), 409)
+  check('Modifier les dates vers un chevauchement : refusé', await refused(add(night.id, '2026-12-21', '2026-12-31').then((r) => service.update(r.id, { startDate: '2026-12-18' }, user))), 409)
+  check('Changer seulement l’horaire : accepté', (await service.update(range.id, { shiftTypeId: day.id }, user)).id, range.id)
+
+  await add(day.id, D, D, true)
+  check('Planning, même jour : remplacé, pas ajouté', (await rows()).filter((r) => r[1] === '12-14'), [['jour', '12-14', '12-14']])
+  await add(night.id, '2026-12-18', '2026-12-22', true)
+  check('Planning, plusieurs jours : les voisines sont raccourcies', await rows(), [
+    ['jour', '12-01', '12-17'], ['jour', '12-14', '12-14'], ['nuit', '12-18', '12-22'], ['nuit', '12-23', '12-31'],
+  ])
+  const both = await Promise.all([refused(add(day.id, '2027-01-04', '2027-01-04')), refused(add(night.id, '2027-01-04', '2027-01-04'))])
+  check('Deux créations en même temps : une seule passe', both.filter((r) => r === 409).length, 1)
+
+  await db.shiftAssignment.create({ data: { id: `T-SA-${uid()}`, companyId: company.id, employeeId: e.id, shiftTypeId: night.id, startDate: new Date('2026-12-01'), endDate: new Date('2026-12-17') } })
+  const list = await service.findAll({ employeeId: e.id, limit: 100, resolvedBranchId: () => undefined } as never, user)
+  check('Ancien doublon : les deux lignes sont signalées', list.data.filter((r) => r.conflictsWith.length).length, 2)
 })
 
 await group('Assistant IA : outils', async () => {

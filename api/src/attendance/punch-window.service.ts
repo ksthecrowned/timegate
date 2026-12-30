@@ -16,6 +16,7 @@ import {
   workDateUtcFromOccurredAt,
 } from '../common/utils/punch-time.util';
 import { employeeTimeZone, employeeTimeZoneSelect } from '../common/utils/employee-time-zone.util';
+import { assignmentLevel, pickAssignment } from '../common/utils/assignment-precedence.util';
 import { resolveDaySchedule } from './day-schedule.util';
 import { ResolvedPunchWindows } from './punch-window.types';
 
@@ -109,9 +110,7 @@ export class PunchWindowService {
     const weekDays = shiftType.weekDays;
     const weekDay = toWeekDay(day);
     const weekDayRow = weekDays.find((row) => row.day === weekDay);
-    const singleDay =
-      assignment != null &&
-      this.isSingleDayAssignment(assignment.startDate, assignment.endDate, day);
+    const singleDay = assignment != null && assignmentLevel(assignment) === 0;
 
     // One-day assignment from a shift swap: force the day even if weekDays differ.
     if (!weekDayRow && singleDay) {
@@ -192,9 +191,7 @@ export class PunchWindowService {
     const weekDays = shiftType.weekDays;
     const weekDay = toWeekDay(day);
     const weekDayRow = weekDays.find((row) => row.day === weekDay);
-    const singleDay =
-      assignment != null &&
-      this.isSingleDayAssignment(assignment.startDate, assignment.endDate, day);
+    const singleDay = assignment != null && assignmentLevel(assignment) === 0;
 
     if (!weekDayRow && singleDay) {
       const { startMin, endMin } = resolveShiftBounds(
@@ -459,35 +456,7 @@ export class PunchWindowService {
       orderBy: { startDate: 'desc' },
     });
 
-    const covering = rows.filter((row) => this.coversDate(row.startDate, row.endDate, day));
-    if (covering.length === 0) return null;
-
-    // One-day overrides (shift swaps / night fixtures) must win over open-ended ranges.
-    const singleDay = covering.find((row) =>
-      this.isSingleDayAssignment(row.startDate, row.endDate, day),
-    );
-    if (singleDay) return singleDay;
-
-    const bounded = covering.find((row) => row.startDate != null && row.endDate != null);
-    if (bounded) return bounded;
-
-    return covering[0] ?? null;
-  }
-
-  private coversDate(start: Date | null, end: Date | null, day: Date): boolean {
-    const target = day.toISOString().slice(0, 10);
-    const s = start ? start.toISOString().slice(0, 10) : null;
-    const e = end ? end.toISOString().slice(0, 10) : null;
-    if (!s && !e) return true;
-    if (s && !e) return target >= s;
-    if (!s && e) return target <= e;
-    return target >= s! && target <= e!;
-  }
-
-  private isSingleDayAssignment(start: Date | null, end: Date | null, day: Date): boolean {
-    if (!start || !end) return false;
-    const d = day.toISOString().slice(0, 10);
-    return start.toISOString().slice(0, 10) === d && end.toISOString().slice(0, 10) === d;
+    return pickAssignment(rows, day);
   }
 }
 
