@@ -31,6 +31,8 @@ export type PlanningCalendarDay = {
     employee: { id: string; firstName: string; lastName: string; photoUrl?: string | null }
     leaveType: string
     status: string
+    /** Faux un jour de repos ou férié de l'employé. */
+    isWorkDay?: boolean
     fromDate: string | null
     toDate: string | null
   }>

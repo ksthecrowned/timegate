@@ -4,6 +4,7 @@ import { resolveDaySchedule } from '../attendance/day-schedule.util';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { employeeSummarySelect, toEmployeeSummary } from '../common/utils/employee-summary.util';
 import { isEmployeeHoliday } from '../common/utils/holiday-calendar.util';
+import { pendingLeaveWhere } from '../common/utils/pending-leave.util';
 import { formatTimeOnly } from '../common/utils/time.util';
 import { HolidayCalendarService } from '../holidays/holiday-calendar.service';
 import { ManagerScopeService } from '../manager/manager-scope.service';
@@ -80,7 +81,7 @@ export class PlanningService {
       this.prisma.leaveApplication.findMany({
         where: {
           employeeId: { in: employeeIds },
-          status: { in: [LeaveApplicationStatus.OPEN, LeaveApplicationStatus.APPROVED] },
+          OR: [{ status: LeaveApplicationStatus.APPROVED }, pendingLeaveWhere(this.prisma.leaveApplication.fields)],
           fromDate: { lte: to },
           toDate: { gte: from },
         },
@@ -123,6 +124,13 @@ export class PlanningService {
     const exceptionFor = (shiftTypeId: string, dayKey: string) =>
       exceptionsByDate.get(dayKey)?.find((ex) => ex.shiftTypeId === shiftTypeId);
 
+    const fallbackFor = (employee: (typeof employees)[number]) =>
+      employee.defaultShift ?? settings?.defaultShiftType ?? null;
+    /** Sans aucun horaire connu, on ne peut pas dire quels jours sont de repos. */
+    const unscheduledIds = new Set(
+      employees.filter((e) => !fallbackFor(e) && !assignmentsByEmployee.has(e.id)).map((e) => e.id),
+    );
+
     const days = this.enumerateDates(from, to).map((date) => {
       const iso = this.formatDateOnly(date);
       const dayExceptions = exceptionsByDate.get(iso) ?? [];
@@ -130,7 +138,7 @@ export class PlanningService {
       const planned = employees.flatMap((employee) => {
         const schedule = resolveDaySchedule({
           assignments: assignmentsByEmployee.get(employee.id) ?? [],
-          fallback: employee.defaultShift ?? settings?.defaultShiftType ?? null,
+          fallback: fallbackFor(employee),
           exceptionFor,
           day: date,
         });
@@ -162,6 +170,11 @@ export class PlanningService {
         ];
       });
 
+      const scheduledIds = new Set(planned.map((row) => row.employee?.id));
+      const isWorkDay = (employeeId: string) =>
+        !isEmployeeHoliday(holidayIndex, employeeId, date) &&
+        (scheduledIds.has(employeeId) || unscheduledIds.has(employeeId));
+
       return {
         date: iso,
         assignments: planned,
@@ -181,6 +194,8 @@ export class PlanningService {
             employee: toEmployeeSummary(row.employee),
             leaveType: row.leaveType.leaveTypeName,
             status: row.status,
+            /** Faux un jour de repos ou férié : la période le couvre, mais ce n'est pas un jour de congé. */
+            isWorkDay: isWorkDay(row.employeeId),
             fromDate: row.fromDate ? this.formatDateOnly(row.fromDate) : null,
             toDate: row.toDate ? this.formatDateOnly(row.toDate) : null,
           })),

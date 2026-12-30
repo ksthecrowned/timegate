@@ -20,6 +20,12 @@ test('un congé accepté ou un férié remplace l’horaire', () => {
   assert.equal(planningCell(day({}), 'E2').kind, 'off')
 })
 
+test('un jour de repos pendant un congé reste un jour de repos', () => {
+  const rest = { ...leave('APPROVED'), isWorkDay: false }
+  assert.equal(planningCell(day({ assignments: [], leaves: [rest] }), 'E1').kind, 'off')
+  assert.equal(planningCell(day({ holidayEmployeeIds: ['E1'], leaves: [rest] }), 'E1').kind, 'holiday')
+})
+
 test('un congé en attente laisse la personne prévue, et le signale', () => {
   const cell = planningCell(day({ leaves: [leave('OPEN')] }), 'E1')
   assert.equal(cell.kind === 'shift' && cell.pendingLeave, true)

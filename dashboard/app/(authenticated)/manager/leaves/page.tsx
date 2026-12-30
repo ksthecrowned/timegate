@@ -123,6 +123,17 @@ export default function ManagerLeavesCalendarPage() {
     return rows.sort((a, b) => (a.fromDate ?? '').localeCompare(b.fromDate ?? ''))
   }, [days])
 
+  /** Jours travaillés de chaque congé, si le mois affiché le contient en entier. */
+  const workDaysByLeave = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const leave of days.flatMap((day) => day.leaves)) {
+      if (leave.isWorkDay === undefined || !leave.fromDate || !leave.toDate) continue
+      if (leave.fromDate < bounds.from || leave.toDate > bounds.to) continue
+      counts.set(leave.id, (counts.get(leave.id) ?? 0) + (leave.isWorkDay ? 1 : 0))
+    }
+    return counts
+  }, [days, bounds.from, bounds.to])
+
   const siteByEmployee = useMemo(() => new Map(employees.map((e) => [e.id, e.branch])), [employees])
 
   const orderedLeaves = useMemo(() => {
@@ -222,7 +233,10 @@ export default function ManagerLeavesCalendarPage() {
                 {label}
               </div>
             ))}
-            {cells.map(({ iso, inMonth, day }) => (
+            {cells.map(({ iso, inMonth, day }) => {
+              // Un jour de repos n'est pas un jour de congé.
+              const leaves = day?.leaves.filter((leave) => leave.isWorkDay !== false) ?? []
+              return (
               <div
                 key={iso}
                 className={`min-h-28 rounded-lg border p-2 text-xs ${
@@ -243,7 +257,7 @@ export default function ManagerLeavesCalendarPage() {
                 >
                   {Number(iso.slice(8))}
                 </div>
-                {day?.leaves.slice(0, LEAVES_PER_DAY).map((leave) => (
+                {leaves.slice(0, LEAVES_PER_DAY).map((leave) => (
                   <Link
                     key={`${iso}-${leave.id}`}
                     href={`/leaves/${leave.id}`}
@@ -253,19 +267,20 @@ export default function ManagerLeavesCalendarPage() {
                     {leave.employee.firstName} {leave.employee.lastName?.[0]}.
                   </Link>
                 ))}
-                {day && day.leaves.length > LEAVES_PER_DAY ? (
+                {leaves.length > LEAVES_PER_DAY ? (
                   <span
                     className="block px-1 text-[10px] text-slate-500 dark:text-slate-400"
-                    title={day.leaves
+                    title={leaves
                       .slice(LEAVES_PER_DAY)
                       .map((leave) => `${leave.employee.firstName} ${leave.employee.lastName}`)
                       .join(', ')}
                   >
-                    +{day.leaves.length - LEAVES_PER_DAY}
+                    +{leaves.length - LEAVES_PER_DAY}
                   </span>
                 ) : null}
               </div>
-            ))}
+              )
+            })}
           </div>
         </div>
 
@@ -299,6 +314,7 @@ export default function ManagerLeavesCalendarPage() {
                   <LeaveListItem
                     key={leave.id}
                     leave={leave}
+                    workDays={workDaysByLeave.get(leave.id)}
                     site={siteByEmployee.get(leave.employee.id)}
                     today={today}
                   />

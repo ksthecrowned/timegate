@@ -405,6 +405,19 @@ await group('Planning', async () => {
   check('Un changement d’un jour remplace l’horaire habituel, au planning comme au pointage', [(await row())?.shiftType.id, (await app.get(PunchWindowService).resolveScheduleForEmployee(usual.id, at(D, '12:00'))).shiftTypeId], [night.id, night.id])
 })
 
+await group('Congé et jours de repos', async () => {
+  const office = await shift('08:00', '17:00', '12:00', '13:00', 60)
+  await db.shiftTypeWeekDay.deleteMany({ where: { shiftTypeId: office.id, day: 'SUNDAY' } })
+  const [e, free] = [await person(office.id), await person(office.id)]
+  const type = await db.leaveType.findFirstOrThrow({ where: { companyId: company.id } })
+  await db.leaveApplication.create({ data: { id: `T-LV-${uid()}`, employeeId: e.id, companyId: company.id, leaveTypeId: type.id, fromDate: new Date('2026-12-07'), toDate: new Date('2026-12-13'), status: 'APPROVED' } })
+  const days = (await app.get(PlanningService).getCalendar({ from: '2026-12-07', to: '2026-12-13' } as never, user)).days
+  const worked = days.map((d) => d.leaves.find((l) => l.employee?.id === e.id)?.isWorkDay)
+  const planned = days.map((d) => d.assignments.some((a) => a.employee?.id === free.id) && !d.holidayEmployeeIds.includes(free.id))
+  check('Jours de congé = jours où la personne aurait travaillé', worked, planned)
+  check('Le lundi compte, le dimanche non', [worked[0], worked[6]], [true, false])
+})
+
 await group('Affectations : un seul horaire par jour', async () => {
   const service = app.get(ShiftAssignmentsService)
   const e = await person(day.id)
@@ -464,6 +477,29 @@ await group('Assistant IA : outils', async () => {
   const refused = await Promise.all(['get_contracts', 'prepare_leave_decision'].map((t) => ask(t, { decision: 'APPROVED' }, manager).then(() => 'oui', () => 'non')))
   check('Contrats et décisions de congé : pas pour un responsable', refused, ['non', 'non'])
   check('Absences et demandes répondent', [typeof (await ask('get_absences', {})).data.total, typeof (await ask('get_leave_requests', {})).data.total], ['number', 'number'])
+})
+
+await group('Demandes de congé sans réponse', async () => {
+  const e = await person(day.id)
+  const type = await db.leaveType.findFirstOrThrow({ where: { companyId: company.id } })
+  const add = (days: [number, number], created: number) => {
+    const on = (n: number) => new Date(new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10))
+    return db.leaveApplication.create({ data: { id: `T-LV-${uid()}`, employeeId: e.id, companyId: company.id, leaveTypeId: type.id, fromDate: on(days[0]), toDate: on(days[1]), status: 'OPEN', createdAt: new Date(Date.now() + created * 86_400_000) } })
+  }
+  const past = await add([-40, -35], -60)
+  const late = await add([-5, -4], -1)
+  const current = await add([-1, 1], -10)
+  const next = await add([10, 12], -1)
+  const leaves = app.get(LeavesService)
+  const names = new Map([[past.id, 'passée'], [late.id, 'après coup'], [current.id, 'en cours'], [next.id, 'à venir']])
+  const listed = async (status?: string) => (await leaves.findAll({ employeeId: e.id, limit: 50, status } as never, company.id)).data
+  check('En attente : ni la période passée, ni rien de perdu', (await listed('PENDING')).map((l) => names.get(l.id)).sort(), ['après coup', 'en cours', 'à venir'].sort())
+  check('La demande passée reste visible, marquée expirée', (await listed()).filter((l) => l.expired).map((l) => names.get(l.id)), ['passée'])
+  const inbox = await app.get(ManagerService).inbox({ type: 'LEAVE', limit: 100, resolvedBranchId: () => undefined } as never, user)
+  check('À traiter : départ le plus proche d’abord, sans la passée', inbox.items.map((i) => names.get(i.id)).filter(Boolean), ['après coup', 'en cours', 'à venir'])
+  check('Les expirées sont comptées à part', inbox.counts.expiredLeaves >= 1 && inbox.counts.leaves === inbox.meta.total, true)
+  await leaves.decide(past.id, 'APPROVED', user)
+  check('Une demande expirée peut encore être régularisée', (await db.leaveApplication.findUnique({ where: { id: past.id } }))?.status, 'APPROVED')
 })
 
 await group('Calcul automatique, sans « Recalculer »', async () => {

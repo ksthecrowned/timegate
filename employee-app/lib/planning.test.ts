@@ -26,3 +26,12 @@ test('garde mes affectations et mes congés, avec des horaires lisibles', () => 
   ]);
   expect(day.leaves).toEqual([]);
 });
+
+test('un jour de repos pendant mon congé reste un jour de repos', () => {
+  const on = (isWorkDay: boolean) =>
+    toMyPlanning(
+      [{ date: '2026-12-27', assignments: [], leaves: [{ id: 'l', status: 'APPROVED', isWorkDay, employee: { id: 'moi' } }], holidays: [] }],
+      'moi',
+    )[0].leaves.length;
+  expect([on(true), on(false)]).toEqual([1, 0]);
+});

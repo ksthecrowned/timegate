@@ -9,10 +9,13 @@ export type CalendarLeave = PlanningCalendarDay['leaves'][number]
 /** Un congé du mois : qui, quel type, quand, et où il en est. Toute la ligne ouvre la fiche. */
 export default function LeaveListItem({
   leave,
+  workDays,
   site,
   today,
 }: {
   leave: CalendarLeave
+  /** Jours où la personne aurait travaillé, si on les connaît tous. */
+  workDays?: number
   site?: string | null
   today: string
 }) {
@@ -39,6 +42,9 @@ export default function LeaveListItem({
             {formatApiDateShort(leave.fromDate)}
             {progress?.totalDays === 1 ? '' : ` → ${formatApiDateShort(leave.toDate)}`}
             {progress ? ` · ${progress.totalDays} jour${progress.totalDays > 1 ? 's' : ''}` : ''}
+            {progress && workDays !== undefined && workDays !== progress.totalDays
+              ? `, dont ${workDays} travaillé${workDays > 1 ? 's' : ''}`
+              : ''}
           </p>
         </div>
 

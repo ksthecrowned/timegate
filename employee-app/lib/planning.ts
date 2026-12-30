@@ -9,7 +9,7 @@ export type PlanningCalendarDay = {
     shiftType: { name: string | null; startTime: string | null; endTime: string | null };
     shiftLocation: { name: string } | null;
   }>;
-  leaves: Array<{ id: string; status: string; employee: { id: string } }>;
+  leaves: Array<{ id: string; status: string; isWorkDay?: boolean; employee: { id: string } }>;
   holidays: Array<{ id: string; name: string }>;
 };
 
@@ -23,7 +23,8 @@ export function toMyPlanning(days: PlanningCalendarDay[], employeeId: string): P
   return days.map((day) => ({
     date: day.date,
     holidays: day.holidays,
-    leaves: day.leaves.filter((leave) => leave.employee.id === employeeId),
+    // Un jour de repos pendant un congé reste un jour de repos.
+    leaves: day.leaves.filter((leave) => leave.employee.id === employeeId && leave.isWorkDay !== false),
     assignments: day.assignments
       .filter((row) => row.employee.id === employeeId)
       .map((row) => ({

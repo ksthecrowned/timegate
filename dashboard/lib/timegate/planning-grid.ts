@@ -6,9 +6,9 @@ export type PlanningCell =
   | { kind: 'leave'; label: string; pending: boolean }
   | { kind: 'shift'; shift: PlanningCalendarDay['assignments'][number]; pendingLeave: boolean }
 
-/** Ce qu'un employé fait un jour donné. Congé accepté, puis férié, puis horaire. */
+/** Ce qu'un employé fait un jour donné. Congé accepté (sauf jour de repos), puis férié, puis horaire. */
 export function planningCell(day: PlanningCalendarDay, employeeId: string): PlanningCell {
-  const leave = day.leaves.find((row) => row.employee.id === employeeId)
+  const leave = day.leaves.find((row) => row.employee.id === employeeId && row.isWorkDay !== false)
   if (leave?.status === 'APPROVED') return { kind: 'leave', label: leave.leaveType, pending: false }
   if (day.holidayEmployeeIds.includes(employeeId)) {
     return { kind: 'holiday', label: day.holidays[0]?.name ?? 'Férié' }
