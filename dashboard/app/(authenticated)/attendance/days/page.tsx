@@ -93,6 +93,7 @@ export default function AttendanceDaysPage() {
   const [branchId, setBranchId] = useState('')
   const [branchOptions, setBranchOptions] = useState<SelectOption[]>([])
   const [data, setData] = useState<AttendanceDay[]>([])
+  const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [recalculating, setRecalculating] = useState(false)
   const [error, setError] = useState('')
@@ -113,6 +114,7 @@ export default function AttendanceDaysPage() {
     try {
       const res = await fetchAllPages(listAttendanceDays, queryParams)
       setData(res.data)
+      setTotal(res.total)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {
@@ -121,7 +123,7 @@ export default function AttendanceDaysPage() {
   }, [queryParams])
 
   useEffect(() => {
-    void listBranches({ limit: 100 })
+    void fetchAllPages(listBranches, {})
       .then((res) => setBranchOptions(toSelectOptions(res.data)))
       .catch(() => {})
   }, [])
@@ -224,6 +226,7 @@ export default function AttendanceDaysPage() {
       </div>
 
       <DataTable
+        availableTotal={total}
         loading={loading}
         data={data}
         columns={columns}

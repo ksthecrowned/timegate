@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useEffect, useState } from 'react'
 import { FormField, Input, SelectSearch } from '@/components/ui/FormField'
 import { findOption, toSelectOptions } from '@/lib/select-options'
@@ -29,7 +30,7 @@ export default function WorkDayForm({ initial, submitLabel, onSubmit, onCancel }
   const [error, setError] = useState('')
 
   useEffect(() => {
-    void listShiftTypes({ limit: 100 }).then((res) => setShiftOptions(toSelectOptions(res.data)))
+    void fetchAllPages(listShiftTypes, {}).then((res) => setShiftOptions(toSelectOptions(res.data)))
   }, [])
 
   async function handleSubmit(e: React.FormEvent) {

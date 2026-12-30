@@ -1,5 +1,7 @@
 'use client'
 
+import { usePagedList } from '@/lib/hooks/use-paged-list'
+import { ListFooter, ListSearch } from '@/components/ui/PagedList'
 import { ApiErrorBanner, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
 import EmptyState from '@/components/ui/EmptyState'
 import { SkeletonBlock } from '@/components/ui/Skeleton'
@@ -58,6 +60,10 @@ export default function TrustedDevicesPage() {
     }
   }
 
+  const list = usePagedList(devices, {
+    text: (d) => `${d.employee?.name ?? ''} ${d.employee?.email ?? ''} ${d.deviceLabel ?? ''} ${platformLabel(d.platform)}`,
+  })
+
   return (
     <div>
       <PageHeader
@@ -95,8 +101,10 @@ export default function TrustedDevicesPage() {
             Quand un employé se connecte depuis un nouveau téléphone, sa demande apparaît ici.
           </EmptyState>
         ) : (
+          <>
+          <ListSearch list={list} placeholder="Rechercher un employé ou un téléphone" className="m-4" />
           <ul className="divide-y divide-slate-200/80 dark:divide-border-dark">
-            {devices.map((d) => (
+            {list.rows.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 md:px-5">
                 <span
                   className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-lg text-slate-500 dark:bg-white/10 dark:text-slate-300"
@@ -151,6 +159,8 @@ export default function TrustedDevicesPage() {
               </li>
             ))}
           </ul>
+          <ListFooter list={list} entityLabel="téléphones" />
+          </>
         )}
       </section>
     </div>

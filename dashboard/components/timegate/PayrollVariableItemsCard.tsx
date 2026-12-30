@@ -1,5 +1,7 @@
 'use client'
 
+import { usePagedList } from '@/lib/hooks/use-paged-list'
+import { ListFooter, ListSearch } from '@/components/ui/PagedList'
 import { useCallback, useEffect, useState } from 'react'
 import { ApiErrorBanner, DetailCard, primaryBtnClass } from '@/components/timegate/ui'
 import EmployeeTableCell from '@/components/timegate/EmployeeTableCell'
@@ -59,6 +61,15 @@ export default function PayrollVariableItemsCard({ runId, employeeOptions, emplo
     }
   }
 
+  const list = usePagedList(items, {
+    text: (item) => {
+      const employee = employeesById.get(item.employeeId)
+      return [employee?.firstName, employee?.lastName, item.label, KIND_LABELS[item.kind], item.notes]
+        .filter(Boolean)
+        .join(' ')
+    },
+  })
+
   return (
     <DetailCard
       title="Éléments variables"
@@ -99,6 +110,7 @@ export default function PayrollVariableItemsCard({ runId, employeeOptions, emplo
         </p>
       ) : (
         <div className="overflow-x-auto px-4 pb-4 md:px-5">
+          <ListSearch list={list} placeholder="Rechercher un employé ou un libellé" className="mb-3" />
           <table className="min-w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-left dark:border-slate-700">
@@ -111,7 +123,7 @@ export default function PayrollVariableItemsCard({ runId, employeeOptions, emplo
               </tr>
             </thead>
             <tbody>
-              {items.map((item) => (
+              {list.rows.map((item) => (
                 <tr key={item.id} className="border-b border-slate-100 dark:border-slate-800">
                   <td className="py-2 pr-3">
                     <EmployeeTableCell employee={employeesById.get(item.employeeId) ?? null} />
@@ -135,6 +147,7 @@ export default function PayrollVariableItemsCard({ runId, employeeOptions, emplo
               ))}
             </tbody>
           </table>
+          <ListFooter list={list} entityLabel="éléments" />
         </div>
       )}
     </DetailCard>

@@ -51,6 +51,8 @@ interface DataTableProps<T> {
   renderExpandedRow?: (row: T) => React.ReactNode
   /** Si défini : page courante = `data` déjà paginée côté API. */
   serverPagination?: ServerPaginationProps
+  /** Nombre réel de lignes côté API : prévient si `data` n'en contient qu'une partie. */
+  availableTotal?: number
   /** Sans carte autour, quand le tableau est déjà dans une carte. */
   embedded?: boolean
 }
@@ -168,7 +170,7 @@ export default function DataTable<T extends Record<string, unknown>>({
   data, columns, searchPlaceholder = 'Rechercher…', pageSize: defaultPageSize = 20,
   emptyMessage = 'Aucune donnée disponible.', actions, entityLabel = 'entrées', tableId = 'table',
   apiBaseUrl, exportParams, loading = false, onRowClick, selectedRowId, rowIdKey = 'id' as keyof T,
-  expandedRowId = null, renderExpandedRow, serverPagination, embedded = false,
+  expandedRowId = null, renderExpandedRow, serverPagination, availableTotal, embedded = false,
 }: DataTableProps<T>) {
   const safeData = data ?? []
   const serverMode = Boolean(serverPagination)
@@ -516,6 +518,14 @@ export default function DataTable<T extends Record<string, unknown>>({
             )}
           </div>
         </div>
+
+        {!loading && availableTotal && availableTotal > safeData.length ? (
+          <p className="mt-3 text-sm text-amber-700 dark:text-amber-400" role="status">
+            Seules les {safeData.length.toLocaleString('fr-FR')} lignes les plus récentes sur{' '}
+            {availableTotal.toLocaleString('fr-FR')} sont chargées : la recherche et les filtres ne portent que sur
+            elles.
+          </p>
+        ) : null}
 
         <ApiErrorBanner message={error} />
       </div>

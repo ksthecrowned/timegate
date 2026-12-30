@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import AddPageLink from '@/components/timegate/AddPageLink'
 import { ApiErrorBanner, secondaryBtnClass } from '@/components/timegate/ui'
 import ActionButtons from '@/components/ui/ActionButtons'
@@ -46,7 +47,7 @@ export default function ShiftSwapsPage() {
     setLoading(true)
     setError('')
     try {
-      const res = await listShiftSwaps({ page: 1, limit: 50 })
+      const res = await fetchAllPages(listShiftSwaps, {})
       setRows(res.data)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')

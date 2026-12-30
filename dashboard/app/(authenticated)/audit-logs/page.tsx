@@ -41,6 +41,7 @@ const columns: Column<AuditLog>[] = [
 
 export default function AuditLogsPage() {
   const [data, setData] = useState<AuditLog[]>([])
+  const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -48,7 +49,9 @@ export default function AuditLogsPage() {
     setLoading(true)
     setError('')
     try {
-      setData((await fetchAllPages(listAuditLogs, {})).data)
+      const res = await fetchAllPages(listAuditLogs, {})
+      setData(res.data)
+      setTotal(res.total)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {
@@ -74,6 +77,7 @@ export default function AuditLogsPage() {
         </div>
       )}
       <DataTable
+        availableTotal={total}
         loading={loading}
         data={data}
         columns={columns}

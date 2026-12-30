@@ -46,6 +46,7 @@ const columns: Column<FaceRecognitionLog>[] = [
 
 export default function FaceRecognitionLogsPage() {
   const [data, setData] = useState<FaceRecognitionLog[]>([])
+  const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -53,7 +54,9 @@ export default function FaceRecognitionLogsPage() {
     setLoading(true)
     setError('')
     try {
-      setData((await fetchAllPages(listFaceRecognitionLogs, {})).data)
+      const res = await fetchAllPages(listFaceRecognitionLogs, {})
+      setData(res.data)
+      setTotal(res.total)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {
@@ -72,6 +75,7 @@ export default function FaceRecognitionLogsPage() {
       />
       <ApiErrorBanner message={error} />
       <DataTable
+          availableTotal={total}
           loading={loading}
           data={data}
           columns={columns}

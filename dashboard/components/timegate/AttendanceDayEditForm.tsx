@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useEffect, useState } from 'react'
 import { FormField, SelectSearch } from '@/components/ui/FormField'
 import { findOption, toSelectOptions } from '@/lib/select-options'
@@ -39,8 +40,8 @@ export default function AttendanceDayEditForm({ day, onSaved }: AttendanceDayEdi
   useEffect(() => {
     const branchId = day.employee?.branchId
     void Promise.all([
-      listShiftTypes({ limit: 100, branchId: branchId ?? undefined }),
-      listLeaveTypes(),
+      fetchAllPages(listShiftTypes, { branchId: branchId ?? undefined }),
+      fetchAllPages(listLeaveTypes, {}),
     ]).then(([shifts, leaveTypes]) => {
       setShiftOptions(toSelectOptions(shifts.data))
       setLeaveTypeOptions(toSelectOptions(leaveTypes.data))

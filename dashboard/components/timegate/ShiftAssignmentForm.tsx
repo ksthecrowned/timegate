@@ -37,7 +37,7 @@ export default function ShiftAssignmentForm({
   const [error, setError] = useState('')
 
   useEffect(() => {
-    void Promise.all([fetchAllPages(listEmployees, {}), listShiftTypes({ limit: 100 })]).then(
+    void Promise.all([fetchAllPages(listEmployees, {}), fetchAllPages(listShiftTypes, {})]).then(
       ([employees, shifts]) => {
       setEmployeeOptions(
         toSelectOptions(

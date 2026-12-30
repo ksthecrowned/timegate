@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import PageHeader from '@/components/ui/PageHeader'
@@ -44,7 +45,7 @@ export default function UserDetailPage() {
       const [users, company, locs, managed] = await Promise.all([
         listAdminUsers(),
         getMyCompany(),
-        listLocations({ limit: 100, isActive: true }),
+        fetchAllPages(listLocations, { isActive: true }),
         getManagedLocations(params.id),
       ])
       const found = users.find((u) => u.id === params.id) ?? null

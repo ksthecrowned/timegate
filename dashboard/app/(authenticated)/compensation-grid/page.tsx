@@ -27,8 +27,8 @@ export default function CompensationGridPage() {
     try {
       const [entries, designations, employmentTypes] = await Promise.all([
         fetchAllPages(listCompensationGrid, {}),
-        listDesignations(),
-        listEmploymentTypes(),
+        fetchAllPages(listDesignations, {}),
+        fetchAllPages(listEmploymentTypes, {}),
       ])
       setData(entries.data)
       setDesignationNames(Object.fromEntries(designations.data.map((d) => [d.id, d.name])))

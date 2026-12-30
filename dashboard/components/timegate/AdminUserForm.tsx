@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useEffect, useState } from 'react'
 import { FormField, Input, MultiSelect, SelectSearch } from '@/components/ui/FormField'
 import { findOption, toSelectOptions } from '@/lib/select-options'
@@ -40,7 +41,7 @@ export default function AdminUserForm({ onSuccess, onCancel }: AdminUserFormProp
       try {
         const [company, locs] = await Promise.all([
           getMyCompany(),
-          listLocations({ limit: 100, isActive: true }),
+          fetchAllPages(listLocations, { isActive: true }),
         ])
         setScopedManagers(company.usage?.capabilities?.includes('scoped_managers') ?? false)
         setLocationOptions(toSelectOptions(locs.data))

@@ -1,5 +1,8 @@
 'use client'
 
+import { usePagedList } from '@/lib/hooks/use-paged-list'
+import { ListFooter } from '@/components/ui/PagedList'
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import {
   TEAM_STATUS_STYLES,
   TeamSummaryCard,
@@ -123,7 +126,7 @@ export default function TeamView({ aside, refreshKey = 0 }: { aside?: ReactNode;
   const isFuture = date > today
 
   useEffect(() => {
-    void listBranches({ limit: 100 }).then((res) => setBranchOptions(toSelectOptions(res.data)))
+    void fetchAllPages(listBranches, {}).then((res) => setBranchOptions(toSelectOptions(res.data)))
   }, [])
 
   const load = useCallback(async () => {
@@ -184,6 +187,8 @@ export default function TeamView({ aside, refreshKey = 0 }: { aside?: ReactNode;
       return hay.includes(q)
     })
   }, [members, statusFilter, query])
+
+  const list = usePagedList(filtered, { resetKey: [date, branchId, statusFilter, query].join('|') })
 
   const summaryCards: SummaryCardDef[] = useMemo(() => {
     const cards: SummaryCardDef[] = [
@@ -400,8 +405,9 @@ export default function TeamView({ aside, refreshKey = 0 }: { aside?: ReactNode;
               ) : null}
             </div>
           ) : (
+            <>
             <ul className="divide-y divide-slate-100 dark:divide-border-dark">
-              {filtered.map((member) => {
+              {list.rows.map((member) => {
                 const style = TEAM_STATUS_STYLES[member.status]
                 const lastLine = formatLastEventLine(
                   member.lastEventAt,
@@ -468,6 +474,8 @@ export default function TeamView({ aside, refreshKey = 0 }: { aside?: ReactNode;
                 )
               })}
             </ul>
+            <ListFooter list={list} entityLabel="employés" />
+            </>
           )}
         </div>
       </div>

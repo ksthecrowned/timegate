@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { ApiErrorBanner, primaryBtnClass } from '@/components/timegate/ui'
 import { ListPagination } from '@/components/ui/ListPagination'
 import { SelectSearch } from '@/components/ui/SelectSearch'
@@ -126,7 +127,7 @@ export default function InboxApprovalsPanel() {
   const [message, setMessage] = useState('')
 
   useEffect(() => {
-    void listBranches({ limit: 100 }).then((res) =>
+    void fetchAllPages(listBranches, {}).then((res) =>
       setBranchOptions([ALL_BRANCHES_OPTION, ...toSelectOptions(res.data)]),
     )
   }, [])

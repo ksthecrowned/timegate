@@ -38,6 +38,7 @@ const columns: Column<Absence>[] = [
 
 export default function AbsencesPage() {
   const [data, setData] = useState<Absence[]>([])
+  const [total, setTotal] = useState(0)
   const [showAll, setShowAll] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -46,7 +47,9 @@ export default function AbsencesPage() {
     setLoading(true)
     setError('')
     try {
-      setData((await fetchAllPages(listAbsences, {})).data)
+      const res = await fetchAllPages(listAbsences, {})
+      setData(res.data)
+      setTotal(res.total)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {
@@ -79,6 +82,7 @@ export default function AbsencesPage() {
         Afficher aussi les absences justifiées
       </label>
       <DataTable
+          availableTotal={showAll ? total : undefined}
           loading={loading}
           data={showAll ? data : pending}
           columns={columns}

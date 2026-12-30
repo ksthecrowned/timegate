@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useEffect, useState } from 'react'
 import { FormField, Input, SelectSearch, DateField, SwitcherField } from '@/components/ui/FormField'
 import { findOption, toSelectOptions } from '@/lib/select-options'
@@ -37,7 +38,7 @@ export default function ScheduleDayExceptionForm({
   const [error, setError] = useState('')
 
   useEffect(() => {
-    void listShiftTypes({ limit: 100 }).then((res) => {
+    void fetchAllPages(listShiftTypes, {}).then((res) => {
       setShiftOptions(toSelectOptions(res.data))
     })
   }, [])

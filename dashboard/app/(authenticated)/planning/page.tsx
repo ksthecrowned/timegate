@@ -1,5 +1,8 @@
 'use client'
 
+import { usePagedList } from '@/lib/hooks/use-paged-list'
+import { ListFooter, ListSearch } from '@/components/ui/PagedList'
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useSubscriptionAccess } from '@/components/providers/SubscriptionAccessProvider'
 import PlanningCellDialog, { type SelectedCell } from '@/components/timegate/PlanningCellDialog'
 import { ApiErrorBanner } from '@/components/timegate/ui'
@@ -124,10 +127,10 @@ export default function PlanningPage() {
   }, [from, to, branchId])
 
   useEffect(() => {
-    void listBranches({ limit: 100 })
+    void fetchAllPages(listBranches, {})
       .then((res) => setBranchOptions(toSelectOptions(res.data)))
       .catch(() => {})
-    void listShiftTypes({ limit: 100 })
+    void fetchAllPages(listShiftTypes, {})
       .then((res) => setShiftTypes(res.data))
       .catch(() => {})
   }, [])
@@ -143,9 +146,13 @@ export default function PlanningPage() {
   }, [calendar, view])
 
   const days = calendar?.days ?? []
-  const employees = calendar?.employees ?? []
+  const employees = useMemo(() => calendar?.employees ?? [], [calendar])
   const ids = employees.map((employee) => employee.id)
   const compact = view === 'month'
+  const list = usePagedList(employees, {
+    text: (employee) => `${employee.firstName} ${employee.lastName} ${employee.branch ?? ''}`,
+    resetKey: branchId,
+  })
 
   /** Horaires visibles sur la période : ils donnent la légende et les teintes. */
   const legend = useMemo(() => {
@@ -209,6 +216,7 @@ export default function PlanningPage() {
           </p>
 
           <div className="ms-auto flex w-full flex-wrap items-center gap-3 sm:w-auto">
+            <ListSearch list={list} placeholder="Rechercher un employé" className="sm:w-56" />
             <div className="min-w-44 flex-1">
               <SelectSearch
                 instanceId="planning-branch"
@@ -276,7 +284,7 @@ export default function PlanningPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {employees.map((employee) => (
+                  {list.rows.map((employee) => (
                     <tr key={employee.id}>
                       <th scope="row" className="sticky left-0 z-10 border-b border-slate-100 bg-surface-card px-4 py-1.5 text-left font-normal dark:border-border-dark dark:bg-surface-card-dark">
                         <span className="block max-w-40 truncate text-sm font-medium text-slate-900 dark:text-white">
@@ -334,7 +342,7 @@ export default function PlanningPage() {
                     {plannedCount(phoneDay, ids)} prévu{plannedCount(phoneDay, ids) > 1 ? 's' : ''} sur {employees.length}
                   </p>
                   <ul className="divide-y divide-slate-100 dark:divide-border-dark">
-                    {employees.map((employee) => (
+                    {list.rows.map((employee) => (
                       <li key={employee.id} className="flex items-center justify-between gap-3 px-4 py-2">
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-medium text-slate-900 dark:text-white">
@@ -349,6 +357,7 @@ export default function PlanningPage() {
                 </>
               ) : null}
             </div>
+            <ListFooter list={list} entityLabel="employés" />
           </>
         )}
 

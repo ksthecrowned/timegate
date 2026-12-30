@@ -1,5 +1,7 @@
 'use client'
 
+import { usePagedList } from '@/lib/hooks/use-paged-list'
+import { ListFooter } from '@/components/ui/PagedList'
 import { useCallback, useEffect, useState } from 'react'
 import { ApiErrorBanner, DetailCard, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
 import { FormField, Input, NumberInput } from '@/components/ui/FormField'
@@ -90,6 +92,8 @@ export default function EmployeeSalaryAdvancesCard({
     }
   }
 
+  const list = usePagedList(items, { pageSize: 10, resetKey: employeeId })
+
   return (
     <DetailCard
       bare={bare}
@@ -156,7 +160,7 @@ export default function EmployeeSalaryAdvancesCard({
               </tr>
             </thead>
             <tbody>
-              {items.map((row) => (
+              {list.rows.map((row) => (
                 <tr key={row.id} className="border-b border-slate-100 dark:border-slate-800">
                   <td className="py-2 pr-3 tabular-nums">{formatMoney(row.amount)}</td>
                   <td className="py-2 pr-3">
@@ -192,6 +196,7 @@ export default function EmployeeSalaryAdvancesCard({
             </tbody>
           </table>
         )}
+        <ListFooter list={list} entityLabel="avances" />
       </div>
     </DetailCard>
   )

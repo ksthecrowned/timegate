@@ -1,5 +1,8 @@
 'use client'
 
+import { usePagedList } from '@/lib/hooks/use-paged-list'
+import { ListFooter, ListSearch } from '@/components/ui/PagedList'
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import LeaveListItem, { type CalendarLeave } from '@/components/timegate/LeaveListItem'
 import EmptyState from '@/components/ui/EmptyState'
 import { SkeletonBlock } from '@/components/ui/Skeleton'
@@ -35,6 +38,10 @@ function leaveStatusClass(status: string) {
 
 const navBtnClass =
   'inline-flex size-9 items-center justify-center rounded-lg border border-slate-200/80 text-slate-600 hover:bg-slate-50 dark:border-border-dark dark:text-slate-300 dark:hover:bg-white/5'
+
+/** Ce qui demande une décision d'abord, puis qui est absent maintenant. */
+const LEAVE_GROUPS = ['À valider', 'En congé aujourd’hui', 'À venir', 'Terminés']
+const LEAVES_PER_DAY = 4
 
 export default function ManagerLeavesCalendarPage() {
   const now = new Date()
@@ -75,7 +82,7 @@ export default function ManagerLeavesCalendarPage() {
   }, [bounds.from, bounds.to, branchId])
 
   useEffect(() => {
-    void listBranches({ limit: 100 })
+    void fetchAllPages(listBranches, {})
       .then((res) => setBranchOptions(toSelectOptions(res.data)))
       .catch(() => {})
   }, [])
@@ -118,21 +125,26 @@ export default function ManagerLeavesCalendarPage() {
 
   const siteByEmployee = useMemo(() => new Map(employees.map((e) => [e.id, e.branch])), [employees])
 
-  // Ce qui demande une décision d'abord, puis qui est absent maintenant.
-  const leaveGroups = useMemo(() => {
-    const groups: Array<{ title: string; rows: CalendarLeave[] }> = [
-      { title: 'À valider', rows: [] },
-      { title: 'En congé aujourd’hui', rows: [] },
-      { title: 'À venir', rows: [] },
-      { title: 'Terminés', rows: [] },
-    ]
+  const orderedLeaves = useMemo(() => {
+    const groups: CalendarLeave[][] = LEAVE_GROUPS.map(() => [])
     for (const leave of monthLeaves) {
       const phase = leaveProgress(leave.fromDate, leave.toDate, today)?.phase
       const index = leave.status !== 'APPROVED' ? 0 : phase === 'current' ? 1 : phase === 'past' ? 3 : 2
-      groups[index].rows.push(leave)
+      groups[index].push(leave)
     }
-    return groups.filter((group) => group.rows.length > 0)
+    return groups.flatMap((rows, group) => rows.map((leave) => ({ leave, group })))
   }, [monthLeaves, today])
+
+  const list = usePagedList(orderedLeaves, {
+    text: ({ leave }) =>
+      `${leave.employee.firstName} ${leave.employee.lastName} ${leave.leaveType} ${siteByEmployee.get(leave.employee.id) ?? ''}`,
+    resetKey: `${bounds.from}|${branchId}`,
+  })
+  const leaveGroups = LEAVE_GROUPS.map((title, group) => ({
+    title,
+    total: list.filtered.filter((item) => item.group === group).length,
+    rows: list.rows.filter((item) => item.group === group).map((item) => item.leave),
+  })).filter((group) => group.rows.length > 0)
 
   const monthLabel = useMemo(() => {
     const d = new Date(Date.UTC(year, month - 1, 1))
@@ -231,7 +243,7 @@ export default function ManagerLeavesCalendarPage() {
                 >
                   {Number(iso.slice(8))}
                 </div>
-                {day?.leaves.map((leave) => (
+                {day?.leaves.slice(0, LEAVES_PER_DAY).map((leave) => (
                   <Link
                     key={`${iso}-${leave.id}`}
                     href={`/leaves/${leave.id}`}
@@ -241,6 +253,17 @@ export default function ManagerLeavesCalendarPage() {
                     {leave.employee.firstName} {leave.employee.lastName?.[0]}.
                   </Link>
                 ))}
+                {day && day.leaves.length > LEAVES_PER_DAY ? (
+                  <span
+                    className="block px-1 text-[10px] text-slate-500 dark:text-slate-400"
+                    title={day.leaves
+                      .slice(LEAVES_PER_DAY)
+                      .map((leave) => `${leave.employee.firstName} ${leave.employee.lastName}`)
+                      .join(', ')}
+                  >
+                    +{day.leaves.length - LEAVES_PER_DAY}
+                  </span>
+                ) : null}
               </div>
             ))}
           </div>
@@ -263,11 +286,13 @@ export default function ManagerLeavesCalendarPage() {
               : 'Les congés approuvés et les demandes en attente s’affichent ici.'}
           </EmptyState>
         ) : (
-          leaveGroups.map((group) => (
+          <>
+          <ListSearch list={list} placeholder="Rechercher un congé" className="m-4" />
+          {leaveGroups.map((group) => (
             <section key={group.title}>
               <h3 className="border-b border-slate-200/80 bg-slate-50/80 px-4 py-2 text-sm font-semibold text-slate-700 dark:border-border-dark dark:bg-white/3 dark:text-slate-200">
                 {group.title}{' '}
-                <span className="font-normal text-slate-500 dark:text-slate-400">{group.rows.length}</span>
+                <span className="font-normal text-slate-500 dark:text-slate-400">{group.total}</span>
               </h3>
               <ul className="divide-y divide-slate-200/80 border-b border-slate-200/80 dark:divide-border-dark dark:border-border-dark">
                 {group.rows.map((leave) => (
@@ -280,7 +305,9 @@ export default function ManagerLeavesCalendarPage() {
                 ))}
               </ul>
             </section>
-          ))
+          ))}
+          <ListFooter list={list} entityLabel="congés" />
+          </>
         )}
       </div>
     </div>

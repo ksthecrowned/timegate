@@ -1,5 +1,7 @@
 'use client'
 
+import { usePagedList } from '@/lib/hooks/use-paged-list'
+import { ListFooter } from '@/components/ui/PagedList'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
@@ -19,6 +21,8 @@ import {
 } from '@/lib/timegate/csv-import'
 import { HttpError } from '@/lib/http'
 
+const NO_ERRORS: Array<{ row: number; message: string }> = []
+
 export default function ImportEmployeesPage() {
   const router = useRouter()
   const [fileName, setFileName] = useState('')
@@ -27,6 +31,7 @@ export default function ImportEmployeesPage() {
   const [submitError, setSubmitError] = useState('')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<Awaited<ReturnType<typeof bulkCreateEmployees>> | null>(null)
+  const errorList = usePagedList(result?.errors ?? NO_ERRORS)
 
   const [references, setReferences] = useState<ImportReferences | null>(null)
 
@@ -185,13 +190,16 @@ export default function ImportEmployeesPage() {
               {result.created} créé(s), {result.failed} erreur(s)
             </p>
             {result.errors.length > 0 && (
+              <>
               <ul className="text-sm text-red-600 dark:text-red-400 space-y-1">
-                {result.errors.map((error) => (
+                {errorList.rows.map((error) => (
                   <li key={`${error.row}-${error.message}`}>
                     Ligne {error.row} : {error.message}
                   </li>
                 ))}
               </ul>
+              <ListFooter list={errorList} entityLabel="erreurs" />
+              </>
             )}
           </div>
         )}

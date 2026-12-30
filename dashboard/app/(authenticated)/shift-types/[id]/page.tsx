@@ -1,5 +1,7 @@
 'use client'
 
+import { usePagedList } from '@/lib/hooks/use-paged-list'
+import { ListFooter, ListSearch } from '@/components/ui/PagedList'
 import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { ApiErrorBanner, DetailCard, DetailRow, primaryBtnClass } from '@/components/timegate/ui'
 import ScheduleDayExceptionForm from '@/components/timegate/ScheduleDayExceptionForm'
@@ -39,6 +41,12 @@ export default function ShiftTypeDetailPage() {
   const [exceptionError, setExceptionError] = useState('')
   const [editingException, setEditingException] = useState<ScheduleDayException | null>(null)
   const [showCreateException, setShowCreateException] = useState(false)
+
+  const exceptionList = usePagedList(exceptions, {
+    text: (item) =>
+      `${formatApiDate(item.workDate)} ${item.isOff ? 'Non travaillé' : 'Horaires modifiés'} ${item.note ?? ''}`,
+    resetKey: id,
+  })
 
   const loadExceptions = useCallback(async () => {
     setExceptionsLoading(true)
@@ -196,6 +204,7 @@ export default function ShiftTypeDetailPage() {
             </p>
           ) : (
             <div className="overflow-x-auto px-4 pb-4">
+              <ListSearch list={exceptionList} placeholder="Rechercher une date ou une note" className="mb-3" />
               <table className="min-w-full border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-left dark:border-slate-700">
@@ -207,7 +216,7 @@ export default function ShiftTypeDetailPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {exceptions.map((item) => (
+                  {exceptionList.rows.map((item) => (
                     <tr key={item.id} className="border-b border-slate-100 dark:border-slate-800">
                       <td className="py-2 pr-3">{formatApiDate(item.workDate)}</td>
                       <td className="py-2 pr-3">{item.isOff ? 'Non travaillé' : 'Horaires modifiés'}</td>
@@ -242,6 +251,7 @@ export default function ShiftTypeDetailPage() {
                   ))}
                 </tbody>
               </table>
+              <ListFooter list={exceptionList} entityLabel="exceptions" />
             </div>
           )}
 

@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useEffect, useState } from 'react'
 import { FormField, Input, SelectSearch, SwitcherField } from '@/components/ui/FormField'
 import { HintTooltip } from '@/components/ui/HintTooltip'
@@ -44,7 +45,7 @@ export default function KioskForm({
   const [error, setError] = useState('')
 
   useEffect(() => {
-    void listBranches({ limit: 100 }).then((res) => {
+    void fetchAllPages(listBranches, {}).then((res) => {
       setBranchOptions(toSelectOptions(res.data))
     })
   }, [])
@@ -68,7 +69,7 @@ export default function KioskForm({
       setLocationOptions([])
       return
     }
-    void listShiftLocations({ branchId: form.branchId, limit: 100 }).then((res) => {
+    void fetchAllPages(listShiftLocations, { branchId: form.branchId }).then((res) => {
       setLocationOptions(toSelectOptions(res.data))
     })
   }, [form.branchId])

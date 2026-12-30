@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { ApiErrorBanner, FormCard, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
 import {
     DateField,
@@ -117,15 +118,15 @@ export default function EmployeeForm({
 
   useEffect(() => {
     void Promise.all([
-      listBranches({ limit: 100 }),
-      listDepartments(),
-      listDesignations(),
-      listEmploymentTypes(),
-      listHolidayLists(),
-      listCountries({ limit: 100 }),
+      fetchAllPages(listBranches, {}),
+      fetchAllPages(listDepartments, {}),
+      fetchAllPages(listDesignations, {}),
+      fetchAllPages(listEmploymentTypes, {}),
+      fetchAllPages(listHolidayLists, {}),
+      fetchAllPages(listCountries, {}),
       // Pay groups are ADMIN-only; MANAGER can reach this form (e.g. via kiosk-pin/nfc
       // sub-actions) but must not fail loading the other option lists if this 403s.
-      listPayGroups({ limit: 100 }).catch(() => ({ data: [] as import('@/lib/timegate/types').PayGroup[] })),
+      fetchAllPages(listPayGroups, {}).catch(() => ({ data: [] as import('@/lib/timegate/types').PayGroup[] })),
     ]).then(([branches, departments, designations, employmentTypes, holidayLists, countries, payGroups]) => {
       setBranchOptions(toSelectOptions(branches.data))
       setDepartmentOptions(toSelectOptions(departments.data))
@@ -164,7 +165,7 @@ export default function EmployeeForm({
       setCityOptions([])
       return
     }
-    void listCities({ countryId: form.countryId, limit: 100 }).then((res) =>
+    void fetchAllPages(listCities, { countryId: form.countryId }).then((res) =>
       setCityOptions(res.data.map((c) => ({ value: c.id, label: c.name }))),
     )
   }, [form.countryId])

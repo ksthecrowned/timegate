@@ -45,6 +45,7 @@ const columns: Column<LateRecord>[] = [
 
 export default function LateRecordsPage() {
   const [data, setData] = useState<LateRecord[]>([])
+  const [total, setTotal] = useState(0)
   const [showAll, setShowAll] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -53,7 +54,9 @@ export default function LateRecordsPage() {
     setLoading(true)
     setError('')
     try {
-      setData((await fetchAllPages(listLateRecords, {})).data)
+      const res = await fetchAllPages(listLateRecords, {})
+      setData(res.data)
+      setTotal(res.total)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {
@@ -86,6 +89,7 @@ export default function LateRecordsPage() {
         Afficher aussi les retards justifiés
       </label>
       <DataTable
+        availableTotal={showAll ? total : undefined}
         loading={loading}
         data={showAll ? data : pending}
         columns={columns}

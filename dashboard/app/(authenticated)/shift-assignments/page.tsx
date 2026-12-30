@@ -30,6 +30,7 @@ const columns: Column<ShiftAssignment>[] = [
 
 export default function ShiftAssignmentsPage() {
   const [data, setData] = useState<ShiftAssignment[]>([])
+  const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -37,7 +38,9 @@ export default function ShiftAssignmentsPage() {
     setLoading(true)
     setError('')
     try {
-      setData((await fetchAllPages(listShiftAssignments, {})).data)
+      const res = await fetchAllPages(listShiftAssignments, {})
+      setData(res.data)
+      setTotal(res.total)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {
@@ -63,6 +66,7 @@ export default function ShiftAssignmentsPage() {
         </div>
       )}
       <DataTable
+          availableTotal={total}
           loading={loading}
           data={data}
           columns={columns}

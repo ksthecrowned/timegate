@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { ApiErrorBanner, FormCard, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
 import { FormField, Input, SelectSearch, SwitcherField } from '@/components/ui/FormField'
 import PhoneInput from '@/components/ui/PhoneInput'
@@ -45,7 +46,7 @@ export default function BranchForm({ initial, submitLabel, onSubmit, onCancel }:
   const [error, setError] = useState('')
 
   useEffect(() => {
-    void listCountries({ limit: 100 }).then((res) => {
+    void fetchAllPages(listCountries, {}).then((res) => {
       setCountryOptions(res.data.map((c) => ({ value: c.id, label: `${c.name} (${c.isoCode})` })))
       setCountryMetaById(
         Object.fromEntries(
@@ -60,7 +61,7 @@ export default function BranchForm({ initial, submitLabel, onSubmit, onCancel }:
       setCityOptions([])
       return
     }
-    void listCities({ countryId: form.countryId, limit: 100 }).then((res) =>
+    void fetchAllPages(listCities, { countryId: form.countryId }).then((res) =>
       setCityOptions(res.data.map((c) => ({ value: c.id, label: c.name }))),
     )
   }, [form.countryId])

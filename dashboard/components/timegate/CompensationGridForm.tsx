@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useEffect, useState } from 'react'
 import { ApiErrorBanner, FormCard, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
 import { DateField, FormField, NumberInput, SelectSearch } from '@/components/ui/FormField'
@@ -36,7 +37,7 @@ export default function CompensationGridForm({
   const [error, setError] = useState('')
 
   useEffect(() => {
-    void Promise.all([listDesignations(), listEmploymentTypes()]).then(
+    void Promise.all([fetchAllPages(listDesignations, {}), fetchAllPages(listEmploymentTypes, {})]).then(
       ([designations, employmentTypes]) => {
         setDesignationOptions(toSelectOptions(designations.data))
         setEmploymentTypeOptions(toSelectOptions(employmentTypes.data))

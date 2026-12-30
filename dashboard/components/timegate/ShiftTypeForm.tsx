@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { useEffect, useMemo, useState } from 'react'
 import { FormField, Input, SelectSearch, SwitcherField } from '@/components/ui/FormField'
 import FormTabs from '@/components/ui/FormTabs'
@@ -93,7 +94,7 @@ export default function ShiftTypeForm({
   )
 
   useEffect(() => {
-    void listBranches({ limit: 100 }).then((res) => setBranchOptions(toSelectOptions(res.data)))
+    void fetchAllPages(listBranches, {}).then((res) => setBranchOptions(toSelectOptions(res.data)))
   }, [])
 
   useEffect(() => {

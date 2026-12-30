@@ -1,5 +1,8 @@
 'use client'
 
+import { usePagedList } from '@/lib/hooks/use-paged-list'
+import { fetchAllPages } from '@/lib/fetch-all-pages'
+import { ListFooter } from '@/components/ui/PagedList'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { FormField, Input, Textarea, DateField } from '@/components/ui/FormField'
 import { SkeletonBlock } from '@/components/ui/Skeleton'
@@ -109,7 +112,7 @@ export default function EmployeeContractsCard({
   const [error, setError] = useState('')
 
   const load = async () => {
-    const res = await listEmployeeContracts({ employeeId, limit: 50 })
+    const res = await fetchAllPages(listEmployeeContracts, { employeeId })
     setContracts(res.data ?? [])
   }
 
@@ -135,6 +138,7 @@ export default function EmployeeContractsCard({
       past: sorted.filter((c) => !c.isCurrent),
     }
   }, [contracts])
+  const pastList = usePagedList(past, { pageSize: 10, resetKey: employeeId })
 
   function resetFormState() {
     setForm(emptyForm())
@@ -472,8 +476,9 @@ export default function EmployeeContractsCard({
               Historique ({past.length})
             </h3>
             <div className="divide-y divide-slate-200/80 rounded-xl border border-slate-200/80 dark:divide-border-dark dark:border-border-dark">
-              {past.map(renderContract)}
+              {pastList.rows.map(renderContract)}
             </div>
+            <ListFooter list={pastList} entityLabel="contrats" />
           </div>
         ) : null}
       </div>

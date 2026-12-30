@@ -53,6 +53,19 @@ export function getPayrollRunLines(id: string, params?: PayrollLinesQuery) {
   return http.get<PayrollLine[]>(`/payroll-runs/${id}/lines`, { params })
 }
 
+const LINES_PER_CALL = 1000
+
+/** Toutes les lignes : l'API en rend 1 000 au plus par appel, sans indiquer le total. */
+export async function getAllPayrollRunLines(id: string, params?: Omit<PayrollLinesQuery, 'page' | 'limit'>) {
+  const lines: PayrollLine[] = []
+  for (let page = 1; ; page += 1) {
+    const batch = await getPayrollRunLines(id, { ...params, page, limit: LINES_PER_CALL })
+    if (!Array.isArray(batch)) return lines
+    lines.push(...batch)
+    if (batch.length < LINES_PER_CALL) return lines
+  }
+}
+
 export function exportPayrollRun(id: string) {
   return http.get<{ filename: string; xlsx: string }>(`/payroll-runs/${id}/export`)
 }

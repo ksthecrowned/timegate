@@ -33,6 +33,7 @@ const columns: Column<Leave>[] = [
 
 export default function LeavesPage() {
   const [data, setData] = useState<Leave[]>([])
+  const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -40,7 +41,9 @@ export default function LeavesPage() {
     setLoading(true)
     setError('')
     try {
-      setData((await fetchAllPages(listLeaves, {})).data)
+      const res = await fetchAllPages(listLeaves, {})
+      setData(res.data)
+      setTotal(res.total)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
     } finally {
@@ -60,6 +63,7 @@ export default function LeavesPage() {
       />
       <ApiErrorBanner message={error} />
       <DataTable
+        availableTotal={total}
         loading={loading}
         data={data}
         columns={columns}

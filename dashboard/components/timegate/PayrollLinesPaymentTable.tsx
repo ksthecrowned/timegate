@@ -1,5 +1,8 @@
 'use client'
 
+import { usePagedList } from '@/lib/hooks/use-paged-list'
+import { ListFooter, ListSearch } from '@/components/ui/PagedList'
+import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { ApiErrorBanner, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
 import EmployeeTableCell from '@/components/timegate/EmployeeTableCell'
@@ -15,7 +18,7 @@ import { listBranches } from '@/lib/timegate/branches'
 import { listPayGroups } from '@/lib/timegate/pay-groups'
 import {
   formatMoney,
-  getPayrollRunLines,
+  getAllPayrollRunLines,
   markLinesPaid,
   type PayrollLinesQuery,
 } from '@/lib/timegate/payroll-runs'
@@ -76,10 +79,10 @@ export default function PayrollLinesPaymentTable({
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
   useEffect(() => {
-    void listBranches({ limit: 100 }).then((res) =>
+    void fetchAllPages(listBranches, {}).then((res) =>
       setBranchOptions([ALL_BRANCH_OPTION, ...toSelectOptions(res.data)]),
     )
-    void listPayGroups({ limit: 100 }).then((res) =>
+    void fetchAllPages(listPayGroups, {}).then((res) =>
       setPayGroupOptions([ALL_PAY_GROUP_OPTION, ...toSelectOptions(res.data)]),
     )
   }, [])
@@ -88,14 +91,13 @@ export default function PayrollLinesPaymentTable({
     setLoading(true)
     setError('')
     try {
-      const query: PayrollLinesQuery = { limit: 1000 }
+      const query: PayrollLinesQuery = {}
       if (branchId) query.branchId = branchId
       if (payGroupId) query.payGroupId = payGroupId
       if (paymentStatus) query.paymentStatus = paymentStatus
       if (dueFrom) query.dueFrom = toIsoDate(dueFrom)
       if (dueTo) query.dueTo = toIsoDate(dueTo)
-      const res = await getPayrollRunLines(runId, query)
-      const next = Array.isArray(res) ? res : []
+      const next = await getAllPayrollRunLines(runId, query)
       setLines(next)
       setSelected(new Set())
       onLinesLoaded?.(next)
@@ -110,7 +112,16 @@ export default function PayrollLinesPaymentTable({
     void load()
   }, [load, refreshKey])
 
-  const selectableLines = useMemo(() => lines.filter((l) => l.paymentStatus !== 'PAID'), [lines])
+  const list = usePagedList(lines, {
+    text: (line) => (line.employee ? `${line.employee.firstName} ${line.employee.lastName}` : ''),
+    resetKey: [branchId, payGroupId, paymentStatus, dueFrom, dueTo].join('|'),
+  })
+  const selectableLines = useMemo(
+    () => list.filtered.filter((l) => l.paymentStatus !== 'PAID'),
+    [list.filtered],
+  )
+  // Lignes cochées que la recherche masque : à signaler avant de payer.
+  const hiddenSelected = selected.size - list.filtered.filter((l) => selected.has(l.id)).length
   const allSelected = selectableLines.length > 0 && selectableLines.every((l) => selected.has(l.id))
   const hasActiveFilters = Boolean(branchId || payGroupId || paymentStatus || dueFrom || dueTo)
   const canMarkPaid = runStatus === 'LOCKED' || runStatus === 'PARTIALLY_PAID'
@@ -125,7 +136,14 @@ export default function PayrollLinesPaymentTable({
   }
 
   function toggleSelectAll() {
-    setSelected(allSelected ? new Set() : new Set(selectableLines.map((l) => l.id)))
+    setSelected((prev) => {
+      const next = new Set(prev)
+      for (const line of selectableLines) {
+        if (allSelected) next.delete(line.id)
+        else next.add(line.id)
+      }
+      return next
+    })
   }
 
   function resetFilters() {
@@ -138,7 +156,8 @@ export default function PayrollLinesPaymentTable({
 
   async function handleMarkPaid() {
     if (selected.size === 0) return
-    if (!window.confirm(`Marquer ${selected.size} ligne(s) comme payée(s) ?`)) return
+    const hidden = hiddenSelected > 0 ? `, dont ${hiddenSelected} masquée(s) par la recherche` : ''
+    if (!window.confirm(`Marquer ${selected.size} ligne(s) comme payée(s)${hidden} ?`)) return
     setMarking(true)
     setError('')
     setMessage('')
@@ -203,6 +222,7 @@ export default function PayrollLinesPaymentTable({
       </div>
 
       <div className="flex flex-wrap items-end gap-3 px-4 pb-4 md:px-5">
+        <ListSearch list={list} placeholder="Rechercher un employé" className="sm:w-56" />
         <div className="min-w-40 flex-1 sm:max-w-56">
           <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Site</label>
           <SelectSearch
@@ -290,6 +310,11 @@ export default function PayrollLinesPaymentTable({
           >
             {marking ? 'Marquage…' : `Marquer payées (${selected.size})`}
           </button>
+          {hiddenSelected > 0 ? (
+            <span className="text-sm text-amber-700 dark:text-amber-400">
+              dont {hiddenSelected} masquée{hiddenSelected > 1 ? 's' : ''} par la recherche
+            </span>
+          ) : null}
         </div>
       ) : null}
 
@@ -323,7 +348,7 @@ export default function PayrollLinesPaymentTable({
                 </td>
               </tr>
             ) : (
-              lines.map((line) => {
+              list.rows.map((line) => {
                 const isPaid = line.paymentStatus === 'PAID'
                 const overdue = isOverdue(line)
                 const isExpanded = expandedId === line.id
@@ -422,6 +447,7 @@ export default function PayrollLinesPaymentTable({
             )}
           </tbody>
         </table>
+        <ListFooter list={list} entityLabel="lignes" />
       </div>
     </div>
   )

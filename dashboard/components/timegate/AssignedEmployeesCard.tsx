@@ -1,5 +1,7 @@
 'use client'
 
+import { usePagedList } from '@/lib/hooks/use-paged-list'
+import { ListFooter, ListSearch } from '@/components/ui/PagedList'
 import EmployeeTableCell from '@/components/timegate/EmployeeTableCell'
 import EmptyState from '@/components/ui/EmptyState'
 import { SkeletonBlock } from '@/components/ui/Skeleton'
@@ -10,6 +12,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 const SHOWN = 10
+const NO_EMPLOYEES: Employee[] = []
 
 type AssignedEmployeesCardProps = {
   /** Champ de l'employé qui le rattache à cette fiche. */
@@ -22,7 +25,6 @@ type AssignedEmployeesCardProps = {
 export default function AssignedEmployeesCard({ field, id, emptyText }: AssignedEmployeesCardProps) {
   const [employees, setEmployees] = useState<Employee[] | null>(null)
   const [failed, setFailed] = useState(false)
-  const [showAll, setShowAll] = useState(false)
 
   useEffect(() => {
     let stale = false
@@ -40,7 +42,11 @@ export default function AssignedEmployeesCard({ field, id, emptyText }: Assigned
     }
   }, [field, id])
 
-  const shown = showAll ? employees : employees?.slice(0, SHOWN)
+  const list = usePagedList(employees ?? NO_EMPLOYEES, {
+    text: (e) => [e.firstName, e.lastName, e.email, e.designation, e.department, e.branch?.name].filter(Boolean).join(' '),
+    pageSize: SHOWN,
+    resetKey: id,
+  })
 
   return (
     <section className="tg-card mb-4 overflow-hidden">
@@ -54,7 +60,7 @@ export default function AssignedEmployeesCard({ field, id, emptyText }: Assigned
         <p className="px-4 py-4 text-sm text-slate-500 md:px-5 dark:text-slate-400">
           La liste des employés n’a pas pu être chargée.
         </p>
-      ) : !employees || !shown ? (
+      ) : !employees ? (
         <div className="space-y-4 p-4 md:px-5" role="status" aria-label="Chargement des employés">
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex items-center gap-3">
@@ -69,8 +75,9 @@ export default function AssignedEmployeesCard({ field, id, emptyText }: Assigned
         </EmptyState>
       ) : (
         <>
+          <ListSearch list={list} placeholder="Rechercher un employé" className="m-4" />
           <ul className="divide-y divide-slate-200/80 dark:divide-border-dark">
-            {shown.map((employee) => {
+            {list.rows.map((employee) => {
               const detail = [
                 field === 'designationId' ? employee.department : employee.designation,
                 field === 'branchId' ? employee.department : employee.branch?.name,
@@ -90,15 +97,7 @@ export default function AssignedEmployeesCard({ field, id, emptyText }: Assigned
               )
             })}
           </ul>
-          {employees.length > SHOWN && !showAll ? (
-            <button
-              type="button"
-              onClick={() => setShowAll(true)}
-              className="w-full border-t border-slate-200/80 px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/5 dark:border-border-dark dark:text-accent"
-            >
-              Afficher les {employees.length} employés
-            </button>
-          ) : null}
+          <ListFooter list={list} entityLabel="employés" />
         </>
       )}
     </section>

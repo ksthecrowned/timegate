@@ -42,7 +42,7 @@ export default function LeaveForm({ initial, submitLabel, onSubmit, onCancel }: 
   const [error, setError] = useState('')
 
   useEffect(() => {
-    void Promise.all([fetchAllPages(listEmployees, {}), listLeaveTypes()]).then(
+    void Promise.all([fetchAllPages(listEmployees, {}), fetchAllPages(listLeaveTypes, {})]).then(
       ([employees, leaveTypes]) => {
         setEmployeeOptions(
           toSelectOptions(
