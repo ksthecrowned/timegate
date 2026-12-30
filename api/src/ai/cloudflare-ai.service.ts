@@ -2,13 +2,16 @@ import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config';
 import type { CloudflareChatResult, CopilotChatMessage, CopilotToolDefinition } from './ai.types';
 
+/** Vérifié avec les questions et les outils de l'assistant (30/12/2026). */
+export const DEFAULT_AI_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+
 @Injectable()
 export class CloudflareAiService {
   private readonly logger = new Logger(CloudflareAiService.name);
   private readonly accountId: string | null;
   private readonly gatewayId: string | null;
   private readonly apiToken: string | null;
-  private readonly model: string;
+  private model: string;
   private readonly timeoutMs: number;
 
   constructor(private readonly config: ConfigService) {
@@ -19,7 +22,7 @@ export class CloudflareAiService {
     this.gatewayId = this.config.get<string>('CLOUDFLARE_AI_GATEWAY_ID')?.trim() ?? null;
     this.apiToken = this.config.get<string>('CLOUDFLARE_AI_API_TOKEN')?.trim() ?? null;
     this.model =
-      this.config.get<string>('CLOUDFLARE_AI_MODEL')?.trim() ?? '@cf/qwen/qwen3-30b-a3b-fp8';
+      this.config.get<string>('CLOUDFLARE_AI_MODEL')?.trim() || DEFAULT_AI_MODEL;
     this.timeoutMs = Number(this.config.get<string>('AI_COPILOT_REQUEST_TIMEOUT_MS') ?? '30000');
 
     if (!this.accountId || !this.apiToken) {
@@ -39,6 +42,8 @@ export class CloudflareAiService {
     metadata: { companyId: string; userId: string; feature: string };
   }): Promise<CloudflareChatResult> {
     this.assertConfigured();
+    // Une autre question peut changer this.model pendant l'appel.
+    const model = this.model;
 
     const systemTools = params.tools
       .map(
@@ -81,11 +86,11 @@ export class CloudflareAiService {
     }
 
     const body = JSON.stringify({
-      model: this.model,
+      model,
       messages,
       max_tokens: 2048,
       temperature: 0.2,
-      ...(this.isQwenModel() ? { chat_template_kwargs: { enable_thinking: false } } : {}),
+      ...(this.canSkipThinking() ? { chat_template_kwargs: { enable_thinking: false } } : {}),
     });
 
     const controller = new AbortController();
@@ -102,6 +107,19 @@ export class CloudflareAiService {
       if (!response.ok) {
         const detail = await response.text().catch(() => '');
         this.logger.warn(`Cloudflare AI error ${response.status}: ${detail.slice(0, 400)}`);
+        // Cloudflare retire régulièrement des modèles : 410 (ou 404) et plus aucune réponse.
+        if (response.status === 410 || response.status === 404) {
+          if (model !== DEFAULT_AI_MODEL) {
+            this.logger.error(
+              `Modèle ${model} retiré par Cloudflare : passage à ${DEFAULT_AI_MODEL}. Mettez à jour CLOUDFLARE_AI_MODEL.`,
+            );
+            this.model = DEFAULT_AI_MODEL;
+            return await this.chat(params);
+          }
+          throw new ServiceUnavailableException(
+            'Le modèle de l’assistant n’est plus disponible chez Cloudflare. Contactez le support TimeGate.',
+          );
+        }
         if (response.status === 401 || response.status === 403) {
           throw new ServiceUnavailableException(
             'Authentification Cloudflare AI invalide. Vérifiez CLOUDFLARE_AI_API_TOKEN (token Workers AI) et les permissions du gateway.',
@@ -124,7 +142,7 @@ export class CloudflareAiService {
         content,
         inputTokens: usage.inputTokens,
         outputTokens: usage.outputTokens,
-        model: this.model,
+        model,
       };
     } catch (error) {
       if (error instanceof ServiceUnavailableException) throw error;
@@ -143,6 +161,11 @@ export class CloudflareAiService {
         'Cloudflare AI non configuré (CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_AI_API_TOKEN requis).',
       );
     }
+  }
+
+  /** Réflexion désactivable : sans elle, la réponse arrive plus vite et le JSON est plus fiable. */
+  private canSkipThinking(): boolean {
+    return /qwen|gemma-4|glm/i.test(this.model);
   }
 
   private isQwenModel(): boolean {
