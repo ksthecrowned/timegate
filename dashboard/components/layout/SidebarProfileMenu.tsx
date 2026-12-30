@@ -7,6 +7,7 @@ import {
   subscriptionStatusShortLabel,
   upgradeTargetPlan,
 } from '@/lib/subscription-ui'
+import { clearLocalUserData } from '@/lib/timegate/clear-local-data'
 import { getRoleLabel } from '@/lib/timegate/roles'
 import { signOut, useSession } from 'next-auth/react'
 import Link from 'next/link'
@@ -42,6 +43,7 @@ export default function SidebarProfileMenu() {
   const isAdmin = session?.user?.role === 'ADMIN'
 
   const handleLogout = () => {
+    clearLocalUserData()
     void signOut({ callbackUrl: '/login' })
   }
 

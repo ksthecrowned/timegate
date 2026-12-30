@@ -1,6 +1,8 @@
 'use client'
-import { Fragment, useState, useMemo } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { SkeletonBlock, SkeletonDataTableBody } from '@/components/ui/Skeleton'
+import { useAnchoredPosition } from '@/lib/hooks/use-anchored-position'
 import { http, HttpError } from '@/lib/http'
 import { ApiErrorBanner } from '../timegate/ui'
 import { downloadBase64File } from '@/lib/timegate/attendance'
@@ -49,6 +51,8 @@ interface DataTableProps<T> {
   renderExpandedRow?: (row: T) => React.ReactNode
   /** Si défini : page courante = `data` déjà paginée côté API. */
   serverPagination?: ServerPaginationProps
+  /** Sans carte autour, quand le tableau est déjà dans une carte. */
+  embedded?: boolean
 }
 
 const toolbarBtnClass =
@@ -82,6 +86,72 @@ const FilterSVG = () => (
   </svg>
 )
 
+/** Filtre d'une colonne, rendu hors du tableau pour ne pas être coupé quand il est court. */
+function ColumnFilter({ label, placeholder, value, onChange }: {
+  label: string
+  placeholder: string
+  value: string
+  onChange: (value: string) => void
+}) {
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+  const style = useAnchoredPosition(buttonRef, panelRef, open)
+  const placed = style.visibility !== 'hidden'
+
+  useEffect(() => {
+    if (open && placed) panelRef.current?.querySelector('input')?.focus({ preventScroll: true })
+  }, [open, placed])
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (panelRef.current?.contains(target) || buttonRef.current?.contains(target)) return
+      setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+  }, [open])
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label={`Filtrer : ${label}`}
+        aria-expanded={open}
+        className={`ms-2 size-[30px] inline-flex justify-center items-center rounded-lg border border-transparent hover:border-slate-200 focus:outline-none focus-visible:border-primary dark:hover:border-border-dark ${
+          value ? 'bg-primary/10 text-primary dark:text-accent' : 'text-slate-500 dark:text-slate-400'
+        }`}
+      >
+        <FilterSVG/>
+      </button>
+      {open
+        ? createPortal(
+            <div ref={panelRef} style={style} className="z-50 w-52 tg-card p-2 shadow-md">
+              <input
+                type="text"
+                aria-label={`Filtrer : ${label}`}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Escape' && e.key !== 'Enter') return
+                  setOpen(false)
+                  buttonRef.current?.focus()
+                }}
+                placeholder={placeholder}
+                className="py-1 px-2.5 block w-full border border-slate-200/80 rounded-md text-[13px] bg-surface focus:border-primary focus:ring-primary dark:bg-surface-dark dark:border-border-dark dark:text-slate-200 dark:placeholder-slate-500"
+              />
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
+  )
+}
+
 /** Texte d'une cellule tel qu'affiché. Pour l'export, les dates sont au format 31/12/2026. */
 function cellText<T extends Record<string, unknown>>(col: Column<T>, row: T, forExport = false): string {
   const value = row[col.key as keyof T]
@@ -98,13 +168,12 @@ export default function DataTable<T extends Record<string, unknown>>({
   data, columns, searchPlaceholder = 'Rechercher…', pageSize: defaultPageSize = 20,
   emptyMessage = 'Aucune donnée disponible.', actions, entityLabel = 'entrées', tableId = 'table',
   apiBaseUrl, exportParams, loading = false, onRowClick, selectedRowId, rowIdKey = 'id' as keyof T,
-  expandedRowId = null, renderExpandedRow, serverPagination,
+  expandedRowId = null, renderExpandedRow, serverPagination, embedded = false,
 }: DataTableProps<T>) {
   const safeData = data ?? []
   const serverMode = Boolean(serverPagination)
   const [search, setSearch] = useState('')
   const [colFilters, setColFilters] = useState<Record<string, string>>({})
-  const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortDir, setSortDir] = useState<'asc'|'desc'>('asc')
   const [page, setPage] = useState(1)
@@ -224,7 +293,7 @@ export default function DataTable<T extends Record<string, unknown>>({
     }
   }
   return (
-    <div className={`flex flex-col w-full mx-auto tg-card border-t-4 border-t-primary mb-4 shadow-xs ${loading ? 'opacity-90' : ''}`} aria-busy={loading}>
+    <div className={`flex flex-col w-full mx-auto ${embedded ? '' : 'tg-card border-t-4 border-t-primary mb-4 shadow-xs'} ${loading ? 'opacity-90' : ''}`} aria-busy={loading}>
       <div className="py-4 md:py-5 px-3 rounded-xl">
 
         {/* Toolbar */}
@@ -336,9 +405,9 @@ export default function DataTable<T extends Record<string, unknown>>({
             })
           )}
         </ul>
-        <div className="relative hidden overflow-x-auto md:block md:min-h-[480px]">
+        <div className="relative hidden overflow-x-auto md:block">
           <div className="min-w-full inline-block align-middle">
-            <div className="md:min-h-[480px]">
+            <div>
               <table className="min-w-full">
                 <thead className="border-b border-slate-200/80 dark:border-border-dark bg-slate-50/80 dark:bg-surface-elevated-dark/50">
                   <tr>
@@ -347,24 +416,15 @@ export default function DataTable<T extends Record<string, unknown>>({
                         {col.filterable ? (
                           <div className="flex items-center">
                             <span className="py-1 px-2.5 text-sm text-slate-500 rounded-md dark:text-slate-400">{col.label}</span>
-                            <div className="relative ms-2">
-                              <button type="button" onClick={()=>setOpenFilter(openFilter===String(col.key)?null:String(col.key))}
-                                className="size-[30px] inline-flex justify-center items-center gap-2 rounded-lg text-slate-500 border border-transparent hover:border-slate-200 focus:outline-none dark:text-slate-400 dark:hover:border-border-dark">
-                                <FilterSVG/>
-                              </button>
-                              {openFilter===String(col.key) && (
-                                <>
-                                  <div className="fixed inset-0 z-10" onClick={()=>setOpenFilter(null)}/>
-                                  <div className="absolute z-20 tg-card shadow-md p-2 mt-2" style={{minWidth:160}}>
-                                    <div className="max-w-sm flex gap-x-2">
-                                      <input type="text" autoFocus value={colFilters[String(col.key)]??''} onChange={e=>{setColFilters(f=>({...f,[String(col.key)]:e.target.value}));if(!serverMode) setPage(1)}}
-                                        className="py-1 px-2.5 block w-full border border-slate-200/80 rounded-md text-[13px] bg-surface focus:border-primary focus:ring-primary dark:bg-surface-dark dark:border-border-dark dark:text-slate-200 dark:placeholder-slate-500"
-                                        placeholder={col.filterPlaceholder??col.label.toLowerCase()}/>
-                                    </div>
-                                  </div>
-                                </>
-                              )}
-                            </div>
+                            <ColumnFilter
+                              label={col.label}
+                              placeholder={col.filterPlaceholder ?? col.label.toLowerCase()}
+                              value={colFilters[String(col.key)] ?? ''}
+                              onChange={(value) => {
+                                setColFilters((f) => ({ ...f, [String(col.key)]: value }))
+                                if (!serverMode) setPage(1)
+                              }}
+                            />
                           </div>
                         ) : (
                           <div className={`${sortHeaderClass} ${col.sortable ? 'cursor-pointer select-none' : ''}`}
@@ -405,7 +465,7 @@ export default function DataTable<T extends Record<string, unknown>>({
                           {col.render?col.render(row[col.key as keyof T],row):String(row[col.key as keyof T]??'—')}
                         </td>
                       ))}
-                      {actions && <td className={`${stickyActionsClass} p-3 whitespace-nowrap text-end text-sm font-medium`}><div className="inline-flex gap-x-2">{actions(row)}</div></td>}
+                      {actions && <td onClick={(e) => e.stopPropagation()} className={`${stickyActionsClass} p-3 whitespace-nowrap text-end text-sm font-medium`}><div className="inline-flex gap-x-2">{actions(row)}</div></td>}
                     </tr>
                     {isExpanded ? (
                       <tr className="bg-slate-50/70 dark:bg-white/3">
@@ -426,6 +486,7 @@ export default function DataTable<T extends Record<string, unknown>>({
 
         {/* Pagination */}
         <div className="mt-4 flex flex-wrap items-center gap-y-2">
+          {totalPages > 1 ? (
           <div className="flex items-center space-x-1">
             <button type="button" onClick={()=>goToPage(Math.max(1,activePage-1))} disabled={activePage===1}
               className={pageBtnClass}>
@@ -442,6 +503,7 @@ export default function DataTable<T extends Record<string, unknown>>({
               <span>»</span>
             </button>
           </div>
+          ) : null}
           <div className="text-xs text-slate-500 ms-auto dark:text-slate-400">
             {loading ? (
               <SkeletonBlock className="inline-block h-3 w-48 rounded-full align-middle" />

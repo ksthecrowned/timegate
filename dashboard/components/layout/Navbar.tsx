@@ -31,7 +31,7 @@ export default function Navbar() {
           <GlobalSearchBox />
 
           {/* Right section */}
-          <div className="w-full flex items-center justify-end ms-auto md:justify-between gap-x-1 md:gap-x-3">
+          <div className="flex shrink-0 items-center justify-end gap-x-1 md:w-full md:shrink md:justify-between md:gap-x-3">
 
             {/* Greeting */}
             <div className="hidden md:block">

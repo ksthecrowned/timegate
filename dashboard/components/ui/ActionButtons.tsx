@@ -3,8 +3,9 @@ import { useSubscriptionAccess, useViewOnly } from '@/components/providers/Subsc
 import { REVIEW_STATUS } from '@/constants'
 import { Tooltip } from '@/components/ui/HintTooltip'
 import Link from 'next/link'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import ConfirmModal from './ConfirmModal'
+import FloatingMenu from './FloatingMenu'
 
 interface Extra {
   label: string
@@ -38,10 +39,10 @@ const dangerBtnClass =
   'py-2.5 px-3 inline-flex items-center gap-x-2 text-sm font-medium rounded-lg border border-slate-200/80 bg-surface-card text-red-700 shadow-xs hover:bg-red-50 focus:outline-none disabled:opacity-50 disabled:pointer-events-none dark:bg-surface-elevated-dark dark:border-border-dark dark:text-red-400 dark:hover:bg-red-900/30'
 
 const menuItemClass =
-  'flex items-center gap-x-3.5 py-2 px-3 rounded-lg text-sm text-slate-700 hover:bg-primary/10 hover:text-primary focus:outline-none focus:bg-primary/10 dark:text-slate-200 dark:hover:bg-primary/15 dark:hover:text-teal-300'
+  'flex w-full items-center gap-x-3 whitespace-nowrap py-2 px-3 rounded-lg text-start text-sm text-slate-700 hover:bg-primary/10 hover:text-primary focus:outline-none focus:bg-primary/10 dark:text-slate-200 dark:hover:bg-primary/15 dark:hover:text-teal-300'
 
 const menuDangerClass =
-  'flex w-full items-center gap-x-3.5 py-2 px-3 rounded-lg text-sm text-red-700 hover:bg-red-50 focus:outline-none dark:text-red-400 dark:hover:bg-red-900/30'
+  'flex w-full items-center gap-x-3 whitespace-nowrap py-2 px-3 rounded-lg text-start text-sm text-red-700 hover:bg-red-50 focus:outline-none focus:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30 dark:focus:bg-red-900/30'
 
 type MenuAction = {
   key: string
@@ -72,7 +73,7 @@ export default function ActionButtons({
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirmType, setConfirmType] = useState<'delete' | 'toggle' | 'review'>('delete')
   const [activeReviewStatus, setActiveReviewStatus] = useState<REVIEW_STATUS>('REJECTED')
-  const menuRef = useRef<HTMLDivElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
 
   const writeEditHref = canWrite ? editHref : undefined
   const writeOnDelete = canWrite ? onDelete : undefined
@@ -135,20 +136,7 @@ export default function ActionButtons({
   const totalActions = (viewHref ? 1 : 0) + reviewCount + menuActions.length
   const useInlineIcons = totalActions > 0 && totalActions < 3
 
-  useEffect(() => {
-    if (!menuOpen) return
-    function handleClickOutside(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [menuOpen])
-
-  function closeMenu() {
-    setMenuOpen(false)
-  }
+  const closeMenu = useCallback(() => setMenuOpen(false), [])
 
   function renderIconAction(action: MenuAction): ReactNode {
     const className = action.danger ? dangerBtnClass : btnClass
@@ -270,9 +258,10 @@ export default function ActionButtons({
         {useInlineIcons
           ? menuActions.map(renderIconAction)
           : menuActions.length > 0 && (
-              <div ref={menuRef} className="relative inline-flex">
+              <div className="inline-flex">
                 <Tooltip content="Autres options">
                   <button
+                    ref={menuButtonRef}
                     type="button"
                     className={btnClass}
                     aria-haspopup="menu"
@@ -284,75 +273,71 @@ export default function ActionButtons({
                   </button>
                 </Tooltip>
 
-                {menuOpen && (
-                  <div
-                    className="absolute right-0 top-full z-50 mt-2 min-w-10 divide-y divide-slate-200/80 rounded-lg border border-slate-200/80 bg-surface-card shadow-lg dark:divide-border-dark dark:border-border-dark dark:bg-surface-card-dark"
-                    role="menu"
-                  >
-                    <div className="p-1 space-y-0.5">
-                      {menuActions
-                        .filter((a) => a.key !== 'delete')
-                        .map((action) =>
-                          action.href ? (
-                            action.href.startsWith('mailto:') ? (
-                              <a
-                                key={action.key}
-                                href={action.href}
-                                onClick={closeMenu}
-                                className={action.danger ? menuDangerClass : menuItemClass}
-                                role="menuitem"
-                              >
-                                <i className={`${action.icon} shrink-0 size-4`} /> {action.label}
-                              </a>
-                            ) : (
-                              <Link
-                                key={action.key}
-                                href={action.href}
-                                onClick={closeMenu}
-                                className={action.danger ? menuDangerClass : menuItemClass}
-                                role="menuitem"
-                              >
-                                <i className={`${action.icon} shrink-0 size-4`} /> {action.label}
-                              </Link>
-                            )
-                          ) : (
-                            <button
+                <FloatingMenu
+                  anchorRef={menuButtonRef}
+                  open={menuOpen}
+                  onClose={closeMenu}
+                  label="Autres options"
+                >
+                  <div className="p-1 space-y-0.5">
+                    {menuActions
+                      .filter((a) => a.key !== 'delete')
+                      .map((action) =>
+                        action.href ? (
+                          action.href.startsWith('mailto:') ? (
+                            <a
                               key={action.key}
-                              type="button"
-                              onClick={() => {
-                                action.onClick?.()
-                                closeMenu()
-                              }}
-                              className={
-                                action.danger
-                                  ? menuDangerClass
-                                  : `${menuItemClass} w-full`
-                              }
+                              href={action.href}
+                              onClick={closeMenu}
+                              className={action.danger ? menuDangerClass : menuItemClass}
                               role="menuitem"
                             >
-                              <i className={`${action.icon} shrink-0 size-4`} /> {action.label}
-                            </button>
-                          ),
-                        )}
-                    </div>
-                    {menuActions.some((a) => a.key === 'delete') && (
-                      <div className="p-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmType('delete')
-                            setOpen(true)
-                            closeMenu()
-                          }}
-                          className={menuDangerClass}
-                          role="menuitem"
-                        >
-                          <i className="fa-regular fa-trash-can shrink-0 size-4" /> Supprimer
-                        </button>
-                      </div>
-                    )}
+                              <i className={`${action.icon} w-4 shrink-0 text-center`} aria-hidden /> {action.label}
+                            </a>
+                          ) : (
+                            <Link
+                              key={action.key}
+                              href={action.href}
+                              onClick={closeMenu}
+                              className={action.danger ? menuDangerClass : menuItemClass}
+                              role="menuitem"
+                            >
+                              <i className={`${action.icon} w-4 shrink-0 text-center`} aria-hidden /> {action.label}
+                            </Link>
+                          )
+                        ) : (
+                          <button
+                            key={action.key}
+                            type="button"
+                            onClick={() => {
+                              action.onClick?.()
+                              closeMenu()
+                            }}
+                            className={action.danger ? menuDangerClass : menuItemClass}
+                            role="menuitem"
+                          >
+                            <i className={`${action.icon} w-4 shrink-0 text-center`} aria-hidden /> {action.label}
+                          </button>
+                        ),
+                      )}
                   </div>
-                )}
+                  {menuActions.some((a) => a.key === 'delete') && (
+                    <div className="p-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmType('delete')
+                          setOpen(true)
+                          closeMenu()
+                        }}
+                        className={menuDangerClass}
+                        role="menuitem"
+                      >
+                        <i className="fa-regular fa-trash-can w-4 shrink-0 text-center" aria-hidden /> Supprimer
+                      </button>
+                    </div>
+                  )}
+                </FloatingMenu>
               </div>
             )}
       </div>

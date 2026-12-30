@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { FormField, Input, Textarea, DateField } from '@/components/ui/FormField'
 import { SkeletonBlock } from '@/components/ui/Skeleton'
 import StatusBadge from '@/components/ui/StatusBadge'
-import { toIsoDate, parseApiDate, formatApiDate } from '@/lib/date-utils'
+import { toIsoDate, parseApiDate, formatApiDate, formatApiDateTime } from '@/lib/date-utils'
 import FileUpload from '@/components/ui/FileUpload'
 import ActionButtons from '@/components/ui/ActionButtons'
 import {
@@ -46,10 +46,16 @@ function contractExpiryStatus(expiresAt?: string | null): 'Expiré' | 'Expire bi
   return null
 }
 
+function durationLabel(days: number): string {
+  if (days < 60) return `${days} j`
+  if (days < 730) return `${Math.floor(days / 30.44)} mois`
+  return `${Math.floor(days / 365.25)} ans`
+}
+
 function expiryHint(expiresAt?: string | null): string | null {
   const days = daysUntilExpiry(expiresAt)
   if (days == null) return null
-  if (days < 0) return `Expiré depuis ${Math.abs(days)} j`
+  if (days < 0) return `Expiré depuis ${durationLabel(-days)}`
   if (days === 0) return 'Expire aujourd’hui'
   if (days === 1) return 'Expire demain'
   if (days <= 30) return `Dans ${days} j`
@@ -67,16 +73,6 @@ function isLikelyPdf(url: string): boolean {
 
 function isLikelyImage(url: string): boolean {
   return /\.(jpe?g|png|webp|gif)($|\?)/i.test(url)
-}
-
-function ContractBadges({ row }: { row: EmployeeContract }): ReactNode {
-  const expiry = contractExpiryStatus(row.expiresAt)
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {row.isCurrent ? <StatusBadge status="Courant" /> : <StatusBadge status="Historique" />}
-      {expiry ? <StatusBadge status={expiry} /> : null}
-    </div>
-  )
 }
 
 const panelClass =
@@ -129,7 +125,10 @@ export default function EmployeeContractsCard({
   const { current, past } = useMemo(() => {
     const sorted = [...contracts].sort((a, b) => {
       if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1
-      return String(b.signedAt).localeCompare(String(a.signedAt))
+      return (
+        String(b.signedAt).localeCompare(String(a.signedAt)) ||
+        String(b.createdAt).localeCompare(String(a.createdAt))
+      )
     })
     return {
       current: sorted.find((c) => c.isCurrent) ?? null,
@@ -228,18 +227,20 @@ export default function EmployeeContractsCard({
     }
   }
 
-  function FileLinks({ url }: { url: string }) {
+  function renderFile(url: string) {
     return (
-      <div className="space-y-2">
-        <div className="flex flex-wrap gap-3 text-sm">
-          <a href={url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
-            {isLikelyPdf(url) ? 'Ouvrir le PDF' : 'Ouvrir'}
-          </a>
+      <div className="mt-2 space-y-2">
+        <div className="flex flex-wrap gap-4 text-sm font-medium">
           <a
             href={url}
-            download
-            className="text-slate-600 hover:underline dark:text-slate-300"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 text-primary hover:underline dark:text-accent"
           >
+            <i className="fa-regular fa-file-lines" aria-hidden />
+            {isLikelyPdf(url) ? 'Ouvrir le PDF' : 'Ouvrir le fichier'}
+          </a>
+          <a href={url} download className="text-slate-600 hover:underline dark:text-slate-300">
             Télécharger
           </a>
         </div>
@@ -255,92 +256,78 @@ export default function EmployeeContractsCard({
     )
   }
 
-  function MetaRow({ label, value }: { label: string; value: ReactNode }) {
+  function renderContract(row: EmployeeContract) {
+    // Dans l'historique, le titre de section suffit : seul le contrat courant porte des alertes.
+    const expiry = row.isCurrent ? contractExpiryStatus(row.expiresAt) : null
+    const hint = row.isCurrent ? expiryHint(row.expiresAt) : null
+    const ended = (daysUntilExpiry(row.expiresAt) ?? 0) < 0
     return (
-      <div className="grid gap-0.5 text-sm sm:grid-cols-3 sm:gap-3">
-        <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</dt>
-        <dd className="text-slate-900 sm:col-span-2 dark:text-slate-200">{value}</dd>
-      </div>
-    )
-  }
-
-  function ContractPanel({
-    row,
-    featured = false,
-  }: {
-    row: EmployeeContract
-    featured?: boolean
-  }) {
-    const hint = expiryHint(row.expiresAt)
-    return (
-      <article
-        className={[
-          panelClass,
-          featured ? 'ring-1 ring-primary/25' : '',
-        ]
-          .filter(Boolean)
-          .join(' ')}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1.5">
-            <ContractBadges row={row} />
-            <p className="text-sm font-semibold text-slate-900 dark:text-white">
+      <article key={row.id} className="flex items-start justify-between gap-3 p-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
               Signé le {formatApiDate(row.signedAt)}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {row.expiresAt
-                ? `Expire le ${formatApiDate(row.expiresAt)}${hint ? ` · ${hint}` : ''}`
-                : 'Sans date d’expiration'}
-              {row.renewalsCount > 0 ? ` · ${row.renewalsCount} renouvellement(s)` : ''}
-            </p>
+            </h4>
+            {expiry ? <StatusBadge status={expiry} /> : null}
           </div>
-          <ActionButtons
-            deleteMessage="Supprimer définitivement ce contrat ?"
-            extra={[
-              {
-                label: 'Modifier',
-                faIcon: 'fa-solid fa-pen',
-                onClick: () => openEdit(row),
-              },
-              ...(row.isCurrent
-                ? [
-                    {
-                      label: 'Clôturer',
-                      faIcon: 'fa-solid fa-flag-checkered',
-                      onClick: () => {
-                        void handleEndContract(row.id)
-                      },
-                    },
-                    {
-                      label: 'Renouveler',
-                      faIcon: 'fa-solid fa-rotate',
-                      onClick: () =>
-                        openNew({
-                          renewalsCount: (row.renewalsCount ?? 0) + 1,
-                          notes: row.notes ?? '',
-                        }),
-                    },
-                  ]
-                : []),
-            ]}
-            onDelete={() => {
-              void handleDeleteContract(row.id)
-            }}
-          />
+          <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
+            {row.expiresAt
+              ? `${ended ? 'A expiré' : 'Expire'} le ${formatApiDate(row.expiresAt)}${hint ? ` · ${hint}` : ''}`
+              : 'Sans date d’expiration'}
+            {row.renewalsCount > 0
+              ? ` · ${row.renewalsCount} renouvellement${row.renewalsCount > 1 ? 's' : ''}`
+              : ''}
+          </p>
+          {row.notes ? (
+            <p className="mt-2 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-200">{row.notes}</p>
+          ) : null}
+          {row.contractFileUrl ? renderFile(row.contractFileUrl) : null}
+          {/* Distingue deux contrats signés le même jour. */}
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            Ajouté le {formatApiDateTime(row.createdAt)}
+            {row.contractFileUrl ? '' : ' · Aucun fichier'}
+          </p>
         </div>
-
-        <dl className="mt-3 space-y-2 border-t border-slate-200/70 pt-3 dark:border-border-dark">
-          {row.notes ? <MetaRow label="Notes" value={row.notes} /> : null}
-          <MetaRow
-            label="Fichier"
-            value={row.contractFileUrl ? <FileLinks url={row.contractFileUrl} /> : '—'}
-          />
-        </dl>
+        <ActionButtons
+          deleteMessage={`Supprimer définitivement le contrat signé le ${formatApiDate(row.signedAt)}${
+            row.notes ? ` (« ${row.notes} »)` : ''
+          } ?`}
+          extra={[
+            {
+              label: 'Modifier',
+              faIcon: 'fa-solid fa-pen',
+              onClick: () => openEdit(row),
+            },
+            ...(row.isCurrent
+              ? [
+                  {
+                    label: 'Clôturer',
+                    faIcon: 'fa-solid fa-flag-checkered',
+                    onClick: () => {
+                      void handleEndContract(row.id)
+                    },
+                  },
+                  {
+                    label: 'Renouveler',
+                    faIcon: 'fa-solid fa-rotate',
+                    onClick: () =>
+                      openNew({
+                        renewalsCount: (row.renewalsCount ?? 0) + 1,
+                        notes: row.notes ?? '',
+                      }),
+                  },
+                ]
+              : []),
+          ]}
+          onDelete={() => {
+            void handleDeleteContract(row.id)
+          }}
+        />
       </article>
     )
   }
 
-  function ContractForm() {
+  function renderForm() {
     return (
       <form onSubmit={(e) => void handleSubmit(e)} className={panelClass}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -427,7 +414,7 @@ export default function EmployeeContractsCard({
     )
   }
 
-  function ListView() {
+  function renderList() {
     if (listLoading) {
       return (
         <div className="space-y-3" aria-busy="true">
@@ -460,7 +447,6 @@ export default function EmployeeContractsCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {contracts.length} contrat{contracts.length > 1 ? 's' : ''}
-            {current ? ' · 1 courant' : ''}
           </p>
           {canWrite ? (
             <button type="button" className={primaryBtnClass} onClick={() => openNew()}>
@@ -471,22 +457,22 @@ export default function EmployeeContractsCard({
 
         {current ? (
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
               Contrat courant
             </h3>
-            <ContractPanel row={current} featured />
+            <div className="rounded-xl border border-primary/30 bg-primary/5 dark:border-accent/30 dark:bg-primary/10">
+              {renderContract(current)}
+            </div>
           </div>
         ) : null}
 
         {past.length > 0 ? (
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
               Historique ({past.length})
             </h3>
-            <div className="space-y-3">
-              {past.map((row) => (
-                <ContractPanel key={row.id} row={row} />
-              ))}
+            <div className="divide-y divide-slate-200/80 rounded-xl border border-slate-200/80 dark:divide-border-dark dark:border-border-dark">
+              {past.map(renderContract)}
             </div>
           </div>
         ) : null}
@@ -497,7 +483,8 @@ export default function EmployeeContractsCard({
   const body = (
     <div className="space-y-4">
       <ApiErrorBanner message={error} />
-      {mode === 'list' ? <ListView /> : <ContractForm />}
+      {/* Appels directs : en composants, chaque frappe recréerait le champ et lui ferait perdre le focus. */}
+      {mode === 'list' ? renderList() : renderForm()}
     </div>
   )
 

@@ -273,7 +273,7 @@ export default function TeamView({ aside, refreshKey = 0 }: { aside?: ReactNode;
     <div className="space-y-4" data-tour="manager-team">
       <ApiErrorBanner message={error} />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-9">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none">
         {summaryCards.map((card) => (
           // Sur téléphone, les compteurs à zéro ne prennent pas de place.
           <div key={card.key} className={card.value === 0 && statusFilter !== card.key ? 'hidden sm:block' : ''}>
@@ -283,7 +283,7 @@ export default function TeamView({ aside, refreshKey = 0 }: { aside?: ReactNode;
             icon={card.icon}
             accent={card.accent}
             active={statusFilter === card.key}
-            onClick={() => setStatusFilter(card.key)}
+            onClick={() => setStatusFilter(statusFilter === card.key ? 'ALL' : card.key)}
           />
           </div>
         ))}

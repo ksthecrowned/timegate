@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { signOut, useSession } from 'next-auth/react'
 import { usePathname } from 'next/navigation'
 import { safeCallbackUrl } from '@/lib/auth/callback-url'
+import { clearLocalUserData } from '@/lib/timegate/clear-local-data'
 import {
   clearUnauthorizedSessionLock,
   UNAUTHORIZED_SESSION_EVENT,
@@ -38,12 +39,14 @@ export function AuthSessionGuard({ children }: { children: React.ReactNode }) {
       status === 'authenticated' &&
       session?.error === 'RefreshAccessTokenError'
     ) {
+      clearLocalUserData()
       void signOut({ callbackUrl: buildLoginCallbackUrl(pathname) })
     }
   }, [session?.error, status, pathname])
 
   useEffect(() => {
     const onUnauthorized = () => {
+      clearLocalUserData()
       void signOut({ callbackUrl: buildLoginCallbackUrl(pathname) })
     }
     window.addEventListener(UNAUTHORIZED_SESSION_EVENT, onUnauthorized)

@@ -2,7 +2,7 @@
 
 import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { FormField, Input, SelectSearch, Textarea } from '@/components/ui/FormField'
-import { useClickOutside } from '@/lib/hooks/use-click-outside'
+import { useAnchoredPosition } from '@/lib/hooks/use-anchored-position'
 import { HttpError } from '@/lib/http'
 import { findOption } from '@/lib/select-options'
 import { employeeDisplayName } from '@/lib/timegate/employee-display'
@@ -15,8 +15,17 @@ import {
   type ConversationDetail,
   type ConversationSummary,
 } from '@/lib/timegate/messages'
-import { isModuleEnabled } from '@/lib/modules'
-import { notificationTypeLabel } from '@/lib/timegate/notification-labels'
+import { isHiddenModulePath, isModuleEnabled } from '@/lib/modules'
+import {
+  groupNotificationsByDay,
+  mergeNotifications,
+  nextNotificationsPage,
+} from '@/lib/timegate/notification-groups'
+import {
+  notificationTypeGroup,
+  notificationTypeLabel,
+  type NotificationRuleGroupId,
+} from '@/lib/timegate/notification-labels'
 import {
   loadNotificationsCache,
   saveNotificationsCache,
@@ -28,9 +37,11 @@ import {
   markNotificationRead,
   type NotificationItem,
 } from '@/lib/timegate/notifications'
-import { Bell, MessageCircle } from 'lucide-react'
+import { Bell, CheckCheck, MessageCircle, Settings, X } from 'lucide-react'
 import { useSession } from 'next-auth/react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 type PanelTab = 'notifications' | 'messages'
 
@@ -67,31 +78,89 @@ function metaActionHref(meta: unknown): string | null {
   if (typeof raw !== 'string') return null
   const href = raw.trim()
   if (!href.startsWith('/') || href.startsWith('//')) return null
+  if (isHiddenModulePath(href.split(/[?#]/)[0])) return null
   return href
 }
+
+type NotificationFilter = 'all' | 'unread'
+
+const PAGE_SIZE = 20
+
+const GROUP_ICONS: Record<NotificationRuleGroupId, string> = {
+  punch: 'fa-solid fa-clock',
+  leave: 'fa-solid fa-umbrella-beach',
+  payroll: 'fa-solid fa-file-invoice-dollar',
+  hr: 'fa-solid fa-file-signature',
+  subscription: 'fa-solid fa-credit-card',
+  other: 'fa-solid fa-bell',
+}
+
+const iconButtonClass =
+  'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/10'
+
+const actionClass =
+  'mt-4 inline-flex items-center gap-2 self-start rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-secondary'
 
 export default function NotificationBell() {
   const { data: session } = useSession()
   const userId = session?.user?.id ?? session?.user?.email ?? null
-  const rootRef = useRef<HTMLDivElement>(null)
+  const isAdmin = session?.user?.role === 'ADMIN'
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<PanelTab>('notifications')
+  const [filter, setFilter] = useState<NotificationFilter>('all')
   const [unreadCount, setUnreadCount] = useState(0)
   const [items, setItems] = useState<NotificationItem[]>([])
+  const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
-  const [selectedNotif, setSelectedNotif] = useState<NotificationItem | null>(null)
+  const [error, setError] = useState('')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [pendingConversationId, setPendingConversationId] = useState<string | null>(null)
   const hydratedUserRef = useRef<string | null>(null)
+  const requestRef = useRef(0)
+  const panelStyle = useAnchoredPosition(buttonRef, panelRef, open)
+
+  const selectedNotif = items.find((item) => item.id === selectedId) ?? null
+  const groups = useMemo(() => groupNotificationsByDay(items), [items])
+  // En « Non lues », une alerte lue reste affichée mais ne compte plus côté serveur.
+  const loadedCount = filter === 'unread' ? items.filter((item) => !item.readAt).length : items.length
+  const hasMore = loadedCount < (filter === 'unread' ? unreadCount : total)
 
   const close = useCallback(() => {
     setOpen(false)
-    setSelectedNotif(null)
+    setSelectedId(null)
   }, [])
-  useClickOutside(rootRef, open, close)
 
-  const persistCache = useCallback(
-    (nextItems: NotificationItem[], nextUnread: number) => {
+  useEffect(() => {
+    if (!open) return
+    panelRef.current?.focus({ preventScroll: true })
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target
+      if (!(target instanceof Element)) return
+      if (panelRef.current?.contains(target) || buttonRef.current?.contains(target)) return
+      // La liste d'employés de la messagerie s'affiche hors du panneau.
+      if (target.closest('[id^="react-select-"]')) return
+      close()
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      close()
+      buttonRef.current?.focus()
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open, close])
+
+  const updateCache = useCallback(
+    (update: (cached: NotificationItem[]) => NotificationItem[], nextUnread: number) => {
       if (!userId) return
-      saveNotificationsCache(userId, { items: nextItems, unreadCount: nextUnread })
+      const cached = loadNotificationsCache(userId)?.items ?? []
+      saveNotificationsCache(userId, { items: update(cached), unreadCount: nextUnread })
     },
     [userId],
   )
@@ -109,272 +178,406 @@ export default function NotificationBell() {
     try {
       const res = await getUnreadNotificationCount()
       setUnreadCount(res.count)
-      if (userId) {
-        const cached = loadNotificationsCache(userId)
-        saveNotificationsCache(userId, {
-          items: cached?.items ?? [],
-          unreadCount: res.count,
-        })
-      }
+      updateCache((cached) => cached, res.count)
     } catch {
       // ignore — keep cached badge if any
     }
-  }, [userId])
+  }, [updateCache])
 
-  const loadNotifications = useCallback(async () => {
-    setLoading(true)
-    try {
-      const res = await listNotifications({ page: 1, limit: 20 })
-      setItems(res.data)
-      setUnreadCount(res.meta.unreadCount)
-      persistCache(res.data, res.meta.unreadCount)
-    } catch {
-      // Keep cached items visible while offline / API still failing.
-    } finally {
-      setLoading(false)
-    }
-  }, [persistCache])
+  const loadNotifications = useCallback(
+    async (nextFilter: NotificationFilter, page = 1, append = false) => {
+      // Seule la dernière demande compte (changement de filtre pendant un chargement).
+      const request = ++requestRef.current
+      setLoading(true)
+      setError('')
+      try {
+        const res = await listNotifications({
+          page,
+          limit: PAGE_SIZE,
+          unreadOnly: nextFilter === 'unread' ? true : undefined,
+        })
+        if (request !== requestRef.current) return
+        setItems((prev) => (append ? mergeNotifications(prev, res.data) : res.data))
+        setTotal(res.meta.total)
+        setUnreadCount(res.meta.unreadCount)
+        if (nextFilter === 'all' && !append) updateCache(() => res.data, res.meta.unreadCount)
+      } catch (err) {
+        // Keep cached items visible while offline / API still failing.
+        if (request !== requestRef.current) return
+        setError(err instanceof HttpError ? err.message : 'Chargement impossible')
+      } finally {
+        if (request === requestRef.current) setLoading(false)
+      }
+    },
+    [updateCache],
+  )
 
   useEffect(() => {
     void refreshCount()
-    const interval = setInterval(() => void refreshCount(), 60_000)
-    return () => clearInterval(interval)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refreshCount()
+    }
+    const interval = setInterval(onVisible, 60_000)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [refreshCount])
 
   useEffect(() => {
-    if (open && tab === 'notifications') void loadNotifications()
-  }, [open, tab, loadNotifications])
+    if (open && tab === 'notifications') void loadNotifications(filter)
+  }, [open, tab, filter, loadNotifications])
 
   async function openNotification(item: NotificationItem) {
-    setSelectedNotif(item)
+    setSelectedId(item.id)
     if (item.readAt) return
     try {
       await markNotificationRead(item.id)
       const readAt = new Date().toISOString()
-      const nextItems = items.map((n) => (n.id === item.id ? { ...n, readAt } : n))
-      const nextUnread = Math.max(0, unreadCount - 1)
-      setItems(nextItems)
-      setUnreadCount(nextUnread)
-      setSelectedNotif((prev) => (prev?.id === item.id ? { ...prev, readAt } : prev))
-      persistCache(nextItems, nextUnread)
+      const markRead = (list: NotificationItem[]) =>
+        list.map((n) => (n.id === item.id ? { ...n, readAt } : n))
+      setItems(markRead)
+      updateCache(markRead, Math.max(0, unreadCount - 1))
+      setUnreadCount((count) => Math.max(0, count - 1))
     } catch {
       // ignore
     }
   }
-
-  const [pendingConversationId, setPendingConversationId] = useState<string | null>(null)
 
   async function handleMarkAllRead() {
     try {
       await markAllNotificationsRead()
       const readAt = new Date().toISOString()
-      const nextItems = items.map((n) => ({ ...n, readAt: n.readAt ?? readAt }))
-      setItems(nextItems)
+      const markAll = (list: NotificationItem[]) =>
+        list.map((n) => ({ ...n, readAt: n.readAt ?? readAt }))
+      setItems(markAll)
       setUnreadCount(0)
-      persistCache(nextItems, 0)
-      if (selectedNotif && !selectedNotif.readAt) {
-        setSelectedNotif({ ...selectedNotif, readAt })
-      }
-    } catch {
-      // ignore
+      updateCache(markAll, 0)
+    } catch (err) {
+      setError(err instanceof HttpError ? err.message : 'Action impossible')
     }
   }
 
+  function changeFilter(next: NotificationFilter) {
+    if (next === filter) return
+    setSelectedId(null)
+    setItems([])
+    setTotal(0)
+    setFilter(next)
+  }
+
+  const actionHref = selectedNotif ? metaActionHref(selectedNotif.meta) : null
+  const conversationId =
+    selectedNotif && isModuleEnabled('messages') ? metaConversationId(selectedNotif.meta) : null
+
   return (
-    <div className="relative" ref={rootRef} data-tour="notifications">
+    <div data-tour="notifications">
       <button
+        ref={buttonRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="relative inline-flex items-center justify-center rounded-full p-2.5 text-black hover:bg-black/10 dark:text-white dark:hover:bg-white/10"
-        aria-label="Notifications"
+        onClick={() => (open ? close() : setOpen(true))}
+        className="relative inline-flex items-center justify-center rounded-full p-2.5 text-black hover:bg-black/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-white dark:hover:bg-white/10"
+        aria-label={
+          unreadCount > 0
+            ? `Notifications, ${unreadCount} non lue${unreadCount > 1 ? 's' : ''}`
+            : 'Notifications'
+        }
+        aria-haspopup="dialog"
         aria-expanded={open}
       >
         <Bell className="size-5" strokeWidth={2} />
         {unreadCount > 0 ? (
-          <span className="absolute end-1 top-1 flex size-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-semibold text-white">
-            {unreadCount > 9 ? '9+' : unreadCount}
+          <span className="absolute end-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold tabular-nums text-white">
+            {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         ) : null}
       </button>
 
-      {open ? (
-        <div
-          className="absolute end-0 top-full z-40 mt-2 flex h-[min(36rem,calc(100vh-5rem))] w-[min(100vw-1rem,42rem)] overflow-hidden rounded-xl border border-slate-200/80 bg-surface-card shadow-xl dark:border-border-dark dark:bg-surface-card-dark"
-          role="dialog"
-          aria-label="Boîte de notifications"
-        >
-          <div className="flex min-w-0 flex-1 flex-col">
-            <div className="flex items-center gap-1 border-b border-slate-200/80 px-2 dark:border-border-dark">
-              {(
-                [
-                  { key: 'notifications', label: 'Alertes', icon: Bell },
-                  ...(isModuleEnabled('messages')
-                    ? ([{ key: 'messages', label: 'Messagerie', icon: MessageCircle }] as const)
-                    : []),
-                ] as const
-              ).map((t) => {
-                const active = tab === t.key
-                const Icon = t.icon
-                return (
-                  <button
-                    key={t.key}
-                    type="button"
-                    onClick={() => {
-                      setTab(t.key)
-                      if (t.key === 'notifications') setPendingConversationId(null)
-                      else setSelectedNotif(null)
-                    }}
-                    className={`relative inline-flex items-center gap-1.5 border-b-2 px-3 py-3 text-sm font-semibold transition-colors ${
-                      active
-                        ? 'border-primary text-primary'
-                        : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-100'
+      {open
+        ? createPortal(
+            <div
+              ref={panelRef}
+              tabIndex={-1}
+              style={panelStyle}
+              className="z-50 flex h-[min(36rem,calc(100dvh-5rem))] w-[min(100vw-1rem,42rem)] flex-col overflow-hidden rounded-xl border border-slate-200/80 bg-surface-card shadow-xl focus:outline-none dark:border-border-dark dark:bg-surface-card-dark"
+              role="dialog"
+              aria-label="Centre de notifications"
+            >
+              <div className="flex items-center gap-1 border-b border-slate-200/80 px-2 dark:border-border-dark">
+                {isModuleEnabled('messages') ? (
+                  (
+                    [
+                      { key: 'notifications', label: 'Alertes', icon: Bell },
+                      { key: 'messages', label: 'Messagerie', icon: MessageCircle },
+                    ] as const
+                  ).map((t) => {
+                    const active = tab === t.key
+                    const Icon = t.icon
+                    return (
+                      <button
+                        key={t.key}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          setTab(t.key)
+                          if (t.key === 'notifications') setPendingConversationId(null)
+                          else setSelectedId(null)
+                        }}
+                        className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-3 text-sm font-semibold transition-colors ${
+                          active
+                            ? 'border-primary text-primary dark:text-accent'
+                            : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100'
+                        }`}
+                      >
+                        <Icon className="size-3.5 opacity-80" strokeWidth={2} />
+                        {t.label}
+                      </button>
+                    )
+                  })
+                ) : (
+                  <h2 className="px-2 py-3 text-sm font-semibold text-slate-900 dark:text-white">
+                    Notifications
+                  </h2>
+                )}
+                <div className="ms-auto flex items-center gap-1">
+                  {isAdmin ? (
+                    <Link
+                      href="/organization/notification-rules"
+                      onClick={close}
+                      aria-label="Régler les alertes"
+                      title="Régler les alertes"
+                      className={iconButtonClass}
+                    >
+                      <Settings className="size-4" aria-hidden />
+                    </Link>
+                  ) : null}
+                  <button type="button" onClick={close} aria-label="Fermer" className={iconButtonClass}>
+                    <X className="size-4" aria-hidden />
+                  </button>
+                </div>
+              </div>
+
+              {tab === 'notifications' ? (
+                <div className="flex min-h-0 flex-1">
+                  <div
+                    className={`min-h-0 w-full shrink-0 flex-col sm:flex sm:w-72 sm:border-e sm:border-slate-200/80 sm:dark:border-border-dark ${
+                      selectedNotif ? 'hidden' : 'flex'
                     }`}
                   >
-                    <Icon className="size-3.5 opacity-80" strokeWidth={2} />
-                    {t.label}
-                    {t.key === 'notifications' && unreadCount > 0 ? (
-                      <span className="rounded-full bg-red-500/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-red-600 dark:text-red-300">
-                        {unreadCount}
-                      </span>
-                    ) : null}
-                  </button>
-                )
-              })}
-
-              {tab === 'notifications' && unreadCount > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => void handleMarkAllRead()}
-                  className="ms-auto me-2 text-xs font-medium text-primary hover:underline dark:text-accent"
-                >
-                  Tout marquer lu
-                </button>
-              ) : (
-                <span className="ms-auto" />
-              )}
-            </div>
-
-            {tab === 'notifications' ? (
-              <div className="flex min-h-0 flex-1">
-                <ul
-                  className={`w-full shrink-0 divide-y divide-slate-100 overflow-y-auto dark:divide-border-dark sm:max-w-[18rem] sm:border-e sm:border-slate-200/80 dark:sm:border-border-dark ${
-                    selectedNotif ? 'hidden sm:block' : 'block'
-                  }`}
-                >
-                  {loading && items.length === 0 ? (
-                    <li className="px-4 py-6 text-center text-sm text-slate-500">Chargement…</li>
-                  ) : items.length === 0 ? (
-                    <li className="px-4 py-6 text-center text-sm text-slate-500">
-                      Aucune notification
-                    </li>
-                  ) : (
-                    items.map((item) => {
-                      const active = selectedNotif?.id === item.id
-                      return (
-                        <li key={item.id}>
-                          <button
-                            type="button"
-                            onClick={() => void openNotification(item)}
-                            className={`w-full px-3 py-3 text-start transition-colors ${
-                              active
-                                ? 'bg-primary/10'
-                                : !item.readAt
-                                  ? 'bg-primary/5 hover:bg-primary/10'
-                                  : 'hover:bg-slate-50 dark:hover:bg-white/4'
-                            }`}
-                          >
-                            <p
-                              className={`text-sm ${
-                                !item.readAt
-                                  ? 'font-semibold text-slate-900 dark:text-white'
-                                  : 'font-medium text-slate-800 dark:text-slate-100'
-                              }`}
-                            >
-                              {item.title}
-                            </p>
-                            <p className="mt-0.5 line-clamp-2 text-xs text-slate-600 dark:text-slate-300">
-                              {item.body}
-                            </p>
-                            <p className="mt-1 text-[11px] text-slate-400">
-                              {formatWhen(item.createdAt)}
-                            </p>
-                          </button>
-                        </li>
-                      )
-                    })
-                  )}
-                </ul>
-
-                <div
-                  className={`min-w-0 flex-1 flex-col ${
-                    selectedNotif ? 'flex' : 'hidden sm:flex'
-                  }`}
-                >
-                  {selectedNotif ? (
-                    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedNotif(null)}
-                        className="mb-2 inline-flex items-center gap-1 self-start text-xs font-medium text-slate-500 hover:text-slate-800 sm:hidden"
-                      >
-                        <i className="fa-solid fa-arrow-left" /> Retour
-                      </button>
-                      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                        {notificationTypeLabel(selectedNotif.type)}
-                      </p>
-                      <h4 className="mt-1 text-base font-semibold text-slate-900 dark:text-white">
-                        {selectedNotif.title}
-                      </h4>
-                      <p className="mt-1 text-xs text-slate-400">
-                        {formatWhen(selectedNotif.createdAt)}
-                        {selectedNotif.readAt ? '' : ' · Non lue'}
-                      </p>
-                      <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-200">
-                        {selectedNotif.body}
-                      </p>
-                      {metaActionHref(selectedNotif.meta) ? (
-                        <a
-                          href={metaActionHref(selectedNotif.meta)!}
-                          onClick={close}
-                          className="mt-4 inline-flex items-center gap-2 self-start rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white"
+                    <div className="flex items-center gap-1 px-3 py-2">
+                      {(
+                        [
+                          { key: 'all', label: 'Toutes' },
+                          { key: 'unread', label: 'Non lues' },
+                        ] as const
+                      ).map((f) => (
+                        <button
+                          key={f.key}
+                          type="button"
+                          aria-pressed={filter === f.key}
+                          onClick={() => changeFilter(f.key)}
+                          className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
+                            filter === f.key
+                              ? 'bg-primary/10 text-primary dark:bg-primary/20 dark:text-accent'
+                              : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/10'
+                          }`}
                         >
-                          Traiter
-                        </a>
-                      ) : null}
-                      {isModuleEnabled('messages') && metaConversationId(selectedNotif.meta) ? (
+                          {f.label}
+                          {f.key === 'unread' && unreadCount > 0 ? (
+                            <span className="ms-1 tabular-nums">{unreadCount}</span>
+                          ) : null}
+                        </button>
+                      ))}
+                      {unreadCount > 0 ? (
                         <button
                           type="button"
-                          onClick={() => {
-                            setPendingConversationId(metaConversationId(selectedNotif.meta))
-                            setTab('messages')
-                          }}
-                          className="mt-4 inline-flex items-center gap-2 self-start rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white"
+                          onClick={() => void handleMarkAllRead()}
+                          aria-label="Tout marquer comme lu"
+                          title="Tout marquer comme lu"
+                          className={`ms-auto ${iconButtonClass}`}
                         >
-                          <MessageCircle className="size-3.5" />
-                          Voir la conversation
+                          <CheckCheck className="size-4" aria-hidden />
                         </button>
                       ) : null}
                     </div>
-                  ) : (
-                    <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-                      <Bell className="size-8 text-slate-300" strokeWidth={1.5} />
-                      <p className="text-sm text-slate-500">
-                        Sélectionnez une notification pour en voir le détail
-                      </p>
+
+                    {error ? (
+                      <div
+                        role="alert"
+                        className="mx-3 mb-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/30 dark:text-red-300"
+                      >
+                        {error}{' '}
+                        <button
+                          type="button"
+                          onClick={() => void loadNotifications(filter)}
+                          className="font-semibold underline"
+                        >
+                          Réessayer
+                        </button>
+                      </div>
+                    ) : null}
+
+                    <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-busy={loading}>
+                      {items.length === 0 ? (
+                        loading ? (
+                          <div className="space-y-3 px-2 py-2" role="status" aria-label="Chargement">
+                            {[0, 1, 2, 3].map((i) => (
+                              <div key={i} className="flex animate-pulse gap-3">
+                                <div className="size-8 rounded-lg bg-slate-200/80 dark:bg-white/10" />
+                                <div className="flex-1 space-y-2 py-1">
+                                  <div className="h-3 w-2/3 rounded bg-slate-200/80 dark:bg-white/10" />
+                                  <div className="h-3 rounded bg-slate-200/80 dark:bg-white/10" />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : error ? null : (
+                          <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
+                            <CheckCheck className="size-8 text-slate-300 dark:text-slate-600" strokeWidth={1.5} />
+                            <p className="text-sm text-slate-500 dark:text-slate-400">
+                              {filter === 'unread' ? 'Vous avez tout lu' : 'Aucune notification'}
+                            </p>
+                          </div>
+                        )
+                      ) : (
+                        groups.map((group) => (
+                          <section key={group.label} aria-label={group.label}>
+                            <h3 className="sticky top-0 z-[1] bg-surface-card px-2 py-1.5 text-xs font-semibold text-slate-500 dark:bg-surface-card-dark dark:text-slate-400">
+                              {group.label}
+                            </h3>
+                            <ul className="space-y-0.5">
+                              {group.items.map((item) => (
+                                <li key={item.id}>
+                                  <button
+                                    type="button"
+                                    onClick={() => void openNotification(item)}
+                                    aria-current={item.id === selectedId ? 'true' : undefined}
+                                    className={`flex w-full gap-3 rounded-lg px-2 py-2 text-start transition-colors ${
+                                      item.id === selectedId
+                                        ? 'bg-primary/10 dark:bg-primary/20'
+                                        : 'hover:bg-slate-50 dark:hover:bg-white/5'
+                                    }`}
+                                  >
+                                    <TypeIcon type={item.type} />
+                                    <span className="min-w-0 flex-1">
+                                      <span className="flex items-start gap-2">
+                                        <span
+                                          className={`line-clamp-2 flex-1 text-sm ${
+                                            item.readAt
+                                              ? 'text-slate-700 dark:text-slate-300'
+                                              : 'font-semibold text-slate-900 dark:text-white'
+                                          }`}
+                                        >
+                                          {item.title}
+                                        </span>
+                                        {item.readAt ? null : (
+                                          <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary">
+                                            <span className="sr-only">Non lue</span>
+                                          </span>
+                                        )}
+                                      </span>
+                                      <span className="mt-0.5 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
+                                        {item.body}
+                                      </span>
+                                      <span className="mt-1 block text-[11px] text-slate-500 dark:text-slate-400">
+                                        {formatWhen(item.createdAt)}
+                                      </span>
+                                    </span>
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          </section>
+                        ))
+                      )}
+                      {items.length > 0 && hasMore ? (
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() =>
+                            void loadNotifications(filter, nextNotificationsPage(loadedCount, PAGE_SIZE), true)
+                          }
+                          className="mt-2 w-full rounded-lg py-2 text-xs font-semibold text-primary hover:bg-primary/10 disabled:opacity-50 dark:text-accent"
+                        >
+                          {loading ? 'Chargement…' : 'Afficher plus'}
+                        </button>
+                      ) : null}
                     </div>
-                  )}
+                  </div>
+
+                  <div className={`min-w-0 flex-1 flex-col sm:flex ${selectedNotif ? 'flex' : 'hidden'}`}>
+                    {selectedNotif ? (
+                      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedId(null)}
+                          className="mb-3 inline-flex items-center gap-1.5 self-start text-xs font-medium text-slate-500 hover:text-slate-800 sm:hidden dark:text-slate-400 dark:hover:text-slate-100"
+                        >
+                          <i className="fa-solid fa-arrow-left" aria-hidden /> Retour
+                        </button>
+                        <div className="flex items-center gap-3">
+                          <TypeIcon type={selectedNotif.type} />
+                          <div className="min-w-0 text-xs text-slate-500 dark:text-slate-400">
+                            <p className="font-medium">{notificationTypeLabel(selectedNotif.type)}</p>
+                            <p>{formatMessageWhen(selectedNotif.createdAt)}</p>
+                          </div>
+                        </div>
+                        <h4 className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
+                          {selectedNotif.title}
+                        </h4>
+                        <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                          {selectedNotif.body}
+                        </p>
+                        {actionHref ? (
+                          // Rechargement complet : l'accueil ne lit son filtre qu'à l'ouverture.
+                          <a href={actionHref} onClick={close} className={actionClass}>
+                            Traiter
+                          </a>
+                        ) : null}
+                        {conversationId ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPendingConversationId(conversationId)
+                              setTab('messages')
+                            }}
+                            className={actionClass}
+                          >
+                            <MessageCircle className="size-3.5" />
+                            Voir la conversation
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+                        <Bell className="size-8 text-slate-300 dark:text-slate-600" strokeWidth={1.5} />
+                        <p className="text-sm text-slate-500 dark:text-slate-400">
+                          Sélectionnez une notification pour en voir le détail
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <TopbarMessagesPane
-                initialConversationId={pendingConversationId}
-                onConsumedInitial={() => setPendingConversationId(null)}
-              />
-            )}
-          </div>
-        </div>
-      ) : null}
+              ) : (
+                <TopbarMessagesPane
+                  initialConversationId={pendingConversationId}
+                  onConsumedInitial={() => setPendingConversationId(null)}
+                />
+              )}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
+  )
+}
+
+function TypeIcon({ type }: { type: string }) {
+  return (
+    <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs text-slate-500 dark:bg-white/10 dark:text-slate-300">
+      <i className={GROUP_ICONS[notificationTypeGroup(type)]} aria-hidden />
+    </span>
   )
 }
 
@@ -518,7 +721,11 @@ function TopbarMessagesPane({
 
   return (
     <div className="flex min-h-0 flex-1">
-      <aside className="flex w-full max-w-[16rem] shrink-0 flex-col border-e border-slate-200/80 dark:border-border-dark sm:w-[16rem]">
+      <aside
+        className={`w-full shrink-0 flex-col border-slate-200/80 sm:flex sm:w-[16rem] sm:border-e dark:border-border-dark ${
+          selectedId ? 'hidden' : 'flex'
+        }`}
+      >
         <div className="flex items-center gap-2 border-b border-slate-200/80 px-2 py-2 dark:border-border-dark">
           <button
             type="button"
@@ -625,7 +832,16 @@ function TopbarMessagesPane({
         </ul>
       </aside>
 
-      <section className="flex min-w-0 flex-1 flex-col">
+      <section className={`min-w-0 flex-1 flex-col sm:flex ${selectedId ? 'flex' : 'hidden'}`}>
+        {selectedId ? (
+          <button
+            type="button"
+            onClick={() => setSelectedId(null)}
+            className="inline-flex items-center gap-1.5 self-start px-3 pt-3 text-xs font-medium text-slate-500 hover:text-slate-800 sm:hidden dark:text-slate-400 dark:hover:text-slate-100"
+          >
+            <i className="fa-solid fa-arrow-left" aria-hidden /> Retour
+          </button>
+        ) : null}
         {!selectedId ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center">
             <MessageCircle className="size-8 text-slate-300" strokeWidth={1.5} />

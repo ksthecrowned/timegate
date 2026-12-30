@@ -63,30 +63,43 @@ export function TeamSummaryCard({
   active: boolean
   onClick: () => void
 }) {
+  // Un compteur à zéro reste lisible mais discret : l'œil va aux chiffres qui comptent.
+  const empty = value === 0
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`group relative h-full w-full overflow-hidden rounded-xl border bg-surface-card p-3.5 text-left shadow-sm transition-all dark:bg-surface-card-dark ${
+      aria-pressed={active}
+      className={`h-full w-full rounded-xl border p-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
         active
-          ? 'border-primary/40 ring-2 ring-primary/25'
-          : 'border-slate-200/80 hover:border-primary/25 dark:border-border-dark'
+          ? 'border-primary bg-primary/5 dark:border-accent dark:bg-primary/15'
+          : 'border-slate-200/80 bg-surface-card hover:border-primary/40 dark:border-border-dark dark:bg-surface-card-dark dark:hover:border-accent/50'
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div
-          className={`flex size-8 items-center justify-center rounded-lg ${accent}`}
+      <span className="flex items-center justify-between gap-2">
+        <span
+          className={`text-2xl font-semibold leading-8 tabular-nums ${
+            empty ? 'text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-white'
+          }`}
+        >
+          {value}
+        </span>
+        <span
+          className={`flex size-7 shrink-0 items-center justify-center rounded-lg ${
+            empty ? 'bg-slate-100 text-slate-400 dark:bg-white/5 dark:text-slate-500' : accent
+          }`}
           aria-hidden
         >
           <i className={`fa-solid ${icon} text-xs`} />
-        </div>
-        <p className="text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
-          {value}
-        </p>
-      </div>
-      <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        </span>
+      </span>
+      <span
+        className={`mt-1 block truncate text-xs font-medium ${
+          active ? 'text-primary dark:text-accent' : 'text-slate-600 dark:text-slate-300'
+        }`}
+      >
         {label}
-      </p>
+      </span>
     </button>
   )
 }
