@@ -135,6 +135,7 @@ export class TimesheetsService {
     });
     if (!row) throw new NotFoundException('Feuille de temps introuvable');
     this.assertCompanyAccess(user, row.companyId);
+    await this.managerScope.assertEmployee(user, row.employeeId);
     return this.toApiShape(row);
   }
 
@@ -152,11 +153,13 @@ export class TimesheetsService {
     }
 
     const branchId = dto.branchId;
+    const scopedEmployee = await this.managerScope.employeeFilter(user);
     const employees = await this.prisma.employee.findMany({
       where: {
         companyId,
         ...(branchId ? { branchId } : {}),
         ...(dto.employeeId ? { id: dto.employeeId } : {}),
+        ...(scopedEmployee ? { AND: [scopedEmployee] } : {}),
         status: EmployeeStatus.ACTIVE,
       },
       select: {
@@ -523,6 +526,7 @@ export class TimesheetsService {
     if (!row) throw new NotFoundException('Feuille de temps introuvable');
 
     this.assertCompanyAccess(user, row.companyId);
+    await this.managerScope.assertEmployee(user, row.employeeId);
 
     const previous = {
       workedMinutes: row.workedMinutes,
@@ -605,6 +609,7 @@ export class TimesheetsService {
     });
     if (!row) throw new NotFoundException('Feuille de temps introuvable');
     this.assertCompanyAccess(user, row.companyId);
+    await this.managerScope.assertEmployee(user, row.employeeId);
 
     const items = await this.prisma.timeGateTimesheetOverride.findMany({
       where: { timesheetDayId },

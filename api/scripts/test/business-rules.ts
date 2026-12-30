@@ -29,6 +29,11 @@ import { PayrollRunsService } from '../../dist/payroll-runs/payroll-runs.service
 import { BranchesService } from '../../dist/branches/branches.service.js'
 import { LocationsService } from '../../dist/locations/locations.service.js'
 import { KiosksService } from '../../dist/kiosks/kiosks.service.js'
+import { EmployeesService } from '../../dist/employees/employees.service.js'
+import { EmployeeCompensationService } from '../../dist/employee-compensation/employee-compensation.service.js'
+import { SalaryAdvancesService } from '../../dist/salary-advances/salary-advances.service.js'
+import { AttendanceService } from '../../dist/attendance/attendance.service.js'
+import { AnomaliesService } from '../../dist/anomalies/anomalies.service.js'
 import { SearchService } from '../../dist/search/search.service.js'
 import { ShiftSwapsService } from '../../dist/shift-swaps/shift-swaps.service.js'
 import { TrustedDevicesService } from '../../dist/trusted-devices/trusted-devices.service.js'
@@ -843,6 +848,73 @@ await group('Téléphones et périmètre du responsable', async () => {
   const [asn, swp, pcl] = [app.get(ShiftAssignmentsService), app.get(ShiftSwapsService), app.get(PunchClaimsService)]
   check('Affectations, échanges et corrections : ceux de son site seulement', [await mineOnly(asn.findAll(all, manager as never), slots), await mineOnly(swp.findAll(all, manager as never), swaps), await mineOnly(pcl.findAll(all, manager as never), claims)], [[true, false], [true, false], [true, false]])
   check('Affectation, échange et correction d’un autre site : aucune action possible', [await code(asn.remove(slots[1].id, manager as never)), await code(asn.close(slots[1].id, {} as never, manager as never)), await code(swp.review(swaps[1].id, { status: 'REJECTED' } as never, manager as never)), await code(pcl.review(claims[1].id, { status: 'REJECTED', reviewNote: 'non' } as never, manager as never)), await code(asn.remove(slots[0].id, manager as never))], [404, 404, 404, 404, 200])
+  // Chaque fiche existe pour un employé du site et pour un employé d'ailleurs : la seconde reste introuvable.
+  const on = new Date('2026-01-07')
+  const fiche = async (e: { id: string }, borne: (typeof bornes)[number]) => {
+    const base = () => ({ id: `T-FIC-${uid()}`, companyId: company.id, employeeId: e.id })
+    return {
+      e: e.id,
+      absence: (await db.timeGateAbsenceRecord.create({ data: { ...base(), recordDate: on } as never })).id,
+      late: (await db.timeGateLateRecord.create({ data: { ...base(), recordDate: on, recordAt: on, latenessMinutes: 20 } as never })).id,
+      day: (await db.attendance.create({ data: { ...base(), attendanceDate: on, status: 'ABSENT' } as never })).id,
+      sheet: (await db.timeGateTimesheetDay.create({ data: { ...base(), workDate: on, status: 'REVIEW_REQUIRED', lateMinutes: 20 } as never })).id,
+      event: (await db.timeGateAttendanceEvent.create({ data: { ...base(), branchId: borne.branchId, kioskId: borne.id, type: 'CHECK_IN', occurredAt: on, status: 'REVIEW_REQUIRED' } as never })).id,
+      contract: (await db.timeGateEmployeeContract.create({ data: { ...base(), signedAt: on } as never })).id,
+      punch: (await db.employeeCheckin.create({ data: { id: `T-CHK-${uid()}`, employeeId: e.id, logType: 'IN', time: on } as never })).id,
+    }
+  }
+  const [here, away] = [await fiche(mine, bornes[0]), await fiche(other, bornes[1])]
+  const [abs, late, jours, heures, pts, ano, emp] = [app.get(AbsencesService), app.get(LateRecordsService), app.get(AttendanceDaysService), app.get(TimesheetsService), app.get(AttendanceService), app.get(AnomaliesService), app.get(EmployeesService)] as any[]
+  ano.capabilities = { assertCapability: async () => undefined }
+  type Fiche = typeof here
+  const reads: Record<string, (f: Fiche, who: unknown) => Promise<unknown>> = {
+    absence: (f, w) => abs.findOne(f.absence, w),
+    retard: (f, w) => late.findOne(f.late, w),
+    journée: (f, w) => jours.findOne(f.day, w),
+    heures: (f, w) => heures.findOne(f.sheet, w),
+    'historique des heures': (f, w) => heures.listOverrides(f.sheet, w),
+    pointage: (f, w) => pts.findEvent(f.event, w),
+    'historique du pointage': (f, w) => pts.getEventReviews(f.event, w),
+    anomalie: (f, w) => ano.findOne(`timesheet:${f.sheet}`, w),
+    rémunération: (f, w) => emp.getCompensationSummary(f.e, w),
+    primes: (f, w) => app.get(EmployeeCompensationService).findAllForEmployee(f.e, w as never),
+    avances: (f, w) => app.get(SalaryAdvancesService).findAllForEmployee(f.e, w as never),
+  }
+  const lots = (list: typeof reads) => async (f: Fiche, who: unknown) => { const out: Record<string, number> = {}; for (const [k, run] of Object.entries(list)) out[k] = await code(run(f, who)); return out }
+  const same = (list: typeof reads, n: number) => Object.fromEntries(Object.keys(list).map((k) => [k, n]))
+  check('Lire la fiche d’un autre site par son adresse : introuvable', await lots(reads)(away, manager), same(reads, 404))
+  check('Lire celles de son site : possible', await lots(reads)(here, manager), same(reads, 200))
+  check('Administrateur : lit tout', await lots(reads)(away, boss), same(reads, 200))
+  const writes: typeof reads = {
+    'créer une absence': (f, w) => abs.create({ employeeId: f.e, date: '2026-01-08' }, w),
+    'modifier une absence': (f, w) => abs.update(f.absence, { reason: 'x' }, w),
+    'créer un retard': (f, w) => late.create({ employeeId: f.e, date: '2026-01-08T08:30:00.000Z', latenessMinutes: 30 }, w),
+    'modifier un retard': (f, w) => late.update(f.late, { reason: 'x' }, w),
+    'corriger une journée': (f, w) => jours.update(f.day, { status: 'PRESENT' }, w),
+    'corriger des heures': (f, w) => heures.override(f.sheet, { workedMinutes: 60, lateMinutes: 0, reason: 'essai' }, w),
+    'vérifier un pointage': (f, w) => pts.reviewEvent(f.event, { status: 'REJECTED', reason: 'x' }, w),
+    'changer le code PIN': (f, w) => emp.setKioskPin(f.e, { pin: '4821' }, w),
+    'changer le badge': (f, w) => emp.setNfcBadge(f.e, { badgeUid: uid() }, w),
+    'clôturer un contrat': (f, w) => emp.endContract(f.e, f.contract, {}, w),
+    'supprimer une absence': (f, w) => abs.remove(f.absence, w),
+    'supprimer un retard': (f, w) => late.remove(f.late, w),
+  }
+  check('Modifier la fiche d’un autre site : refusé partout', await lots(writes)(away, manager), same(writes, 404))
+  check('Traiter l’anomalie d’heures d’un autre site : refusé', await code(ano.resolve(`timesheet:${away.sheet}`, { decision: 'APPROVED', reason: 'x' }, manager)), 404)
+  const [m1, o1] = [await fiche(await person(day.id), bornes[0]), away]
+  check('Donner sa propre absence ou son retard à un employé d’ailleurs : refusé', [await code(abs.update(here.absence, { employeeId: other.id }, manager)), await code(late.update(here.late, { employeeId: other.id }, manager))], [404, 404])
+  check('Modifier la fiche de son site : possible', await lots(writes)(here, manager), same(writes, 200))
+  check('Listes des contrats et des passages : son site seulement', [await mineOnly(emp.findContracts(all, manager), [{ id: here.contract }, { id: o1.contract }, { id: m1.contract }]), await mineOnly(pts.findCheckins({ ...all, from: '2026-01-07', to: '2026-01-08' }, manager), [{ id: here.punch }, { id: o1.punch }, { id: m1.punch }])], [[true, false, false], [true, false, false]])
+  const periode = { from: '2026-01-07', to: '2026-01-07', companyId: company.id }
+  await db.timeGateAbsenceRecord.deleteMany({ where: { recordDate: on, employeeId: { in: [mine.id, other.id] } } })
+  await db.timeGateLateRecord.deleteMany({ where: { recordDate: on, employeeId: { in: [mine.id, other.id] } } })
+  await db.attendance.updateMany({ where: { id: here.day }, data: { status: 'ABSENT' } })
+  await db.timeGateTimesheetDay.updateMany({ where: { id: here.sheet }, data: { lateMinutes: 20 } })
+  await abs.syncFromAttendance(periode, manager)
+  await late.syncFromTimesheets(periode, manager)
+  const who = async (model: any) => { const got = (await model.findMany({ where: { recordDate: on, employeeId: { in: [mine.id, other.id] } } })).map((r: any) => r.employeeId); return [got.includes(mine.id), got.includes(other.id)] }
+  check('Mise à jour des absences et des retards : son site seulement', [await who(db.timeGateAbsenceRecord), await who(db.timeGateLateRecord)], [[true, false], [true, false]])
+  check('Recalcul lancé par le responsable : ses employés seulement', [(await heures.recalculate({ ...periode, employeeId: other.id }, manager)).employees ?? 0, (await jours.recalculate({ ...periode, employeeId: other.id }, manager)).employees, (await jours.recalculate({ ...periode, employeeId: mine.id }, manager)).employees], [0, 0, 1])
   devices.managerScope.capabilities = scope
   const listed = (await app.get(AuthService).listUsers(boss as never)).find((u) => u.employee?.id === mine.id)
   check('Liste des utilisateurs : le site de l’employé est indiqué', listed?.employee?.site, 'Site du responsable')
@@ -858,6 +930,15 @@ await group('Sites', async () => {
     return [b.isActive, b.punchLocation!.isActive]
   }
   const borne = await db.timeGateKiosk.create({ data: { id: `T-KSK-${uid()}`, kioskName: 'Borne dépôt', companyId: company.id, branchId: site.id, locationId: site.locationId } as never })
+  const kiosks = app.get(KiosksService)
+  const code = (p: Promise<unknown>) => p.then(() => 200, (x: any) => x.getStatus?.() ?? x.message)
+  await db.timeGateSubscription.updateMany({ where: { companyId: company.id }, data: { maxKiosks: 50 } })
+  const jumelle = await kiosks.create({ name: 'Borne jumelle', branchId: site.id } as never, user)
+  check('Deux bornes du même nom dans une entreprise : refusé avec un message', [await code(kiosks.create({ name: 'Borne dépôt', branchId: site.id } as never, user)), await code(kiosks.update(jumelle.id, { name: 'Borne dépôt' } as never, user))], [409, 409])
+  const voisine = await db.company.create({ data: { id: `T-CO-${uid()}`, name: `Voisine ${uid()}`, abbr: uid().slice(0, 6).toUpperCase() } as never })
+  const chezElle = await db.branch.create({ data: { id: `T-BR-${uid()}`, branchName: `Dépôt voisin ${uid()}`, companyId: voisine.id } as never })
+  check('Le même nom dans une autre entreprise : accepté', await db.timeGateKiosk.create({ data: { id: `T-KSK-${uid()}`, kioskName: 'Borne dépôt', companyId: voisine.id, branchId: chezElle.id } as never }).then(() => true), true)
+  await db.timeGateKiosk.delete({ where: { id: jumelle.id } })
   await branches.update(site.id, { isActive: false } as never, user)
   check('Site désactivé depuis sa fiche : archivé partout, bornes éteintes', [...(await read()), (await db.timeGateKiosk.findUniqueOrThrow({ where: { id: borne.id } })).isActive], [false, false, false])
   await locations.restore(site.locationId!, user)

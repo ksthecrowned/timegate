@@ -71,6 +71,7 @@ export class AttendanceService {
       throw new NotFoundException('Borne introuvable');
     }
     this.assertCompanyAccess(user, employee.companyId);
+    await this.managerScope.assertEmployee(user, employee.id);
     if (employee.companyId !== kiosk.companyId) {
       throw new BadRequestException('L’employé et la borne appartiennent à des organisations différentes');
     }
@@ -154,11 +155,15 @@ export class AttendanceService {
 
     const branchId = query.resolvedBranchId();
     const companyId = this.resolveCompanyFilter(user);
+    const scopedEmployee = await this.managerScope.employeeFilter(user);
 
     const where: Prisma.EmployeeCheckinWhereInput = {
       ...(query.employeeId ? { employeeId: query.employeeId } : {}),
-      ...(branchId ? { employee: { branchId } } : {}),
-      ...(companyId ? { employee: { companyId } } : {}),
+      employee: {
+        ...(branchId ? { branchId } : {}),
+        ...(companyId ? { companyId } : {}),
+        ...(scopedEmployee ? { AND: [scopedEmployee] } : {}),
+      },
       ...(query.from || query.to
         ? {
             time: {
@@ -276,6 +281,7 @@ export class AttendanceService {
       throw new NotFoundException('Pointage introuvable');
     }
     this.assertCompanyAccess(user, event.companyId);
+    await this.managerScope.assertEmployee(user, event.employeeId ?? '');
     return this.toCanonicalEventShape(event);
   }
 
@@ -286,6 +292,7 @@ export class AttendanceService {
     }
 
     this.assertCompanyAccess(user, event.companyId);
+    await this.managerScope.assertEmployee(user, event.employeeId ?? '');
 
     if (event.status !== TimeGateAttendanceEventStatus.REVIEW_REQUIRED) {
       throw new BadRequestException('Ce pointage n’est pas à vérifier');
@@ -355,6 +362,7 @@ export class AttendanceService {
     }
 
     this.assertCompanyAccess(user, event.companyId);
+    await this.managerScope.assertEmployee(user, event.employeeId ?? '');
 
     const reviews = await this.prisma.timeGateAuditLog.findMany({
       where: {

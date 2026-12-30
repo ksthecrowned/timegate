@@ -2,6 +2,7 @@ import {
   ForbiddenException, Injectable, NotFoundException,
 } from '@nestjs/common';
 import { CompensationItemKind, Prisma } from '@prisma/client';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { generateDocId } from '../common/utils/doc-id.util';
@@ -12,7 +13,10 @@ import { UpdateEmployeeCompensationItemDto } from './dto/update-employee-compens
 
 @Injectable()
 export class EmployeeCompensationService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private managerScope: ManagerScopeService,
+  ) {}
 
   async create(employeeId: string, dto: CreateEmployeeCompensationItemDto, user: JwtUser) {
     const employee = await this.prisma.employee.findUnique({
@@ -46,6 +50,7 @@ export class EmployeeCompensationService {
     });
     if (!employee) throw new NotFoundException('Employé introuvable');
     this.assertCompanyAccess(user, employee.companyId);
+    await this.managerScope.assertEmployee(user, employeeId);
 
     const items = await this.prisma.employeeCompensationItem.findMany({
       where: { employeeId },

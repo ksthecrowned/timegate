@@ -38,6 +38,7 @@ import { JwtUser } from '../common/decorators/current-user.decorator';
 import { requireCompanyId } from '../common/utils/company-scope.util';
 import { CloudflareR2Service } from '../storage/cloudflare-r2.service';
 import { generateDocId } from '../common/utils/doc-id.util';
+import { refuseDuplicateKioskName } from '../common/utils/kiosk-name.util';
 import { DEFAULT_TIMESHEET_POLICY } from '../common/utils/timesheet-policy.util';
 import { TrustedDevicesService } from '../trusted-devices/trusted-devices.service';
 import { EmployeeIdentifyDto, EmployeeLoginDto } from './dto/employee-auth.dto';
@@ -3162,7 +3163,7 @@ export class AuthService {
           status: KioskStatus.ONLINE,
           lastSeenAt: new Date(),
         },
-      });
+      }).catch(refuseDuplicateKioskName);
     }
 
     // Reuse first kiosk on branch when re-provisioning without multi_kiosks intent.

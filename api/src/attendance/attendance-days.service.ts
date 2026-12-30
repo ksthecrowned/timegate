@@ -477,6 +477,7 @@ export class AttendanceDaysService {
     }
     if (user) {
       this.assertCompanyAccess(user, row.companyId ?? row.employee.companyId);
+      await this.managerScope.assertEmployee(user, row.employeeId);
     }
     return this.toDayShape(row);
   }
@@ -491,6 +492,7 @@ export class AttendanceDaysService {
     }
     const companyId = existing.companyId ?? existing.employee.companyId;
     this.assertCompanyAccess(user, companyId);
+    await this.managerScope.assertEmployee(user, existing.employeeId);
 
     if (dto.status === AttendanceStatus.WORK_FROM_HOME) {
       throw new BadRequestException(
@@ -573,11 +575,13 @@ export class AttendanceDaysService {
     }
 
     const branchId = dto.branchId;
+    const scopedEmployee = await this.managerScope.employeeFilter(user);
     const employees = await this.prisma.employee.findMany({
       where: {
         ...(companyId ? { companyId } : {}),
         ...(branchId ? { branchId } : {}),
         ...(dto.employeeId ? { id: dto.employeeId } : {}),
+        ...(scopedEmployee ? { AND: [scopedEmployee] } : {}),
         status: EmployeeStatus.ACTIVE,
       },
       select: {

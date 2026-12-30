@@ -116,6 +116,7 @@ Il sait répondre sur : l'équipe à une date, les heures d'une personne, les re
 
 - Un compte employé n'accède qu'à ses propres données (test UC-21).
 - Les entreprises sont séparées ; l'appartenance est lue côté serveur.
+- Un responsable limité à ses sites n'ouvre et ne modifie que les fiches de ses employés, même par une adresse directe : présence, heures, absences, retards, congés, contrats, rémunération, code PIN et badge.
 - Connexion par e-mail et mot de passe. Après 10 erreurs, 15 minutes d'attente (test UC-22).
 - Les photos prises à la borne sont effacées après 30 jours, durée réglable. La photo d'inscription est conservée avec la fiche ; l'administrateur peut supprimer le visage à tout moment, et tout part avec la fiche si l'employé est supprimé.
 - Enregistrement d'un visage : une seule personne sur la photo, alerte si elle ressemble à un autre employé, refus si une photo ajoutée n'est pas la même personne.

@@ -166,6 +166,7 @@ export class LeavesService {
     });
     if (!row) throw new NotFoundException('Congé introuvable');
     this.assertCompanyAccess(user, row.companyId);
+    await this.managerScope.assertEmployee(user, row.employeeId);
     return { ...this.toApiShape(row), deduction: await this.deductionOf(row) };
   }
 

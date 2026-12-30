@@ -625,7 +625,7 @@ model TimeGateKiosk {
   updatedAt DateTime  @updatedAt @map("modified")
   docStatus DocStatus @default(DRAFT) @map("docstatus")
 
-  kioskName       String      @unique @map("kiosk_name") @db.VarChar(140)
+  kioskName       String      @map("kiosk_name") @db.VarChar(140)
   companyId       String      @map("company") @db.VarChar(140)
   company         Company     @relation(fields: [companyId], references: [id])
   branchId        String      @map("branch") @db.VarChar(140)
@@ -648,6 +648,7 @@ model TimeGateKiosk {
   qrChallenges             TimeGateQrChallenge[]
   clientMission            TimeGateClientMission?
 
+  @@unique([companyId, kioskName])
   @@index([branchId])
   @@index([locationId])
   @@map("tabTimeGate Kiosk")

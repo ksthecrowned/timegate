@@ -43,6 +43,7 @@ export class LateRecordsService {
       throw new BadRequestException('Cet employé n’est lié à aucune organisation');
     }
     this.assertCompanyAccess(user, employee.companyId);
+    await this.managerScope.assertEmployee(user, employee.id);
 
     const recordAt = new Date(dto.date);
     const recordDate = this.toDateOnly(dto.date);
@@ -126,6 +127,7 @@ export class LateRecordsService {
     });
     if (!row) throw new NotFoundException('Retard introuvable');
     this.assertCompanyAccess(user, row.companyId);
+    await this.managerScope.assertEmployee(user, row.employeeId);
     return this.toApiShape(row);
   }
 
@@ -133,6 +135,7 @@ export class LateRecordsService {
     const existing = await this.prisma.timeGateLateRecord.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Retard introuvable');
     this.assertCompanyAccess(user, existing.companyId);
+    await this.managerScope.assertEmployee(user, existing.employeeId);
 
     let nextEmployeeId = existing.employeeId;
     let nextCompanyId = existing.companyId;
@@ -143,6 +146,7 @@ export class LateRecordsService {
       });
       if (!employee?.companyId) throw new NotFoundException('Employé introuvable');
       this.assertCompanyAccess(user, employee.companyId);
+      await this.managerScope.assertEmployee(user, employee.id);
       if (employee.companyId !== existing.companyId) {
         throw new ForbiddenException('Accès refusé pour cette organisation');
       }
@@ -204,6 +208,7 @@ export class LateRecordsService {
     const existing = await this.prisma.timeGateLateRecord.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Retard introuvable');
     this.assertCompanyAccess(user, existing.companyId);
+    await this.managerScope.assertEmployee(user, existing.employeeId);
     await this.prisma.timeGateLateRecord.delete({ where: { id } });
     return { id, deleted: true };
   }
@@ -225,6 +230,7 @@ export class LateRecordsService {
     });
     if (!employee?.companyId) throw new NotFoundException('Employé introuvable');
     this.assertCompanyAccess(user, employee.companyId);
+    await this.managerScope.assertEmployee(user, employee.id);
 
     const url = await this.storage.uploadLateJustification({
       organizationId: employee.companyId,
@@ -253,13 +259,14 @@ export class LateRecordsService {
     }
 
     const branchId = dto.branchId;
+    const scopedEmployee = await this.managerScope.employeeFilter(user);
     const days = await this.prisma.timeGateTimesheetDay.findMany({
       where: {
         companyId,
         workDate: { gte: from, lte: to },
         lateMinutes: { gt: 0 },
         ...(dto.employeeId ? { employeeId: dto.employeeId } : {}),
-        ...(branchId ? { employee: { branchId } } : {}),
+        employee: { ...(branchId ? { branchId } : {}), ...(scopedEmployee ? { AND: [scopedEmployee] } : {}) },
       },
       select: {
         id: true,

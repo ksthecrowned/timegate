@@ -9,12 +9,16 @@ import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { generateDocId } from '../common/utils/doc-id.util';
 import { fromDecimal, toDecimal } from '../common/utils/money.util';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSalaryAdvanceDto } from './dto/create-salary-advance.dto';
 
 @Injectable()
 export class SalaryAdvancesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private managerScope: ManagerScopeService,
+  ) {}
 
   async create(employeeId: string, dto: CreateSalaryAdvanceDto, user: JwtUser) {
     const employee = await this.requireEmployee(employeeId, user);
@@ -89,6 +93,7 @@ export class SalaryAdvancesService {
     });
     if (!employee) throw new NotFoundException('Employé introuvable');
     this.assertCompanyAccess(user, employee.companyId);
+    await this.managerScope.assertEmployee(user, employeeId);
     return employee;
   }
 

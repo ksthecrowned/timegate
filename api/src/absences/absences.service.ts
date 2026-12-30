@@ -42,6 +42,7 @@ export class AbsencesService {
       throw new BadRequestException('Cet employé n’est lié à aucune organisation');
     }
     this.assertCompanyAccess(user, employee.companyId);
+    await this.managerScope.assertEmployee(user, employee.id);
 
     const recordDate = this.toDateOnly(dto.date);
     const windows = await this.punchWindows.resolveForEmployee(dto.employeeId, recordDate);
@@ -122,6 +123,7 @@ export class AbsencesService {
     });
     if (!row) throw new NotFoundException('Absence introuvable');
     this.assertCompanyAccess(user, row.companyId);
+    await this.managerScope.assertEmployee(user, row.employeeId);
     return this.toApiShape(row);
   }
 
@@ -129,6 +131,7 @@ export class AbsencesService {
     const existing = await this.prisma.timeGateAbsenceRecord.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Absence introuvable');
     this.assertCompanyAccess(user, existing.companyId);
+    await this.managerScope.assertEmployee(user, existing.employeeId);
 
     let nextEmployeeId = existing.employeeId;
     let nextCompanyId = existing.companyId;
@@ -139,6 +142,7 @@ export class AbsencesService {
       });
       if (!employee?.companyId) throw new NotFoundException('Employé introuvable');
       this.assertCompanyAccess(user, employee.companyId);
+      await this.managerScope.assertEmployee(user, employee.id);
       if (employee.companyId !== existing.companyId) {
         throw new ForbiddenException('Accès refusé pour cette organisation');
       }
@@ -171,6 +175,7 @@ export class AbsencesService {
     const existing = await this.prisma.timeGateAbsenceRecord.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Absence introuvable');
     this.assertCompanyAccess(user, existing.companyId);
+    await this.managerScope.assertEmployee(user, existing.employeeId);
     await this.prisma.timeGateAbsenceRecord.delete({ where: { id } });
     return { id, deleted: true };
   }
@@ -190,13 +195,14 @@ export class AbsencesService {
     }
 
     const branchId = dto.branchId;
+    const scopedEmployee = await this.managerScope.employeeFilter(user);
     const attendances = await this.prisma.attendance.findMany({
       where: {
         companyId,
         status: AttendanceStatus.ABSENT,
         attendanceDate: { gte: from, lte: to },
         ...(dto.employeeId ? { employeeId: dto.employeeId } : {}),
-        ...(branchId ? { employee: { branchId } } : {}),
+        employee: { ...(branchId ? { branchId } : {}), ...(scopedEmployee ? { AND: [scopedEmployee] } : {}) },
       },
       select: {
         id: true,

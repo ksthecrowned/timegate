@@ -102,6 +102,7 @@ export class AnomaliesService {
     const { kind, id } = this.parseRef(ref);
     const item = await this.loadOne(kind, id, companyId);
     if (!item) throw new NotFoundException('Anomalie introuvable');
+    await this.managerScope.assertEmployee(user, item.employeeId ?? '');
     return item;
   }
 
@@ -150,6 +151,7 @@ export class AnomaliesService {
     const row = await this.prisma.timeGateTimesheetDay.findUnique({ where: { id } });
     if (!row) throw new NotFoundException('Feuille de temps introuvable');
     this.assertCompanyAccess(user, row.companyId);
+    await this.managerScope.assertEmployee(user, row.employeeId);
     if (row.companyId !== companyId) throw new ForbiddenException('Accès refusé');
 
     if (row.status !== TimeGateTimesheetDayStatus.REVIEW_REQUIRED) {

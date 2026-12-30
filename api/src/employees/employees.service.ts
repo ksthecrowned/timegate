@@ -254,10 +254,7 @@ export class EmployeesService {
     if (user) {
       this.assertCompanyAccess(user, employee.companyId);
       // Un responsable limité à ses sites ne voit pas (et ne donne pas de PIN à) un employé d'ailleurs.
-      const scope = await this.managerScope.employeeFilter(user);
-      if (scope && !(await this.prisma.employee.count({ where: { AND: [{ id }, scope] } }))) {
-        throw new NotFoundException('Employé introuvable');
-      }
+      await this.managerScope.assertEmployee(user, id);
     }
     return {
       ...this.toLegacyEmployeeShape(employee),
@@ -288,6 +285,7 @@ export class EmployeesService {
     });
     if (!employee) throw new NotFoundException('Employé introuvable');
     this.assertCompanyAccess(user, employee.companyId);
+    await this.managerScope.assertEmployee(user, employee.id);
 
     const asOf = new Date();
     let baseSalary = 0;
@@ -632,7 +630,9 @@ export class EmployeesService {
                 }
               : {};
 
+    const scopedEmployee = await this.managerScope.employeeFilter(user);
     const where: Prisma.TimeGateEmployeeContractWhereInput = {
+      ...(scopedEmployee ? { employee: scopedEmployee } : {}),
       ...(query.employeeId ? { employeeId: query.employeeId } : {}),
       ...(companyId ? { companyId } : {}),
       ...statusWhere,
@@ -815,6 +815,7 @@ export class EmployeesService {
     });
     if (!contract) throw new NotFoundException('Contrat introuvable');
     this.assertCompanyAccess(user, contract.companyId);
+    await this.managerScope.assertEmployee(user, contract.employeeId);
 
     const expiresAt = dto.expiresAt
       ? new Date(dto.expiresAt)

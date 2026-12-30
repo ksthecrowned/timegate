@@ -4,6 +4,7 @@ import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
 import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { generateDocId } from '../common/utils/doc-id.util';
+import { refuseDuplicateKioskName } from '../common/utils/kiosk-name.util';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { CreateKioskDto } from './dto/create-kiosk.dto';
 import { KioskQueryDto } from './dto/kiosk-query.dto';
@@ -74,7 +75,7 @@ export class KiosksService {
         branch: { select: { id: true, branchName: true } },
         location: { select: { id: true, name: true } },
       },
-    });
+    }).catch(refuseDuplicateKioskName);
   }
 
   async findAll(query: KioskQueryDto, user?: JwtUser) {
@@ -177,7 +178,7 @@ export class KiosksService {
         ...(dto.qrEnabled !== undefined ? { qrEnabled: dto.qrEnabled } : {}),
       },
       include: { branch: { select: { id: true, branchName: true } } },
-    });
+    }).catch(refuseDuplicateKioskName);
     if (dto.isActive === false) {
       this.realtime.emitAccessRevoked(id, 'deactivated');
     }
