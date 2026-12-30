@@ -14,6 +14,7 @@ import {
   notificationTypeLabel,
   type NotificationRuleGroupId,
 } from '@/lib/timegate/notification-labels'
+import { notificationNeedsAction } from '@/lib/timegate/notification-action'
 import {
   listNotificationRules,
   updateNotificationRule,
@@ -120,15 +121,15 @@ function RulesGroupPanel({
               >
                 <td className="py-3 pr-4 font-medium text-slate-900 dark:text-white">
                   <span>{notificationTypeLabel(rule.type)}</span>
-                  {rule.policy === 'actionable' ? (
-                    <span className="ms-2 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
-                      Action
+                  {notificationNeedsAction(rule.type) ? (
+                    <span className="ms-2 whitespace-nowrap rounded bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary dark:bg-primary/20 dark:text-accent">
+                      À traiter
                     </span>
-                  ) : rule.policy === 'self_confirm' ? (
-                    <span className="ms-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                      Confirm.
+                  ) : (
+                    <span className="ms-2 whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                      Information
                     </span>
-                  ) : null}
+                  )}
                 </td>
                 {CHANNELS.map((channel) => (
                   <td key={channel.key} className="py-3 pr-4 last:pr-0">

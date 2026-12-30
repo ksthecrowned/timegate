@@ -15,7 +15,8 @@ import {
   type ConversationDetail,
   type ConversationSummary,
 } from '@/lib/timegate/messages'
-import { isHiddenModulePath, isModuleEnabled } from '@/lib/modules'
+import { isModuleEnabled } from '@/lib/modules'
+import { notificationAction } from '@/lib/timegate/notification-action'
 import {
   groupNotificationsByDay,
   mergeNotifications,
@@ -72,16 +73,6 @@ function metaConversationId(meta: unknown): string | null {
   return typeof raw === 'string' && raw.trim() ? raw.trim() : null
 }
 
-function metaActionHref(meta: unknown): string | null {
-  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return null
-  const raw = (meta as Record<string, unknown>).href
-  if (typeof raw !== 'string') return null
-  const href = raw.trim()
-  if (!href.startsWith('/') || href.startsWith('//')) return null
-  if (isHiddenModulePath(href.split(/[?#]/)[0])) return null
-  return href
-}
-
 type NotificationFilter = 'all' | 'unread'
 
 const PAGE_SIZE = 20
@@ -100,6 +91,9 @@ const iconButtonClass =
 
 const actionClass =
   'mt-4 inline-flex items-center gap-2 self-start rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-secondary'
+
+const viewClass =
+  'mt-4 self-start text-sm font-medium text-primary hover:underline dark:text-accent'
 
 export default function NotificationBell() {
   const { data: session } = useSession()
@@ -267,7 +261,7 @@ export default function NotificationBell() {
     setFilter(next)
   }
 
-  const actionHref = selectedNotif ? metaActionHref(selectedNotif.meta) : null
+  const action = selectedNotif ? notificationAction(selectedNotif) : null
   const conversationId =
     selectedNotif && isModuleEnabled('messages') ? metaConversationId(selectedNotif.meta) : null
 
@@ -529,10 +523,14 @@ export default function NotificationBell() {
                         <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-200">
                           {selectedNotif.body}
                         </p>
-                        {actionHref ? (
+                        {action ? (
                           // Rechargement complet : l'accueil ne lit son filtre qu'à l'ouverture.
-                          <a href={actionHref} onClick={close} className={actionClass}>
-                            Traiter
+                          <a
+                            href={action.href}
+                            onClick={close}
+                            className={action.needsAction ? actionClass : viewClass}
+                          >
+                            {action.label}
                           </a>
                         ) : null}
                         {conversationId ? (
