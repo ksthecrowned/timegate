@@ -915,6 +915,27 @@ await group('Téléphones et périmètre du responsable', async () => {
   const who = async (model: any) => { const got = (await model.findMany({ where: { recordDate: on, employeeId: { in: [mine.id, other.id] } } })).map((r: any) => r.employeeId); return [got.includes(mine.id), got.includes(other.id)] }
   check('Mise à jour des absences et des retards : son site seulement', [await who(db.timeGateAbsenceRecord), await who(db.timeGateLateRecord)], [[true, false], [true, false]])
   check('Recalcul lancé par le responsable : ses employés seulement', [(await heures.recalculate({ ...periode, employeeId: other.id }, manager)).employees ?? 0, (await jours.recalculate({ ...periode, employeeId: other.id }, manager)).employees, (await jours.recalculate({ ...periode, employeeId: mine.id }, manager)).employees], [0, 0, 1])
+  const accueil = async (who: unknown) => { const h = await app.get(DashboardService).home(who as never); return { ...h.kpis, bornes: h.today.kiosksTotal, eteintes: h.today.kiosksOffline, aVerifier: h.today.reviewEventsToday } }
+  const today = { companyId: company.id, status: 'REVIEW_REQUIRED', type: 'CHECK_IN', occurredAt: new Date() }
+  const comptes = [await accueil(manager), await accueil(boss)]
+  check('Accueil du responsable : ses employés, son site et sa borne', [comptes[0].employees, comptes[0].branches, comptes[0].kiosks, comptes[0].bornes], [1, 1, 1, 1])
+  const recent = new Date(Date.now() - 2 * 864e5); recent.setUTCHours(0, 0, 0, 0)
+  const ajoute = async (e: { id: string }, borne: (typeof bornes)[number]) => {
+    const base = () => ({ id: `T-ACC-${uid()}`, companyId: company.id, employeeId: e.id })
+    await db.timeGateAbsenceRecord.create({ data: { ...base(), recordDate: recent } as never })
+    await db.timeGateLateRecord.create({ data: { ...base(), recordDate: recent, recordAt: recent, latenessMinutes: 20 } as never })
+    await db.timeGateTimesheetDay.create({ data: { ...base(), workDate: recent, workedMinutes: 60 } as never })
+    await db.timeGateAttendanceEvent.create({ data: { ...base(), ...today, branchId: borne.branchId, kioskId: borne.id } as never })
+    const type = await db.leaveType.findFirstOrThrow({ where: { companyId: company.id } })
+    await db.leaveApplication.create({ data: { ...base(), leaveTypeId: type.id, status: 'OPEN', fromDate: new Date(Date.now() + 40 * 864e5), toDate: new Date(Date.now() + 41 * 864e5) } as never })
+  }
+  const ecart = (a: any, b: any) => ['absences30', 'late30', 'timesheets30', 'aVerifier', 'pendingLeaves'].map((k) => b[k] - a[k])
+  await ajoute(other, bornes[1])
+  const apres = [await accueil(manager), await accueil(boss)]
+  check('Accueil : une fiche d’un autre site ne compte que pour l’administrateur', [ecart(comptes[0], apres[0]), ecart(comptes[1], apres[1])], [[0, 0, 0, 0, 0], [1, 1, 1, 1, 1]])
+  check('Accueil, prévu et réalisé : les heures d’un autre site ne changent rien', [apres[0].plannedMinutes, apres[0].workedMinutes], [comptes[0].plannedMinutes, comptes[0].workedMinutes])
+  await ajoute(mine, bornes[0])
+  check('Accueil : une fiche de son site compte', ecart(apres[0], await accueil(manager)), [1, 1, 1, 1, 1])
   devices.managerScope.capabilities = scope
   const listed = (await app.get(AuthService).listUsers(boss as never)).find((u) => u.employee?.id === mine.id)
   check('Liste des utilisateurs : le site de l’employé est indiqué', listed?.employee?.site, 'Site du responsable')

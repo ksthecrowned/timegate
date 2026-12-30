@@ -14,6 +14,7 @@ import { JwtUser } from '../common/decorators/current-user.decorator';
 import { isEmployeeHoliday } from '../common/utils/holiday-calendar.util';
 import { HolidayCalendarService } from '../holidays/holiday-calendar.service';
 import { ManagerInboxQueryDto, ManagerTeamTodayQueryDto } from '../manager/dto/manager-query.dto';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { ManagerService } from '../manager/manager.service';
 import { pendingLeaveWhere } from '../common/utils/pending-leave.util';
 import { PrismaService } from '../prisma/prisma.service';
@@ -64,6 +65,7 @@ export class DashboardService {
     private prisma: PrismaService,
     private holidayCalendar: HolidayCalendarService,
     private manager: ManagerService,
+    private managerScope: ManagerScopeService,
   ) {}
 
   async home(user: JwtUser) {
@@ -90,6 +92,14 @@ export class DashboardService {
       to: todayIso,
     });
 
+    // Un responsable limité à ses sites ne compte que ses employés, ses sites et ses bornes.
+    const [scopedEmployee, scopedBranch, scopedKiosk] = await Promise.all([
+      this.managerScope.employeeFilter(user),
+      this.managerScope.branchFilter(user),
+      this.managerScope.kioskFilter(user),
+    ]);
+    const ofTeam = scopedEmployee ? { employee: scopedEmployee } : {};
+
     const [
       team,
       inbox,
@@ -108,32 +118,34 @@ export class DashboardService {
       this.manager.teamToday(teamQuery, user),
       this.manager.inbox(inboxQuery, user),
       this.prisma.timeGateKiosk.count({
-        where: { companyId, isActive: true, status: KioskStatus.OFFLINE },
+        where: { companyId, isActive: true, status: KioskStatus.OFFLINE, ...scopedKiosk },
       }),
-      this.prisma.timeGateKiosk.count({ where: { companyId, isActive: true } }),
+      this.prisma.timeGateKiosk.count({ where: { companyId, isActive: true, ...scopedKiosk } }),
       this.prisma.employee.count({
-        where: { companyId, status: EmployeeStatus.ACTIVE },
+        where: { companyId, status: EmployeeStatus.ACTIVE, ...scopedEmployee },
       }),
-      this.prisma.branch.count({ where: { companyId } }),
-      this.prisma.timeGateKiosk.count({ where: { companyId } }),
+      this.prisma.branch.count({ where: { companyId, ...scopedBranch } }),
+      this.prisma.timeGateKiosk.count({ where: { companyId, ...scopedKiosk } }),
       this.prisma.timeGateAbsenceRecord.count({
-        where: { companyId, recordDate: { gte: from, lte: to } },
+        where: { companyId, ...ofTeam, recordDate: { gte: from, lte: to } },
       }),
       this.prisma.timeGateLateRecord.count({
-        where: { companyId, recordDate: { gte: from, lte: to } },
+        where: { companyId, ...ofTeam, recordDate: { gte: from, lte: to } },
       }),
       this.prisma.leaveApplication.count({
         where: {
           companyId,
+          ...ofTeam,
           ...pendingLeaveWhere(this.prisma.leaveApplication.fields),
         },
       }),
       this.prisma.timeGateTimesheetDay.count({
-        where: { companyId, workDate: { gte: from, lte: to } },
+        where: { companyId, ...ofTeam, workDate: { gte: from, lte: to } },
       }),
       this.prisma.timeGateAttendanceEvent.count({
         where: {
           companyId,
+          ...ofTeam,
           status: TimeGateAttendanceEventStatus.REVIEW_REQUIRED,
           occurredAt: {
             gte: todayBounds.start,
@@ -318,12 +330,14 @@ export class DashboardService {
       await this.ensureBranchForCompany(branchId, companyId);
     }
     const branchFilter = branchId ? { branchId } : {};
+    const scopedEmployee = await this.managerScope.employeeFilter(user);
 
     const employees = await this.prisma.employee.findMany({
       where: {
         companyId,
         status: EmployeeStatus.ACTIVE,
         ...branchFilter,
+        ...(scopedEmployee ? { AND: [scopedEmployee] } : {}),
       },
       select: {
         id: true,
