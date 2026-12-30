@@ -22,6 +22,7 @@ import { PrimaryCtaButton } from '@/components/ui/PrimaryCtaButton';
 import { useTheme } from '@/hooks/use-theme';
 import { employeeApi } from '@/lib/api';
 import { deriveDayStatus, heroSummary, scheduleSummary } from '@/lib/home-summary';
+import { getDeviceTrust } from '@/lib/deviceInstallId';
 import { getMeCached } from '@/lib/meCache';
 import { isModuleEnabled } from '@/lib/modules';
 import {
@@ -72,9 +73,11 @@ export default function HomeScreen() {
     try {
       if (isRefresh) setRefreshing(true);
       const today = isoDay();
+      // Téléphone en attente d'accord : on relit la réponse au lieu du profil gardé en mémoire.
+      const refreshMe = isRefresh || (await getDeviceTrust()) === 'PENDING';
       const [me, leaves, schedule, events, breakStatus, offlineCount, home, notifications] =
         await Promise.all([
-          getMeCached().catch(() => null),
+          getMeCached({ force: refreshMe }).catch(() => null),
           employeeApi
             .getLeaves({ status: 'pending', limit: 100 })
             .catch(() => null),

@@ -46,6 +46,7 @@ const typeIcons: Record<string, keyof typeof Ionicons.glyphMap> = {
   VERIFY_FAILURE_SPIKE: 'warning-outline',
   OVERTIME_THRESHOLD: 'time-outline',
   LEAVE_REQUEST_PENDING: 'calendar-outline',
+  DEVICE_DECISION: 'phone-portrait-outline',
   LEAVE_APPROVED: 'checkmark-circle-outline',
   LEAVE_REJECTED: 'close-circle-outline',
   LEAVE_BALANCE_LOW: 'alert-circle-outline',

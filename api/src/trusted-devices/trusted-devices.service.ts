@@ -123,6 +123,10 @@ export class TrustedDevicesService {
     return { status, trust: this.toTrustLevel(status) };
   }
 
+  private deviceName(device: { deviceLabel: string | null; platform: TimeGateDevicePlatform }): string {
+    return device.deviceLabel ?? { IOS: 'iPhone', ANDROID: 'Android', WEB: 'navigateur web' }[device.platform];
+  }
+
   private async alertPending(
     device: { id: string; userId: string; deviceLabel: string | null; platform: TimeGateDevicePlatform },
     shared: boolean,
@@ -132,14 +136,13 @@ export class TrustedDevicesService {
       select: { id: true, employeeName: true, companyId: true, branchId: true },
     });
     if (!employee) return;
-    const platforms = { IOS: 'iPhone', ANDROID: 'Android', WEB: 'navigateur web' };
     await this.notifications.notifyDeviceApprovalPending({
       companyId: employee.companyId,
       branchId: employee.branchId,
       employeeId: employee.id,
       employeeName: employee.employeeName,
       deviceId: device.id,
-      deviceName: device.deviceLabel ?? platforms[device.platform],
+      deviceName: this.deviceName(device),
       shared,
     });
   }
@@ -263,15 +266,36 @@ export class TrustedDevicesService {
         ? TimeGateTrustedDeviceStatus.TRUSTED
         : TimeGateTrustedDeviceStatus.REVOKED;
 
-    const updated = await this.prisma.timeGateTrustedDevice.update({
-      where: { id: row.id },
+    // Même décision déjà prise (double clic, deux responsables) : l'employé n'est prévenu qu'une fois.
+    const changed = await this.prisma.timeGateTrustedDevice.updateMany({
+      where: { id: row.id, status: { not: nextStatus } },
       data: {
         status: nextStatus,
-        trustedAt: nextStatus === TimeGateTrustedDeviceStatus.TRUSTED ? new Date() : row.trustedAt,
+        ...(nextStatus === TimeGateTrustedDeviceStatus.TRUSTED ? { trustedAt: new Date() } : {}),
       },
     });
+    const updated = await this.prisma.timeGateTrustedDevice.findUniqueOrThrow({ where: { id: row.id } });
 
-    await this.notifications.closeDeviceApproval(updated.id);
+    // La décision est enregistrée : une alerte ratée ne doit pas la faire passer pour un échec.
+    await Promise.all([
+      this.notifications.closeDeviceApproval(row.id),
+      changed.count > 0
+        ? this.notifications.notifyDeviceDecision({
+            companyId: requireCompanyId(user),
+            userId: row.userId,
+            deviceId: row.id,
+            deviceName: this.deviceName(row),
+            decision:
+              nextStatus === TimeGateTrustedDeviceStatus.TRUSTED
+                ? 'approved'
+                : row.status === TimeGateTrustedDeviceStatus.PENDING
+                  ? 'refused'
+                  : 'blocked',
+          })
+        : null,
+    ]).catch((err: unknown) =>
+      this.logger.warn(`Alerte téléphone ${row.id} non envoyée : ${err instanceof Error ? err.message : err}`),
+    );
 
     const shared = await this.isSharedDevice(updated.deviceInstallId);
     return this.toApiShape(updated, shared);

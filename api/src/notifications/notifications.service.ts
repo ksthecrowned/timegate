@@ -1040,6 +1040,37 @@ export class NotificationsService {
     });
   }
 
+  async notifyDeviceDecision(params: {
+    companyId: string;
+    userId: string;
+    deviceId: string;
+    deviceName: string;
+    decision: 'approved' | 'refused' | 'blocked';
+  }) {
+    const { title, body } = {
+      approved: {
+        title: 'Téléphone approuvé',
+        body: `Vous pouvez maintenant pointer avec votre téléphone (${params.deviceName}).`,
+      },
+      refused: {
+        title: 'Téléphone refusé',
+        body: `Vous ne pouvez pas pointer avec ce téléphone (${params.deviceName}). Parlez-en à votre responsable.`,
+      },
+      blocked: {
+        title: 'Téléphone bloqué',
+        body: `Vous ne pouvez plus pointer avec ce téléphone (${params.deviceName}). Parlez-en à votre responsable.`,
+      },
+    }[params.decision];
+    await this.emit({
+      companyId: params.companyId,
+      userIds: [params.userId],
+      type: TimeGateNotificationType.DEVICE_DECISION,
+      title,
+      body,
+      meta: { deviceId: params.deviceId, decision: params.decision },
+    });
+  }
+
   /** Une personne a décidé : l'alerte n'est plus à traiter pour les autres. */
   async closeDeviceApproval(deviceId: string) {
     await this.prisma.timeGateNotification.updateMany({

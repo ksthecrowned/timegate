@@ -202,6 +202,8 @@ enum TimeGateNotificationType {
   ANOMALY_BEFORE_PAYROLL
   /** Le téléphone d'un employé attend un accord pour pointer. */
   DEVICE_APPROVAL_PENDING
+  /** Réponse à l'employé : téléphone approuvé, refusé ou bloqué. */
+  DEVICE_DECISION
 }
 
 enum TimeGateTrustedDeviceStatus {

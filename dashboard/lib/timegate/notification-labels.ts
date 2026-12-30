@@ -24,6 +24,7 @@ const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   SUBSCRIPTION_QUOTA_REACHED: 'Abonnement — quota atteint',
   LEAVE_REQUEST_PENDING: 'Congé — demande en attente',
   DEVICE_APPROVAL_PENDING: 'Téléphone à approuver',
+  DEVICE_DECISION: 'Téléphone approuvé ou refusé (employé)',
   LEAVE_APPROVED: 'Congé — approuvé',
   LEAVE_REJECTED: 'Congé — refusé',
   LEAVE_BALANCE_LOW: 'Congé — solde bas',
@@ -83,7 +84,7 @@ export function notificationTypeGroup(type: string): NotificationRuleGroupId {
     type === 'MISSION_NO_PUNCH' ||
     type === 'ANOMALY_BEFORE_PAYROLL' ||
     type === 'KIOSK_OFFLINE' ||
-    type === 'DEVICE_APPROVAL_PENDING' ||
+    type.startsWith('DEVICE_') ||
     type === 'VERIFY_FAILURE_SPIKE' ||
     type === 'OVERTIME_THRESHOLD'
   ) {

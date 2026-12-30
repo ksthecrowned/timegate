@@ -5,6 +5,7 @@ import * as Notifications from "expo-notifications";
 
 import { employeeApi, getSessionUserId } from "@/lib/api";
 import { onLogin } from "@/lib/authEvents";
+import { getMeCached } from "@/lib/meCache";
 import { resolveNotificationHref } from "@/lib/notificationDeepLink";
 import {
   getPushPlatform,
@@ -51,6 +52,12 @@ export function PushNotificationSetup() {
       }
     };
 
+    // Téléphone approuvé ou bloqué : le pointage s'ouvre ou se ferme sans relancer l'app.
+    const applyDeviceDecision = (data: Record<string, unknown>) => {
+      if ((data.notificationType ?? data.type) !== "DEVICE_DECISION") return;
+      void getMeCached({ force: true }).catch(() => undefined);
+    };
+
     const openFromData = (data: Record<string, unknown>) => {
       const href = resolveNotificationHref({
         type:
@@ -60,6 +67,7 @@ export function PushNotificationSetup() {
           (typeof data.type === "string" ? data.type : null),
         data,
       });
+      applyDeviceDecision(data);
       router.push(href as never);
     };
 
@@ -67,6 +75,7 @@ export function PushNotificationSetup() {
 
     void (async () => {
       unsubFcm = await listenFcmForeground(async (payload) => {
+        applyDeviceDecision(payload.data ?? {});
         if (!payload.title) return;
         await Notifications.scheduleNotificationAsync({
           content: {

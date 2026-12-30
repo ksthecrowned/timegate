@@ -50,6 +50,8 @@ export function resolveNotificationHref(input: NotificationNavInput): string {
         typeof data.conversationId === 'string' ? data.conversationId : null;
       return conversationId ? `/messages/${conversationId}` : '/messages';
     }
+    case 'DEVICE_DECISION':
+      return '/';
     case 'OVERTIME_THRESHOLD':
       return '/planning';
     default:

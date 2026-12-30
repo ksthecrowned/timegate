@@ -813,6 +813,9 @@ await group('Téléphones et périmètre du responsable', async () => {
   check('Téléphone bloqué : connexion refusée', await code(devices.registerOnLogin(a.second)), 403)
   await devices.updateStatus(mine.id, a.id, manager, 'TRUSTED')
   check('Réautorisé : connexion acceptée', (await devices.registerOnLogin(a.second)).status, 'TRUSTED')
+  await Promise.all([devices.updateStatus(mine.id, a.id, manager, 'REVOKED'), devices.updateStatus(mine.id, a.id, boss, 'REVOKED')])
+  const heard = await db.timeGateNotification.findMany({ where: { type: 'DEVICE_DECISION', userId: a.second.userId }, orderBy: { createdAt: 'asc' } })
+  check('L’employé est prévenu de chaque décision, une seule fois', heard.map((n) => n.title), ['Téléphone refusé', 'Téléphone approuvé', 'Téléphone bloqué'])
   devices.managerScope.capabilities = scope
   const listed = (await app.get(AuthService).listUsers(boss as never)).find((u) => u.employee?.id === mine.id)
   check('Liste des utilisateurs : le site de l’employé est indiqué', listed?.employee?.site, 'Site du responsable')
