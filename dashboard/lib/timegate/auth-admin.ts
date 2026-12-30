@@ -48,6 +48,10 @@ export function listAdminUsers() {
   return http.get<AdminUser[]>('/auth/users')
 }
 
+export function setUserAccess(userId: string, enabled: boolean) {
+  return http.patch<{ id: string; enabled: boolean }>(`/auth/users/${userId}/access`, { enabled })
+}
+
 export function getManagedLocations(userId: string) {
   return http.get<{
     userId: string

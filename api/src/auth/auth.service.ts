@@ -941,16 +941,59 @@ export class AuthService {
     return { userId: target.id, locations };
   }
 
+  /** Retire ou rétablit l'accès d'un administrateur ou d'un responsable. Ses décisions passées restent. */
+  async setUserAccess(actor: JwtUser, userId: string, enabled: boolean) {
+    const target = await this.requireOrgUser(actor, userId);
+    if (target.id === actor.sub) {
+      throw new BadRequestException('Vous ne pouvez pas modifier votre propre accès');
+    }
+    if (target.timeGateRole === TimeGateUserRole.EMPLOYEE) {
+      throw new BadRequestException('L’accès d’un employé se gère depuis sa fiche');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      // Un à la fois par entreprise : deux administrateurs ne peuvent pas se retirer l'un l'autre.
+      await tx.$queryRaw`SELECT "id" FROM "tabCompany" WHERE "id" = ${target.companyId} FOR UPDATE`;
+      const allowed = await tx.user.count({
+        where: { id: actor.sub, enabled: true, timeGateRole: TimeGateUserRole.ADMIN },
+      });
+      if (!allowed) throw new ForbiddenException('Votre accès a été retiré');
+
+      const changed = await tx.user.updateMany({
+        where: { id: target.id, enabled: !enabled },
+        data: { enabled },
+      });
+      if (!changed.count) return;
+      if (!enabled) {
+        await tx.timeGateRefreshToken.updateMany({
+          where: { subjectId: target.id, kind: 'user', revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
+      await tx.timeGateAuditLog.create({
+        data: {
+          id: generateDocId('AUD'),
+          userId: actor.sub,
+          companyId: target.companyId!,
+          action: enabled ? 'USER_ACCESS_RESTORED' : 'USER_ACCESS_REMOVED',
+          entity: 'User',
+          entityId: target.id,
+          metadata: { email: target.email },
+        },
+      });
+    });
+    return { id: target.id, enabled };
+  }
+
   private async requireOrgUser(actor: JwtUser, userId: string) {
     if (actor.kind !== 'user' || actor.role !== TimeGateUserRole.ADMIN) {
-      throw new ForbiddenException('Seul un administrateur peut gérer les périmètres');
+      throw new ForbiddenException('Seul un administrateur peut gérer les utilisateurs');
     }
     if (!actor.companyId) {
       throw new BadRequestException('Organisation requise');
     }
     const target = await this.prisma.user.findFirst({
       where: { id: userId, companyId: actor.companyId },
-      select: { id: true, timeGateRole: true, companyId: true },
+      select: { id: true, email: true, timeGateRole: true, companyId: true },
     });
     if (!target) throw new NotFoundException('Utilisateur introuvable');
     return target;
@@ -1630,7 +1673,7 @@ export class AuthService {
     }
 
     const user = await this.prisma.user.findUnique({ where: { id: subjectId } });
-    if (!user || !user.timeGateRole || !user.passwordHash) {
+    if (!user || !user.enabled || !user.timeGateRole || !user.passwordHash) {
       throw new UnauthorizedException('Invalid refresh token');
     }
     return {
@@ -1690,7 +1733,7 @@ export class AuthService {
     const normalizedEmail = dto.email.trim().toLowerCase();
     await this.loginLock.reserve('user', normalizedEmail);
     const users = await this.prisma.user.findMany({
-      where: { email: normalizedEmail, timeGateRole: TimeGateUserRole.EMPLOYEE },
+      where: { email: normalizedEmail, timeGateRole: TimeGateUserRole.EMPLOYEE, enabled: true },
       orderBy: { createdAt: 'asc' },
     });
     // Même e-mail chez deux employeurs : le mot de passe désigne le bon compte.
@@ -1719,6 +1762,7 @@ export class AuthService {
     const users = await this.prisma.user.findMany({
       where: {
         email,
+        enabled: true,
         companyId: dto.companyId?.trim() || undefined,
         company: sku ? { sku } : undefined,
       },
@@ -1779,7 +1823,7 @@ export class AuthService {
       const user = await this.prisma.user.findFirst({
         where: { email: normalizedEmail, companyId: company.id },
       });
-      if (!user || !user.timeGateRole) {
+      if (!user || !user.enabled || !user.timeGateRole) {
         throw new UnauthorizedException('Identifiants incorrects');
       }
       if (!user.passwordHash) {

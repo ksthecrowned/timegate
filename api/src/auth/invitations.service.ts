@@ -61,13 +61,15 @@ export class InvitationsService {
     const email = dto.email.trim().toLowerCase();
     const existing = await this.prisma.user.findFirst({
       where: { email, companyId },
-      select: { timeGateRole: true },
+      select: { timeGateRole: true, enabled: true },
     });
     if (existing) {
       throw new ConflictException(
         existing.timeGateRole === TimeGateUserRole.EMPLOYEE
           ? 'Cet e-mail est celui d’un compte employé. Utilisez une autre adresse pour l’accès au tableau de bord.'
-          : 'Cette personne a déjà un compte',
+          : existing.enabled
+            ? 'Cette personne a déjà un compte'
+            : 'L’accès de cette personne a été retiré. Rétablissez-le depuis sa page.',
       );
     }
 

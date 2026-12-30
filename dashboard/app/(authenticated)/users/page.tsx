@@ -10,7 +10,7 @@ import PendingInvitations, { InvitationSentNotice } from '@/components/users/Pen
 import { listInvitations, type Invitation, type SentInvitation } from '@/lib/timegate/invitations'
 import PageHeader from '@/components/ui/PageHeader'
 import DataTable, { type Column } from '@/components/ui/DataTable'
-import { AdminRoleBadge } from '@/components/users/AdminRoleBadge'
+import { AccessRemovedBadge, AdminRoleBadge } from '@/components/users/AdminRoleBadge'
 import {
   adminUserHref,
   adminUserName,
@@ -42,7 +42,12 @@ const buildColumns = (scopedManagers: boolean): Column<AdminUser>[] => [
     key: 'role',
     label: 'Rôle',
     sortable: true,
-    render: (v) => <AdminRoleBadge role={String(v)} />,
+    render: (v, row) => (
+      <span className="flex flex-wrap items-center gap-1.5">
+        <AdminRoleBadge role={String(v)} />
+        {row.enabled === false ? <AccessRemovedBadge /> : null}
+      </span>
+    ),
   },
   {
     key: 'managedLocations',

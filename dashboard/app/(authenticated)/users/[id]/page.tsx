@@ -14,7 +14,10 @@ import {
   primaryBtnClass,
   secondaryBtnClass,
 } from '@/components/timegate/ui'
-import { AdminRoleBadge } from '@/components/users/AdminRoleBadge'
+import ConfirmModal from '@/components/ui/ConfirmModal'
+import { useSubscriptionAccess } from '@/components/providers/SubscriptionAccessProvider'
+import { useSession } from 'next-auth/react'
+import { AccessRemovedBadge, AdminRoleBadge } from '@/components/users/AdminRoleBadge'
 import { formatApiDate } from '@/lib/date-utils'
 import {
   adminUserHref,
@@ -23,6 +26,7 @@ import {
   getManagedLocations,
   listAdminUsers,
   setManagedLocations,
+  setUserAccess,
   type AdminUser,
 } from '@/lib/timegate/auth-admin'
 import { getMyCompany } from '@/lib/timegate/company'
@@ -42,6 +46,10 @@ export default function UserDetailPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [removing, setRemoving] = useState(false)
+  const { data: session } = useSession()
+  const { canWrite } = useSubscriptionAccess()
+  const isSelf = session?.user?.id === params.id
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -75,6 +83,22 @@ export default function UserDetailPage() {
     void load()
   }, [load])
 
+  async function changeAccess(enabled: boolean) {
+    setRemoving(false)
+    setSaving(true)
+    setError('')
+    setSuccess('')
+    try {
+      await setUserAccess(params.id, enabled)
+      await load()
+      setSuccess(enabled ? 'Accès rétabli. La personne se connecte avec son mot de passe habituel.' : 'Accès retiré.')
+    } catch (err) {
+      setError(err instanceof HttpError ? err.message : 'Modification impossible')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function saveScope() {
     setSaving(true)
     setError('')
@@ -101,9 +125,32 @@ export default function UserDetailPage() {
           { label: (user && adminUserName(user)) || user?.email || 'Détail' },
         ]}
         action={
-          <button type="button" className={secondaryBtnClass} onClick={() => router.push('/users')}>
-            Retour
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={secondaryBtnClass} onClick={() => router.push('/users')}>
+              Retour
+            </button>
+            {user && !isSelf && user.role !== 'EMPLOYEE' && canWrite ? (
+              user.enabled === false ? (
+                <button
+                  type="button"
+                  className={primaryBtnClass}
+                  disabled={saving}
+                  onClick={() => void changeAccess(true)}
+                >
+                  Rétablir l’accès
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={`${secondaryBtnClass} text-red-600 dark:text-red-400`}
+                  disabled={saving}
+                  onClick={() => setRemoving(true)}
+                >
+                  Retirer l’accès
+                </button>
+              )
+            ) : null}
+          </div>
         }
       />
       <ApiErrorBanner message={error} />
@@ -117,7 +164,13 @@ export default function UserDetailPage() {
           <DetailColumns>
             <DetailCard title={adminUserName(user) || user.email}>
               <DetailRow label="E-mail" value={user.email} />
-              <DetailRow label="Rôle" value={<AdminRoleBadge role={user.role} />} />
+              <DetailRow label="Rôle" value={
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <AdminRoleBadge role={user.role} />
+                    {user.enabled === false ? <AccessRemovedBadge /> : null}
+                  </span>
+                }
+              />
               <DetailRow
                 label="Sites"
                 value={adminUserSites(user, scopedManagers) || '—'}
@@ -166,6 +219,15 @@ export default function UserDetailPage() {
       ) : (
         <p className="text-sm text-slate-500">Utilisateur introuvable.</p>
       )}
+      <ConfirmModal
+        open={removing}
+        title="Retirer l’accès"
+        message={`${(user && adminUserName(user)) || user?.email || ''} sera déconnecté du tableau de bord et ne pourra plus s’y connecter. Ses décisions passées restent dans l’historique, et vous pourrez rétablir l’accès.`}
+        confirmLabel="Retirer l’accès"
+        cancelLabel="Annuler"
+        onCancel={() => setRemoving(false)}
+        onConfirm={() => void changeAccess(false)}
+      />
     </div>
   )
 }

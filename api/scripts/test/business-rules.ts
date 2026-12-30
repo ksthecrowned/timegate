@@ -752,6 +752,34 @@ await group('Invitations au tableau de bord', async () => {
   invitations.mail = realMail
 })
 
+await group('Retrait d’accès', async () => {
+  const auth = app.get(AuthService) as any
+  const strategy = app.get(JwtStrategy)
+  const code = (p: Promise<unknown>) => p.then(() => 200, (x: any) => x.getStatus())
+  const password = 'Motdepasse1!'
+  const make = async (role: string, domain: string) => {
+    const u = await db.user.create({ data: { id: `T-USR-${uid()}`, email: `${uid()}@${domain}.cg`.toLowerCase(), timeGateRole: role, companyId: company.id, passwordHash: await bcrypt.hash(password, 4) } as never })
+    return { ...u, actor: { sub: u.id, kind: 'user', role, companyId: company.id } }
+  }
+  const [boss, second, chef, worker] = [await make('ADMIN', 'a'), await make('ADMIN', 'b'), await make('MANAGER', 'c'), await make('EMPLOYEE', 'd')]
+  const session = await auth.companyLogin({ email: chef.email, password })
+  const alive = () => code(strategy.validate(app.get(JwtService).decode(session.access_token) as never))
+  check('Avant : la session du responsable marche', await alive(), 200)
+  await auth.setUserAccess(boss.actor, chef.id, false)
+  check('Accès retiré : session coupée, pas de renouvellement ni de reconnexion', [await alive(), await code(auth.refresh({ refresh_token: session.refresh_token })), await code(auth.companyLogin({ email: chef.email, password }))], [401, 401, 401])
+  await auth.setUserAccess(boss.actor, chef.id, true)
+  check('Accès rétabli : même mot de passe', await code(auth.companyLogin({ email: chef.email, password })), 200)
+  check('Refus : soi-même, un employé, une autre entreprise, un responsable', [
+    await code(auth.setUserAccess(boss.actor, boss.id, false)),
+    await code(auth.setUserAccess(boss.actor, worker.id, false)),
+    await code(auth.setUserAccess({ ...boss.actor, companyId: 'AUTRE' }, chef.id, false)),
+    await code(auth.setUserAccess(chef.actor, boss.id, false)),
+  ], [400, 400, 404, 403])
+  const duel = await Promise.all([code(auth.setUserAccess(boss.actor, second.id, false)), code(auth.setUserAccess(second.actor, boss.id, false))])
+  check('Deux administrateurs se retirent en même temps : un seul y arrive', [duel.sort(), await db.user.count({ where: { id: { in: [boss.id, second.id] }, enabled: true } })], [[200, 403], 1])
+  check('Le journal garde la trace', await db.timeGateAuditLog.count({ where: { entityId: chef.id, action: { startsWith: 'USER_ACCESS_' } } }), 2)
+})
+
 await group('Téléphones et périmètre du responsable', async () => {
   const devices = app.get(TrustedDevicesService) as any
   const site = await app.get(BranchesService).create({ name: 'Site du responsable', address: 'Rue 3' } as never, company.id)

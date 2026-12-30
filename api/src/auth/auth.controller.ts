@@ -33,6 +33,7 @@ import { ActivateSubscriptionDto } from './dto/activate-subscription.dto';
 import { CreateActivationKeyDto } from './dto/create-activation-key.dto';
 import { CreateOrganizationAdminDto } from './dto/create-organization-admin.dto';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
+import { SetUserAccessDto } from './dto/set-user-access.dto';
 import { SetManagedLocationsDto } from './dto/set-managed-locations.dto';
 import { LoginDto } from './dto/login.dto';
 import { CompanyLoginDto } from './dto/company-login.dto';
@@ -148,6 +149,16 @@ export class AuthController {
     @Body() dto: SetManagedLocationsDto,
   ) {
     return this.auth.setManagedLocations(user, id, dto.locationIds);
+  }
+
+  @Roles(TimeGateUserRole.ADMIN)
+  @Patch('users/:id/access')
+  setUserAccess(
+    @CurrentUser() user: JwtUser,
+    @Param('id', DocIdPipe) id: string,
+    @Body() dto: SetUserAccessDto,
+  ) {
+    return this.auth.setUserAccess(user, id, dto.enabled);
   }
 
   @AllowInactiveSubscription()

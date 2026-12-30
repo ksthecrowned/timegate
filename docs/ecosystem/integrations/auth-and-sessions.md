@@ -61,6 +61,10 @@ Essais limités par e-mail (`timegate_login_lock`) : 10 erreurs de mot de passe 
 
 `POST /auth/invitations` (ADMIN) → e-mail avec `DASHBOARD_URL/invitation#<jeton>` → `invitations/lookup` → `invitations/accept`, qui crée le `User`. Avant l'acceptation, aucun compte n'existe. Jeton haché en base, usage unique, 7 jours ; `:id/resend` le remplace, `DELETE :id` l'annule. Il ne sert jamais à changer le mot de passe d'un compte existant. Sans `DASHBOARD_URL` ou `MAIL_HOST`, l'e-mail ne part pas (`emailed: false`) et l'admin transmet le lien affiché.
 
+## Retrait d'accès
+
+`PATCH /auth/users/:id/access` (ADMIN, `{ enabled }`) : `User.enabled = false` coupe la session en cours, le renouvellement, la connexion et les alertes. Impossible pour soi-même ou pour un compte employé.
+
 ## Kiosk session ops
 
 | Route | Auth |

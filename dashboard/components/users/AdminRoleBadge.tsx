@@ -1,5 +1,13 @@
 import { getRoleLabel } from '@/lib/timegate/roles'
 
+export function AccessRemovedBadge() {
+  return (
+    <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800 dark:bg-red-500/10 dark:text-red-400">
+      Accès retiré
+    </span>
+  )
+}
+
 export function AdminRoleBadge({ role }: { role: string }) {
   const className =
     role === 'ADMIN'

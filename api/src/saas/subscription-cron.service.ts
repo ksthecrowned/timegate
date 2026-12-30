@@ -142,7 +142,7 @@ export class SubscriptionCronService {
     if (!reminderDays.includes(daysLeft)) return;
 
     const adminIds = await this.prisma.user.findMany({
-      where: { companyId, timeGateRole: TimeGateUserRole.ADMIN },
+      where: { companyId, enabled: true, timeGateRole: TimeGateUserRole.ADMIN },
       select: { id: true },
     });
     if (!adminIds.length) return;
