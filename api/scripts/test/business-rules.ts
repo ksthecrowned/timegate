@@ -33,6 +33,8 @@ import { EmployeesService } from '../../dist/employees/employees.service.js'
 import { EmployeeCompensationService } from '../../dist/employee-compensation/employee-compensation.service.js'
 import { SalaryAdvancesService } from '../../dist/salary-advances/salary-advances.service.js'
 import { AttendanceService } from '../../dist/attendance/attendance.service.js'
+import { MessagingService } from '../../dist/messaging/messaging.service.js'
+import { ClientMissionsService } from '../../dist/client-missions/client-missions.service.js'
 import { AnomaliesService } from '../../dist/anomalies/anomalies.service.js'
 import { SearchService } from '../../dist/search/search.service.js'
 import { ShiftSwapsService } from '../../dist/shift-swaps/shift-swaps.service.js'
@@ -936,6 +938,19 @@ await group('Téléphones et périmètre du responsable', async () => {
   check('Accueil, prévu et réalisé : les heures d’un autre site ne changent rien', [apres[0].plannedMinutes, apres[0].workedMinutes], [comptes[0].plannedMinutes, comptes[0].workedMinutes])
   await ajoute(mine, bornes[0])
   check('Accueil : une fiche de son site compte', ecart(apres[0], await accueil(manager)), [1, 1, 1, 1, 1])
+  const msg = app.get(MessagingService)
+  const ecrire = (e: { id: string }, w: unknown) => msg.createAsManager({ employeeId: e.id, subject: 'Test', body: 'Bonjour' } as never, w as never)
+  const [filIci, filAilleurs] = [await ecrire(mine, boss), await ecrire(other, boss)]
+  check('Messagerie : le responsable ne liste que les échanges de son site', [await mineOnly(msg.listForManager(manager as never, all), [filIci, filAilleurs]), await mineOnly(msg.listForManager(boss as never, all), [filIci, filAilleurs])], [[true, false], [true, true]])
+  const agir = async (f: { id: string }, e: { id: string }, w: any) => [await code(msg.getForManager(f.id, w)), await code(msg.replyAsManager(f.id, { body: 'Réponse' } as never, w)), await code(msg.markReadForUser(f.id, w)), await code(ecrire(e, w))]
+  check('Messagerie : lire, répondre, marquer lu, écrire hors de son site', [await agir(filAilleurs, other, manager), await agir(filIci, mine, manager), await agir(filAilleurs, other, boss)], [[404, 404, 404, 404], [200, 200, 200, 200], [200, 200, 200, 200]])
+  const employe = { sub: (await db.employee.findUniqueOrThrow({ where: { id: other.id } })).userId!, kind: 'user', role: 'EMPLOYEE', companyId: company.id, employeeId: other.id }
+  check('Messagerie : l’employé garde ses échanges', [await mineOnly(msg.listForEmployee(employe as never, all), [filIci, filAilleurs]), await code(msg.markReadForUser(filAilleurs.id, employe as never))], [[false, true], 200])
+  const missions = [bornes[0], bornes[1]].map((b) => ({ id: `T-MSN-${uid()}`, companyId: company.id, title: 'Mission du test', branchId: b.branchId, locationId: b.locationId!, kioskId: b.id, publicSlug: uid() }))
+  await db.timeGateClientMission.createMany({ data: missions as never })
+  const msn = app.get(ClientMissionsService)
+  check('Missions client : celles de son site seulement', [await mineOnly(msn.findAll(all, manager as never), missions), await mineOnly(msn.findAll(all, boss as never), missions)], [[true, false], [true, true]])
+  check('Mission d’un autre site par son adresse : introuvable', [await code(msn.findOne(missions[1].id, manager as never)), await code(msn.findOne(missions[0].id, manager as never)), await code(msn.findOne(missions[1].id, boss as never))], [404, 200, 200])
   devices.managerScope.capabilities = scope
   const listed = (await app.get(AuthService).listUsers(boss as never)).find((u) => u.employee?.id === mine.id)
   check('Liste des utilisateurs : le site de l’employé est indiqué', listed?.employee?.site, 'Site du responsable')

@@ -4,9 +4,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { TimeGateNotificationType, TimeGateUserRole } from '@prisma/client';
+import { Prisma, TimeGateNotificationType, TimeGateUserRole } from '@prisma/client';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { generateDocId } from '../common/utils/doc-id.util';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationRecipientResolver } from '../notifications/notification-recipient.resolver';
 import { PrismaService } from '../prisma/prisma.service';
@@ -27,6 +28,7 @@ export class MessagingService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly recipients: NotificationRecipientResolver,
+    private readonly managerScope: ManagerScopeService,
   ) {}
 
   async listForEmployee(user: JwtUser, query: MessagingQueryDto) {
@@ -40,7 +42,12 @@ export class MessagingService {
 
   async listForManager(user: JwtUser, query: MessagingQueryDto) {
     this.requireManager(user);
-    return this.listConversations({ companyId: user.companyId! }, user.sub, query);
+    const scopedEmployee = await this.managerScope.employeeFilter(user);
+    return this.listConversations(
+      { companyId: user.companyId!, ...(scopedEmployee ? { employee: scopedEmployee } : {}) },
+      user.sub,
+      query,
+    );
   }
 
   async getForEmployee(id: string, user: JwtUser) {
@@ -56,6 +63,7 @@ export class MessagingService {
   async getForManager(id: string, user: JwtUser) {
     this.requireManager(user);
     const conversation = await this.loadConversation(id, user.companyId!);
+    await this.managerScope.assertEmployee(user, conversation.employeeId);
     await this.markRead(id, user.sub);
     return this.toDetail(conversation, user.sub);
   }
@@ -84,6 +92,7 @@ export class MessagingService {
     if (!employee) {
       throw new NotFoundException('Employé introuvable');
     }
+    await this.managerScope.assertEmployee(user, employee.id);
     return this.createConversation({
       companyId: user.companyId!,
       employeeId: employee.id,
@@ -110,6 +119,7 @@ export class MessagingService {
   async replyAsManager(id: string, dto: CreateMessageDto, user: JwtUser) {
     this.requireManager(user);
     const conversation = await this.loadConversation(id, user.companyId!);
+    await this.managerScope.assertEmployee(user, conversation.employeeId);
     return this.appendMessage(conversation, dto.body, user.sub, {
       notifyEmployeeUserId: conversation.employee.userId,
     });
@@ -128,12 +138,13 @@ export class MessagingService {
     ) {
       throw new ForbiddenException('Conversation inaccessible');
     }
+    await this.managerScope.assertEmployee(user, conversation.employeeId);
     await this.markRead(id, user.sub);
     return { ok: true };
   }
 
   private async listConversations(
-    where: { companyId: string; employeeId?: string },
+    where: Prisma.TimeGateConversationWhereInput,
     readerUserId: string,
     query: MessagingQueryDto,
   ) {

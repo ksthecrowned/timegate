@@ -19,6 +19,7 @@ import {
   buildKioskQrChallengePayload,
   generateKioskQrChallengeSecret,
 } from '../common/utils/kiosk-qr-challenge.util';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CompanyCapabilitiesService } from '../saas/company-capabilities.service';
 import { SubscriptionQuotaService } from '../saas/subscription-quota.service';
@@ -34,6 +35,7 @@ export class ClientMissionsService {
     private readonly prisma: PrismaService,
     private readonly capabilities: CompanyCapabilitiesService,
     private readonly quotas: SubscriptionQuotaService,
+    private readonly managerScope: ManagerScopeService,
   ) {}
 
   async create(dto: CreateClientMissionDto, user: JwtUser) {
@@ -98,8 +100,11 @@ export class ClientMissionsService {
     const companyId = this.resolveCompanyFilter(user);
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
+    // La borne d'une mission porte son site et son lieu : même limite que la liste des bornes.
+    const scopedKiosk = await this.managerScope.kioskFilter(user);
     const where: Prisma.TimeGateClientMissionWhereInput = {
       ...(companyId ? { companyId } : {}),
+      ...(scopedKiosk ? { kiosk: scopedKiosk } : {}),
       ...(query.status ? { status: query.status } : {}),
     };
     const [items, total] = await Promise.all([
@@ -125,6 +130,10 @@ export class ClientMissionsService {
     });
     if (!row) throw new NotFoundException('Mission introuvable');
     this.assertCompanyAccess(user, row.companyId);
+    const scopedKiosk = await this.managerScope.kioskFilter(user);
+    if (scopedKiosk && !(await this.prisma.timeGateClientMission.count({ where: { id, kiosk: scopedKiosk } }))) {
+      throw new NotFoundException('Mission introuvable');
+    }
     return this.toApiShape(row);
   }
 
