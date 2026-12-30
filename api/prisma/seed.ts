@@ -1108,6 +1108,7 @@ async function main() {
       leaveTypeName: 'Congés annuels',
       companyId: company.id,
       maxDaysPerYear: 22,
+      countMode: 'WORKING_DAYS',
       isCarryForward: true,
     },
   });
@@ -1119,6 +1120,7 @@ async function main() {
       companyId: company.id,
       isLwp: true,
       maxDaysPerYear: 10,
+      countMode: 'WORKING_DAYS',
     },
   });
 

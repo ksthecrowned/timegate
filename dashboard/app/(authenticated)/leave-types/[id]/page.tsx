@@ -9,6 +9,7 @@ import { SkeletonDetailCard } from '@/components/ui/Skeleton'
 import ActionButtons from '@/components/ui/ActionButtons'
 import { ApiErrorBanner, DetailCard, DetailRow, primaryBtnClass } from '@/components/timegate/ui'
 import { deleteLeaveType, getLeaveType } from '@/lib/timegate/leave-types'
+import { COUNT_MODE_HINTS, COUNT_MODE_LABELS } from '@/lib/timegate/leave-count-mode'
 import type { LeaveType } from '@/lib/timegate/types'
 import { HttpError } from '@/lib/http'
 
@@ -67,6 +68,12 @@ export default function LeaveTypeDetailPage() {
             label="Jours par an"
             value={row.maxDaysPerYear != null ? `${row.maxDaysPerYear} jours au plus` : 'Sans limite'}
           />
+          {row.countMode && row.maxDaysPerYear != null && !row.isLwp ? (
+            <DetailRow
+              label="Jours retirés du solde"
+              value={`${COUNT_MODE_LABELS[row.countMode]}. ${COUNT_MODE_HINTS[row.countMode]}`}
+            />
+          ) : null}
           <DetailRow label="Sans solde" value={row.isLwp ? 'Oui' : 'Non'} />
           <DetailRow label="Reportable" value={row.isCarryForward ? 'Oui' : 'Non'} />
           <DetailRow

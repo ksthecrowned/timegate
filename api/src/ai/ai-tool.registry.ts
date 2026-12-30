@@ -23,6 +23,7 @@ import { KiosksService } from '../kiosks/kiosks.service';
 import { KioskQueryDto } from '../kiosks/dto/kiosk-query.dto';
 import { LateRecordsService } from '../late-records/late-records.service';
 import { LeaveBalancesService } from '../leaves/leave-balances.service';
+import { totalDays } from '../leaves/leave-deduction.util';
 import { ManagerScopeService } from '../manager/manager-scope.service';
 import { ManagerReportService } from '../manager/manager-report.service';
 import { ManagerService, TeamMemberStatus } from '../manager/manager.service';
@@ -833,7 +834,7 @@ export class AiToolRegistry {
         balances: balances.map((row) =>
           row.unlimited
             ? { type: row.leaveTypeName, limit: 'sans plafond' }
-            : { type: row.leaveTypeName, allocatedDays: row.allocated, usedDays: row.used, remainingDays: row.remaining },
+            : { type: row.leaveTypeName, allocatedDays: row.allocated, usedDays: row.used, remainingDays: row.remaining, unit: row.countMode === 'WORKING_DAYS' ? 'jours travaillés' : 'jours calendaires' },
         ),
         requests: requests.map((row) => ({
           type: row.leaveType.leaveTypeName,
@@ -991,6 +992,13 @@ export class AiToolRegistry {
     const [from, to] = [dayKey(leave.fromDate)!, dayKey(leave.toDate)!];
     const days = Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86_400_000) + 1;
     const balance = await this.leaveBalances.getBalance(leave.employeeId, leave.leaveTypeId, Number(from.slice(0, 4)));
+    const deduction = await this.leaveBalances.deduction({
+      employeeId: leave.employeeId,
+      leaveTypeId: leave.leaveTypeId,
+      fromDate: new Date(from),
+      toDate: new Date(to),
+    });
+    const deducted = totalDays(deduction.days);
     const name = this.sanitizeEmployee(leave.employee)?.name ?? 'Employé';
     const action: CopilotAction = {
       type: 'LEAVE_DECISION',
@@ -999,6 +1007,7 @@ export class AiToolRegistry {
       title: `${decision === 'APPROVED' ? 'Accepter' : 'Refuser'} le congé de ${name}`,
       detail: [
         `${leave.leaveType.leaveTypeName}, ${from === to ? `le ${frenchDay(from)}` : `du ${frenchDay(from)} au ${frenchDay(to)}`} (${days} jour${days > 1 ? 's' : ''}).`,
+        ...(balance.unlimited || deducted === days ? [] : [`${deducted} jour${deducted > 1 ? 's' : ''} à décompter (jours travaillés).`]),
         ...(balance.unlimited ? [] : [`Solde avant décision : ${balance.remaining} jour${Number(balance.remaining) > 1 ? 's' : ''}.`]),
       ].join(' '),
       href: `/leaves/${leave.id}`,

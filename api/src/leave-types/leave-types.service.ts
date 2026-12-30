@@ -1,16 +1,20 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, TimeGateUserRole } from '@prisma/client';
+import { LeaveCountMode, Prisma, TimeGateUserRole } from '@prisma/client';
 import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
 import { PrismaService } from '../prisma/prisma.service';
 import { generateDocId } from '../common/utils/doc-id.util';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
+import { LeaveBalancesService } from '../leaves/leave-balances.service';
 import { CreateLeaveTypeDto } from './dto/create-leave-type.dto';
 import { UpdateLeaveTypeDto } from './dto/update-leave-type.dto';
 
 @Injectable()
 export class LeaveTypesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private leaveBalances: LeaveBalancesService,
+  ) {}
 
   async create(dto: CreateLeaveTypeDto, companyId: string) {
     const name = dto.name.trim();
@@ -29,6 +33,7 @@ export class LeaveTypesService {
         isLwp: dto.isLwp ?? false,
         isCarryForward: dto.isCarryForward ?? false,
         maxDaysPerYear: dto.maxDaysPerYear ?? null,
+        countMode: dto.countMode ?? LeaveCountMode.WORKING_DAYS,
       },
     });
     return this.toApiShape(created);
@@ -77,16 +82,38 @@ export class LeaveTypesService {
       if (clash) throw new ConflictException('Un type de congé porte déjà ce nom');
     }
 
-    const updated = await this.prisma.leaveType.update({
+    // Les congés déjà acceptés suivent le nouveau décompte, dans la même transaction.
+    const recount =
+      dto.countMode && dto.countMode !== current.countMode
+        ? (await this.leaveBalances.countModeChange(id, dto.countMode)).updates
+        : [];
+
+    const updateType = this.prisma.leaveType.update({
       where: { id },
       data: {
         ...(dto.name !== undefined ? { leaveTypeName: dto.name.trim() } : {}),
         ...(dto.isLwp !== undefined ? { isLwp: dto.isLwp } : {}),
         ...(dto.isCarryForward !== undefined ? { isCarryForward: dto.isCarryForward } : {}),
         ...(dto.maxDaysPerYear !== undefined ? { maxDaysPerYear: dto.maxDaysPerYear } : {}),
+        ...(dto.countMode !== undefined ? { countMode: dto.countMode } : {}),
       },
     });
+    const [updated] = await this.prisma.$transaction([
+      updateType,
+      ...recount.map((leave) =>
+        this.prisma.leaveApplication.update({
+          where: { id: leave.id },
+          data: { deductedDays: leave.deductedDays },
+        }),
+      ),
+    ]);
     return this.toApiShape(updated);
+  }
+
+  /** Effet d'un changement de décompte sur les soldes, sans rien enregistrer. */
+  async previewCountMode(id: string, countMode: LeaveCountMode, user: JwtUser) {
+    await this.findOne(id, user);
+    return (await this.leaveBalances.countModeChange(id, countMode)).summary;
   }
 
   async remove(id: string, user: JwtUser) {
@@ -109,6 +136,7 @@ export class LeaveTypesService {
     isLwp: boolean;
     isCarryForward: boolean;
     maxDaysPerYear: number | null;
+    countMode: LeaveCountMode;
     createdAt: Date;
     updatedAt: Date;
   }) {
@@ -120,6 +148,7 @@ export class LeaveTypesService {
       isLwp: row.isLwp,
       isCarryForward: row.isCarryForward,
       maxDaysPerYear: row.maxDaysPerYear,
+      countMode: row.countMode,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };

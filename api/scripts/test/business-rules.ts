@@ -11,6 +11,7 @@ import { FindAttendanceDaysQueryDto } from '../../dist/attendance/dto/find-atten
 import { AttendanceDaysService } from '../../dist/attendance/attendance-days.service.js'
 import { ExportAttendanceDaysQueryDto } from '../../dist/attendance/dto/export-attendance-days-query.dto.js'
 import { LeavesService } from '../../dist/leaves/leaves.service.js'
+import { LeaveTypesService } from '../../dist/leave-types/leave-types.service.js'
 import { LeaveBalancesService } from '../../dist/leaves/leave-balances.service.js'
 import { PunchCronService } from '../../dist/attendance/punch-cron.service.js'
 import { EmployeeContractCronService } from '../../dist/employees/employee-contract-cron.service.js'
@@ -477,6 +478,47 @@ await group('Assistant IA : outils', async () => {
   const refused = await Promise.all(['get_contracts', 'prepare_leave_decision'].map((t) => ask(t, { decision: 'APPROVED' }, manager).then(() => 'oui', () => 'non')))
   check('Contrats et décisions de congé : pas pour un responsable', refused, ['non', 'non'])
   check('Absences et demandes répondent', [typeof (await ask('get_absences', {})).data.total, typeof (await ask('get_leave_requests', {})).data.total], ['number', 'number'])
+})
+
+await group('Décompte des congés : jours travaillés ou calendaires', async () => {
+  const office = await shift('08:00', '17:00', '12:00', '13:00', 60)
+  await db.shiftTypeWeekDay.deleteMany({ where: { shiftTypeId: office.id, day: 'SUNDAY' } })
+  const [e, dto] = [await person(office.id), { name: `Décompte ${uid()}`, maxDaysPerYear: 30 }]
+  const [types, leaves, balances] = [app.get(LeaveTypesService), app.get(LeavesService), app.get(LeaveBalancesService)]
+  const fresh = await types.create(dto as never, company.id)
+  check('Un nouveau type compte les jours travaillés', fresh.countMode, 'WORKING_DAYS')
+  // Comme un type d'avant le réglage : calendaire, congé accepté sans décompte figé.
+  await db.leaveType.update({ where: { id: fresh.id }, data: { countMode: 'CALENDAR_DAYS' } })
+  const year = new Date().getUTCFullYear()
+  const first = new Date(Date.UTC(year, 5, 1))
+  first.setUTCDate(first.getUTCDate() + ((8 - first.getUTCDay()) % 7)) // un lundi
+  const on = (n: number) => new Date(first.getTime() + n * 86_400_000)
+  const key = (n: number) => on(n).toISOString().slice(0, 10)
+  await db.leaveApplication.create({ data: { id: `T-LV-${uid()}`, employeeId: e.id, companyId: company.id, leaveTypeId: fresh.id, fromDate: on(0), toDate: on(6), status: 'APPROVED' } })
+  const used = async () => (await balances.getBalance(e.id, fresh.id, year)).used
+  check('Une semaine en jours calendaires : 7 jours, comme avant', await used(), 7)
+
+  const preview = await types.previewCountMode(fresh.id, 'WORKING_DAYS', user)
+  check('L’aperçu annonce 1 jour rendu à 1 employé, sans rien changer', [preview.gaining, preview.daysReturned, preview.losing, await used()], [1, 1, 0, 7])
+  await types.update(fresh.id, { countMode: 'WORKING_DAYS' } as never, user)
+  check('Après le passage : 6 jours', await used(), 6)
+
+  const next = await leaves.create({ employeeId: e.id, leaveTypeId: fresh.id, startDate: key(14), endDate: key(27), status: 'PENDING' } as never, user)
+  check('La fiche annonce ce qui sera retiré', (await leaves.findOne(next.id, user)).deduction, { days: 12, countMode: 'WORKING_DAYS' })
+  await leaves.decide(next.id, 'APPROVED', user)
+  check('Deux semaines acceptées : 12 jours de plus', await used(), 18)
+  await db.shiftTypeWeekDay.deleteMany({ where: { shiftTypeId: office.id, day: 'SATURDAY' } })
+  await leaves.update(next.id, { reason: 'Précision' } as never, user)
+  check('Un horaire modifié ensuite ne change pas le solde', await used(), 18)
+  await leaves.update(next.id, { status: 'REJECTED' } as never, user)
+  check('Un congé annulé rend ses jours', await used(), 6)
+
+  const register = async () => (await db.attendance.findMany({ where: { employeeId: e.id, attendanceDate: { gte: on(0), lte: on(6) } }, orderBy: { attendanceDate: 'asc' } })).map((r) => r.status)
+  await db.attendance.create({ data: { id: `T-ATT-${uid()}`, employeeId: e.id, employeeName: 'Test', companyId: company.id, attendanceDate: on(6), status: 'ON_LEAVE' } })
+  await app.get(AttendanceDaysService).syncEmployeeLeaveDays(e.id, on(0), on(6), company.id)
+  check('Registre : en congé les jours prévus, rien les jours de repos', await register(), Array(5).fill('ON_LEAVE'))
+  await types.update(fresh.id, { countMode: 'CALENDAR_DAYS' } as never, user)
+  check('Retour aux jours calendaires', await used(), 7)
 })
 
 await group('Demandes de congé sans réponse', async () => {

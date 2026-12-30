@@ -37,7 +37,7 @@ function daysService(minutes: Array<number | null>, count = minutes.length) {
       ),
     },
   } as any;
-  return { findMany, service: new AttendanceDaysService(prisma, managerScope, {} as any, {} as any) };
+  return { findMany, service: new AttendanceDaysService(prisma, managerScope, {} as any, {} as any, {} as any) };
 }
 
 describe('GET /attendance/days', () => {

@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { LeaveApplicationStatus, Prisma, TimeGateUserRole } from '@prisma/client';
+import { LeaveApplicationStatus, LeaveCountMode, Prisma, TimeGateUserRole } from '@prisma/client';
 import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
 import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -11,6 +11,7 @@ import { employeeSummarySelect, toEmployeeSummary } from '../common/utils/employ
 import { AttendanceDaysService } from '../attendance/attendance-days.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { LeaveBalancesService } from './leave-balances.service';
+import { deductedDaysOf, totalDays, type DeductedDays } from './leave-deduction.util';
 import { CreateLeaveDto, LegacyLeaveStatus } from './dto/create-leave.dto';
 import { UpdateLeaveDto } from './dto/update-leave.dto';
 
@@ -60,13 +61,11 @@ export class LeavesService {
 
     const status = this.toApplicationStatus(dto.status);
 
+    let deductedDays: DeductedDays | null = null;
     if (status === LeaveApplicationStatus.APPROVED) {
-      await this.leaveBalances.assertSufficientBalance({
-        employeeId: dto.employeeId,
-        leaveTypeId: leaveType.id,
-        fromDate,
-        toDate,
-      });
+      const period = { employeeId: dto.employeeId, leaveTypeId: leaveType.id, fromDate, toDate };
+      deductedDays = (await this.leaveBalances.deduction(period)).days;
+      await this.leaveBalances.assertSufficientBalance({ ...period, days: deductedDays });
     }
 
     const created = await this.prisma.leaveApplication.create({
@@ -80,6 +79,7 @@ export class LeavesService {
         status,
         reason: dto.reason?.trim() || null,
         supportDocumentUrl: dto.supportDocumentUrl?.trim() || null,
+        deductedDays: deductedDays ?? Prisma.DbNull,
       },
       include: {
         employee: { select: employeeSummarySelect },
@@ -166,7 +166,28 @@ export class LeavesService {
     });
     if (!row) throw new NotFoundException('Congé introuvable');
     this.assertCompanyAccess(user, row.companyId);
-    return this.toApiShape(row);
+    return { ...this.toApiShape(row), deduction: await this.deductionOf(row) };
+  }
+
+  /** Jours retirés du solde : figés si le congé est accepté, sinon ceux qu'une acceptation retirerait. */
+  private async deductionOf(row: LeaveRow) {
+    const type = await this.prisma.leaveType.findUnique({
+      where: { id: row.leaveTypeId },
+      select: { countMode: true, isLwp: true, maxDaysPerYear: true },
+    });
+    if (!type || type.isLwp || type.maxDaysPerYear == null || !row.fromDate || !row.toDate) return null;
+    const days =
+      row.status === LeaveApplicationStatus.APPROVED
+        ? deductedDaysOf(row)
+        : (
+            await this.leaveBalances.deduction({
+              employeeId: row.employeeId,
+              leaveTypeId: row.leaveTypeId,
+              fromDate: row.fromDate,
+              toDate: row.toDate,
+            })
+          ).days;
+    return { days: totalDays(days), countMode: type.countMode };
   }
 
   async decide(id: string, status: 'APPROVED' | 'REJECTED', user: JwtUser) {
@@ -234,16 +255,30 @@ export class LeavesService {
     const effectiveTo = toDate ?? current.toDate;
     const effectiveEmployeeId = nextEmployeeId;
 
+    // Figé à l'acceptation : un horaire qui change plus tard ne modifie pas un solde passé.
+    let deductedDays: DeductedDays | null = null;
     if (
       nextStatus === LeaveApplicationStatus.APPROVED &&
       effectiveFrom &&
       effectiveTo
     ) {
-      await this.leaveBalances.assertSufficientBalance({
+      const period = {
         employeeId: effectiveEmployeeId,
         leaveTypeId,
         fromDate: effectiveFrom,
         toDate: effectiveTo,
+      };
+      const unchanged =
+        current.status === LeaveApplicationStatus.APPROVED &&
+        current.employeeId === effectiveEmployeeId &&
+        current.leaveTypeId === leaveTypeId &&
+        current.fromDate?.getTime() === effectiveFrom.getTime() &&
+        current.toDate?.getTime() === effectiveTo.getTime();
+      deductedDays = unchanged ? deductedDaysOf(current) : (await this.leaveBalances.deduction(period)).days;
+      await this.leaveBalances.assertSufficientBalance({
+        employeeId: effectiveEmployeeId,
+        leaveTypeId,
+        days: deductedDays,
         excludeLeaveId: current.status === LeaveApplicationStatus.APPROVED ? id : undefined,
       });
     }
@@ -258,6 +293,7 @@ export class LeavesService {
         ...(fromDate !== undefined ? { fromDate } : {}),
         ...(toDate !== undefined ? { toDate } : {}),
         status: nextStatus,
+        deductedDays: deductedDays ?? Prisma.DbNull,
         ...(dto.reason !== undefined ? { reason: dto.reason?.trim() || null } : {}),
       },
       include: {
@@ -372,6 +408,7 @@ export class LeavesService {
         id: generateDocId('LT'),
         leaveTypeName: DEFAULT_LEAVE_TYPE_NAME,
         companyId,
+        countMode: LeaveCountMode.WORKING_DAYS,
       },
     });
   }

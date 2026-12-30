@@ -1,5 +1,6 @@
 import { http } from '@/lib/http'
 import type { PaginatedResponse } from '@/lib/http/types'
+import type { CountModePreview, LeaveCountMode } from '@/lib/timegate/leave-count-mode'
 import type { LeaveType } from '@/lib/timegate/types'
 
 export type LeaveTypePayload = {
@@ -7,6 +8,7 @@ export type LeaveTypePayload = {
   isLwp?: boolean
   isCarryForward?: boolean
   maxDaysPerYear?: number | null
+  countMode?: LeaveCountMode
 }
 
 export function listLeaveTypes(params?: { page?: number; limit?: number }) {
@@ -23,6 +25,10 @@ export function createLeaveType(body: LeaveTypePayload) {
 
 export function updateLeaveType(id: string, body: Partial<LeaveTypePayload>) {
   return http.patch<LeaveType>(`/leave-types/${id}`, body)
+}
+
+export function previewLeaveCountMode(id: string, countMode: LeaveCountMode) {
+  return http.get<CountModePreview>(`/leave-types/${id}/count-mode-preview`, { params: { countMode } })
 }
 
 export function deleteLeaveType(id: string) {

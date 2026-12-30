@@ -523,6 +523,7 @@ export const STRINGS = {
     noData: 'Aucun solde disponible',
     loading: 'Chargement...',
     summary: 'Total restant',
+    workingDays: 'jours travaillés',
   },
 
   // Leave types

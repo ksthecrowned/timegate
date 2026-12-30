@@ -44,8 +44,10 @@ function buildService(shiftStartMin: number, shiftEndMin?: number) {
     })),
   } as any;
 
-  return new ManagerService(prisma, holidayCalendar, attendance, punchWindows, buildScope(prisma));
+  return new ManagerService(prisma, holidayCalendar, attendance, punchWindows, buildScope(prisma), noDayOff);
 }
+
+const noDayOff = { dayOffChecker: async () => () => false } as any;
 
 function currentMinutes(): number {
   return dateToMinutesInTimeZone(new Date(), 'Africa/Brazzaville');
@@ -140,6 +142,7 @@ describe('ManagerService teamToday status boundaries', () => {
         })),
       } as any,
       buildScope(prisma),
+      noDayOff,
     );
 
     const result = await service.teamToday(new ManagerTeamTodayQueryDto(), MANAGER_USER);

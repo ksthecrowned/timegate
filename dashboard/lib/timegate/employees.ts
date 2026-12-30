@@ -1,3 +1,4 @@
+import type { LeaveCountMode } from '@/lib/timegate/leave-count-mode'
 import { http } from '@/lib/http'
 import type { PaginatedResponse } from '@/lib/http/types'
 import type { Employee, EmployeeCompensationSummary } from '@/lib/timegate/types'
@@ -110,6 +111,7 @@ export function bulkCreateEmployees(employees: EmployeePayload[]): Promise<BulkI
 export type LeaveBalance = {
   leaveTypeId: string
   leaveTypeName: string
+  countMode?: LeaveCountMode
   year: number
   allocated: number | null
   used: number

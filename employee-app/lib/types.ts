@@ -33,6 +33,7 @@ export type Profile = {
 export type LeaveBalance = {
   leaveTypeId: string;
   leaveTypeName: string;
+  countMode?: 'WORKING_DAYS' | 'CALENDAR_DAYS';
   year: number;
   allocated: number;
   used: number;

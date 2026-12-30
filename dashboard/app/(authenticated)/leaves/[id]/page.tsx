@@ -12,6 +12,7 @@ import ActionButtons from '@/components/ui/ActionButtons'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { ApiErrorBanner, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
 import { decideLeave, deleteLeave, getLeave, leaveStatusKey, listLeaves } from '@/lib/timegate/leaves'
+import { countedDays } from '@/lib/timegate/leave-count-mode'
 import type { Leave } from '@/lib/timegate/types'
 import { formatApiDate, formatApiDateTime, toIsoDate } from '@/lib/date-utils'
 import { HttpError } from '@/lib/http'
@@ -103,6 +104,14 @@ export default function LeaveDetailPage() {
               label: 'Durée',
               value: progress ? `${progress.totalDays} jour${progress.totalDays > 1 ? 's' : ''}` : '—',
             },
+            ...(row.deduction && row.status !== 'REJECTED'
+              ? [
+                  {
+                    label: row.status === 'APPROVED' ? 'Retiré du solde' : 'À retirer du solde',
+                    value: countedDays(row.deduction.days, row.deduction.countMode),
+                  },
+                ]
+              : []),
             ...(row.status === 'APPROVED' && progress
               ? [{ label: 'Avancement', value: progress.label }]
               : []),

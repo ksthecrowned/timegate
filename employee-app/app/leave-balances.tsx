@@ -151,6 +151,7 @@ export default function LeaveBalancesScreen() {
                           ]}
                         >
                           {' '}/ {allocated}
+                          {b.countMode === 'WORKING_DAYS' ? ` ${STRINGS.leaveBalances.workingDays}` : ''}
                         </Text>
                       )}
                     </Text>

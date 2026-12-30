@@ -48,7 +48,7 @@ Le menu compte 10 entrées (9 pour un responsable). Les écrans voisins sont en 
 | Affectations | A, R | Disponible |
 | Jours fériés | A | Disponible |
 | Accepter ou refuser une demande de congé, depuis « À traiter », sa fiche ou par l'Assistant IA. Un responsable décide pour ses sites. Sans réponse une fois la période passée, la demande devient « Expirée » et sort des demandes en attente ; elle peut encore être régularisée | A, R | Disponible |
-| Types de congé, et soldes ajustables sur la fiche de l'employé | A | Disponible |
+| Types de congé, et soldes ajustables sur la fiche de l'employé. Chaque type se décompte en jours travaillés (par défaut) ou en jours calendaires ; l'effet sur les soldes s'affiche avant de changer | A | Disponible |
 | Employés, import CSV avec les noms des sites et des postes | A (R en lecture) | Disponible |
 | Contrats, alertes d'échéance | A | Disponible |
 | Sites (entreprise, client, temporaires), bornes | A (R en lecture) | Disponible |

@@ -1,5 +1,5 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { TimeGateUserRole } from '@prisma/client';
+import { BadRequestException, Body, Controller, Delete, Get, Param, ParseEnumPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { LeaveCountMode, TimeGateUserRole } from '@prisma/client';
 import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
 import { Roles } from '../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -36,6 +36,16 @@ export class LeaveTypesController {
   @Get(':id')
   findOne(@Param('id', DocIdPipe) id: string, @CurrentUser() user: JwtUser) {
     return this.service.findOne(id, user);
+  }
+
+  @Roles(TimeGateUserRole.ADMIN)
+  @Get(':id/count-mode-preview')
+  previewCountMode(
+    @Param('id', DocIdPipe) id: string,
+    @Query('countMode', new ParseEnumPipe(LeaveCountMode)) countMode: LeaveCountMode,
+    @CurrentUser() user: JwtUser,
+  ) {
+    return this.service.previewCountMode(id, countMode, user);
   }
 
   @Roles(TimeGateUserRole.ADMIN)

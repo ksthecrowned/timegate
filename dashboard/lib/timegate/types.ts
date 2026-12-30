@@ -1,3 +1,4 @@
+import type { LeaveCountMode } from '@/lib/timegate/leave-count-mode'
 export type TimeGateRole = 'ADMIN' | 'MANAGER' | 'EMPLOYEE'
 
 export type EmployeeSummary = {
@@ -326,6 +327,7 @@ export type LeaveType = {
   isLwp: boolean
   isCarryForward: boolean
   maxDaysPerYear?: number | null
+  countMode?: LeaveCountMode
   createdAt: string
   updatedAt: string
 }
@@ -420,6 +422,8 @@ export type Leave = {
   status: LeaveStatus
   /** Restée sans réponse alors que la période est terminée. */
   expired?: boolean
+  /** Jours retirés du solde (fiche seulement). `null` : pas de solde. */
+  deduction?: { days: number; countMode: LeaveCountMode } | null
   type?: string | null
   leaveTypeId?: string | null
   createdAt: string

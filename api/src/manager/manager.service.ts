@@ -28,6 +28,7 @@ import {
   resolveOrgTimeZone,
 } from '../common/utils/punch-time.util';
 import { HolidayCalendarService } from '../holidays/holiday-calendar.service';
+import { WorkCalendarService } from '../holidays/work-calendar.service';
 import { employeeTimeZone, employeeTimeZoneSelect } from '../common/utils/employee-time-zone.util';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -107,6 +108,7 @@ export class ManagerService {
     private attendance: AttendanceService,
     private punchWindows: PunchWindowService,
     private managerScope: ManagerScopeService,
+    private workCalendar: WorkCalendarService,
   ) {}
 
   async teamToday(query: ManagerTeamTodayQueryDto, user: JwtUser) {
@@ -220,7 +222,10 @@ export class ManagerService {
       }),
     ]);
 
-    const onLeaveIds = new Set(leaves.map((l) => l.employeeId));
+    const leaveIds = leaves.map((l) => l.employeeId);
+    // Un jour de repos pendant un congé reste un jour de repos.
+    const isDayOff = await this.workCalendar.dayOffChecker(leaveIds, workDate, workDate);
+    const onLeaveIds = new Set(leaveIds.filter((id) => !isDayOff(id, workDate)));
     const eventsByEmployee = new Map<string, DayEvent[]>();
     for (const event of events) {
       if (!event.employeeId) continue;

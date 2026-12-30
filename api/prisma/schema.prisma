@@ -57,6 +57,11 @@ enum KioskStatus {
   OFFLINE
 }
 
+enum LeaveCountMode {
+  CALENDAR_DAYS
+  WORKING_DAYS
+}
+
 enum LeaveApplicationStatus {
   OPEN
   APPROVED
@@ -940,6 +945,8 @@ model LeaveType {
   isLwp          Boolean @default(false) @map("is_lwp")
   isCarryForward Boolean @default(false) @map("is_carry_forward")
   maxDaysPerYear Int?    @map("max_days_per_year")
+  /// Jours retirés du solde : tous, ou seulement ceux où l'employé aurait travaillé.
+  countMode      LeaveCountMode @default(CALENDAR_DAYS) @map("count_mode")
   companyId      String? @map("company") @db.VarChar(140)
   company        Company? @relation(fields: [companyId], references: [id])
 
@@ -967,6 +974,8 @@ model LeaveApplication {
   status       LeaveApplicationStatus @default(OPEN)
   reason       String?                @db.VarChar(500)
   supportDocumentUrl String?          @map("support_document_url") @db.VarChar(500)
+  /// Jours décomptés par année, figés à l'acceptation. NULL : jours calendaires.
+  deductedDays Json? @map("deducted_days")
 
   @@map("tabLeave Application")
 }

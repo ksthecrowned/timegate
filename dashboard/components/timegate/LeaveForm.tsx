@@ -8,6 +8,7 @@ import { findOption, toSelectOptions } from '@/lib/select-options'
 import { listEmployees, getEmployeeLeaveBalances } from '@/lib/timegate/employees'
 import { listLeaveTypes } from '@/lib/timegate/refs'
 import type { LeavePayload } from '@/lib/timegate/leaves'
+import { countedDays } from '@/lib/timegate/leave-count-mode'
 import type { LeaveStatus } from '@/lib/timegate/types'
 import { HttpError } from '@/lib/http'
 import { ApiErrorBanner, FormCard, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
@@ -76,7 +77,7 @@ export default function LeaveForm({ initial, submitLabel, onSubmit, onCancel }: 
           return
         }
         setBalanceHint(
-          `${selected.leaveTypeName} (${result.year}) : ${selected.remaining ?? 0} jour(s) restant(s) sur ${selected.allocated ?? 0}`,
+          `${selected.leaveTypeName} (${result.year}) : ${selected.remaining ?? 0} restant(s) sur ${countedDays(selected.allocated ?? 0, selected.countMode)}`,
         )
       })
       .catch(() => setBalanceHint(''))

@@ -7,11 +7,18 @@ import DataTable, { Column } from '@/components/ui/DataTable'
 import ActionButtons from '@/components/ui/ActionButtons'
 import AddPageLink from '@/components/timegate/AddPageLink'
 import { deleteLeaveType, listLeaveTypes } from '@/lib/timegate/leave-types'
+import { countedDays } from '@/lib/timegate/leave-count-mode'
 import type { LeaveType } from '@/lib/timegate/types'
 import { HttpError } from '@/lib/http'
 
 const columns: Column<LeaveType>[] = [
   { key: 'name', label: 'Nom', sortable: true },
+  {
+    key: 'maxDaysPerYear',
+    label: 'Jours par an',
+    render: (_, row) =>
+      row.maxDaysPerYear == null || row.isLwp ? 'Sans limite' : countedDays(row.maxDaysPerYear, row.countMode),
+  },
   {
     key: 'isLwp',
     label: 'Sans solde',

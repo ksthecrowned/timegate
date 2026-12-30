@@ -1,38 +1,89 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { LeaveApplicationStatus } from '@prisma/client';
+import { LeaveApplicationStatus, LeaveCountMode } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { generateDocId } from '../common/utils/doc-id.util';
+import { WorkCalendarService } from '../holidays/work-calendar.service';
 import { fromDecimal } from '../common/utils/money.util';
+import { deductDays, deductedDaysOf, totalDays, type DeductedDays } from './leave-deduction.util';
 
 @Injectable()
 export class LeaveBalancesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private workCalendar: WorkCalendarService,
+  ) {}
 
-  countLeaveDays(from: Date, to: Date): number {
-    const start = this.toDateOnly(from);
-    const end = this.toDateOnly(to);
-    if (start > end) return 0;
-    const msPerDay = 24 * 60 * 60 * 1000;
-    return Math.floor((end.getTime() - start.getTime()) / msPerDay) + 1;
+  /** Jours que cette période retire du solde, par année, selon le réglage du type de congé. */
+  async deduction(params: {
+    employeeId: string;
+    leaveTypeId: string;
+    fromDate: Date;
+    toDate: Date;
+  }): Promise<{ countMode: LeaveCountMode; days: DeductedDays }> {
+    const { countMode } = await this.prisma.leaveType.findUniqueOrThrow({
+      where: { id: params.leaveTypeId },
+      select: { countMode: true },
+    });
+    const isDayOff =
+      countMode === LeaveCountMode.WORKING_DAYS
+        ? await this.workCalendar.dayOffChecker([params.employeeId], params.fromDate, params.toDate)
+        : () => false;
+    return {
+      countMode,
+      days: deductDays(params.fromDate, params.toDate, countMode, (day) => isDayOff(params.employeeId, day)),
+    };
   }
 
-  countLeaveDaysInYear(from: Date, to: Date, year: number): number {
-    const yearStart = new Date(Date.UTC(year, 0, 1));
-    const yearEnd = new Date(Date.UTC(year, 11, 31));
-    const start = this.toDateOnly(from);
-    const end = this.toDateOnly(to);
-    const overlapStart = start > yearStart ? start : yearStart;
-    const overlapEnd = end < yearEnd ? end : yearEnd;
-    if (overlapStart > overlapEnd) return 0;
-    return this.countLeaveDays(overlapStart, overlapEnd);
-  }
+  /**
+   * Ce que change le passage d'un type de congé à un autre décompte, sur les congés déjà acceptés.
+   * Les années passées restent telles qu'elles ont été comptées.
+   */
+  async countModeChange(leaveTypeId: string, countMode: LeaveCountMode, now = new Date()) {
+    const year = now.getUTCFullYear();
+    const leaves = (
+      await this.prisma.leaveApplication.findMany({
+        where: {
+          leaveTypeId,
+          status: LeaveApplicationStatus.APPROVED,
+          fromDate: { not: null },
+          toDate: { gte: new Date(Date.UTC(year, 0, 1)) },
+        },
+        select: { id: true, employeeId: true, fromDate: true, toDate: true, deductedDays: true },
+      })
+    ).map((leave) => ({ ...leave, fromDate: leave.fromDate!, toDate: leave.toDate! }));
 
-  yearsInRange(from: Date, to: Date): number[] {
-    const startYear = this.toDateOnly(from).getUTCFullYear();
-    const endYear = this.toDateOnly(to).getUTCFullYear();
-    const years: number[] = [];
-    for (let year = startYear; year <= endYear; year++) years.push(year);
-    return years;
+    const isDayOff =
+      countMode === LeaveCountMode.WORKING_DAYS && leaves.length > 0
+        ? await this.workCalendar.dayOffChecker(
+            leaves.map((leave) => leave.employeeId),
+            new Date(Math.min(...leaves.map((leave) => leave.fromDate.getTime()))),
+            new Date(Math.max(...leaves.map((leave) => leave.toDate.getTime()))),
+          )
+        : () => false;
+
+    const changes = new Map<string, number>();
+    const updates = leaves.map((leave) => {
+      const before = deductedDaysOf(leave);
+      const after = deductDays(leave.fromDate, leave.toDate, countMode, (day) => isDayOff(leave.employeeId, day));
+      for (const key of Object.keys(after)) {
+        if (Number(key) < year) after[key] = before[key] ?? after[key];
+      }
+      changes.set(leave.employeeId, (changes.get(leave.employeeId) ?? 0) + totalDays(before) - totalDays(after));
+      return { id: leave.id, deductedDays: after };
+    });
+    const deltas = [...changes.values()];
+    const sum = (list: number[]) => list.reduce((total, value) => total + value, 0);
+    return {
+      updates,
+      summary: {
+        year,
+        leaves: leaves.length,
+        gaining: deltas.filter((days) => days > 0).length,
+        daysReturned: sum(deltas.filter((days) => days > 0)),
+        losing: deltas.filter((days) => days < 0).length,
+        daysTaken: -sum(deltas.filter((days) => days < 0)),
+      },
+    };
   }
 
   async getUsedDays(
@@ -53,13 +104,10 @@ export class LeaveBalancesService {
         fromDate: { lte: yearEnd },
         toDate: { gte: yearStart },
       },
-      select: { fromDate: true, toDate: true },
+      select: { fromDate: true, toDate: true, deductedDays: true },
     });
 
-    return leaves.reduce((total, leave) => {
-      if (!leave.fromDate || !leave.toDate) return total;
-      return total + this.countLeaveDaysInYear(leave.fromDate, leave.toDate, year);
-    }, 0);
+    return leaves.reduce((total, leave) => total + (deductedDaysOf(leave)[String(year)] ?? 0), 0);
   }
 
   async ensureAllocation(employeeId: string, leaveTypeId: string, year: number) {
@@ -101,6 +149,7 @@ export class LeaveBalancesService {
       return {
         leaveTypeId,
         leaveTypeName: leaveType.leaveTypeName,
+        countMode: leaveType.countMode,
         year,
         allocated: null,
         used: 0,
@@ -116,6 +165,7 @@ export class LeaveBalancesService {
     return {
       leaveTypeId,
       leaveTypeName: leaveType.leaveTypeName,
+      countMode: leaveType.countMode,
       year,
       allocated,
       used,
@@ -147,8 +197,8 @@ export class LeaveBalancesService {
   async assertSufficientBalance(params: {
     employeeId: string;
     leaveTypeId: string;
-    fromDate: Date;
-    toDate: Date;
+    /** Jours à retirer, par année (`deduction`). */
+    days: DeductedDays;
     excludeLeaveId?: string;
   }) {
     const leaveType = await this.prisma.leaveType.findUnique({
@@ -157,8 +207,8 @@ export class LeaveBalancesService {
     if (!leaveType) throw new NotFoundException('Type de congé introuvable');
     if (leaveType.isLwp || leaveType.maxDaysPerYear == null) return;
 
-    for (const year of this.yearsInRange(params.fromDate, params.toDate)) {
-      const requestedDays = this.countLeaveDaysInYear(params.fromDate, params.toDate, year);
+    for (const [key, requestedDays] of Object.entries(params.days)) {
+      const year = Number(key);
       if (requestedDays <= 0) continue;
 
       const balance = await this.getBalance(
@@ -206,9 +256,5 @@ export class LeaveBalancesService {
       },
       update: { allocatedDays },
     });
-  }
-
-  private toDateOnly(value: Date): Date {
-    return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()));
   }
 }

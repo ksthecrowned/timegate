@@ -26,6 +26,7 @@ Carte complète : `../reference/api-module-map.md`.
 
 ## Règles métier à connaître
 
+- Solde de congés : décompte par type (`LeaveType.countMode`), figé par année à l'acceptation (`LeaveApplication.deductedDays`). Repos et fériés : `WorkCalendarService` ; un jour sans horaire connu est décompté
 - Fenêtre anti-doublon : `DUPLICATE_ATTENDANCE_WINDOW_SECONDS`
 - Flag : `TIMEGATE_ALLOW_CHECKIN_AFTER_BREAK_START`
 - Branch porte timezone / geo ; événements rattachés company + branch

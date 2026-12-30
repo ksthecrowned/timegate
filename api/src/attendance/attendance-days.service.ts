@@ -28,6 +28,7 @@ import { ExportAttendanceDaysQueryDto } from './dto/export-attendance-days-query
 import { RecalculateAttendanceDaysDto } from './dto/recalculate-attendance-days.dto';
 import { UpdateAttendanceDayDto } from './dto/update-attendance-day.dto';
 import { HolidayCalendarService } from '../holidays/holiday-calendar.service';
+import { WorkCalendarService } from '../holidays/work-calendar.service';
 import { isEmployeeHoliday } from '../common/utils/holiday-calendar.util';
 import {
   dateKeyAddDays,
@@ -78,6 +79,7 @@ export class AttendanceDaysService {
     private managerScope: ManagerScopeService,
     private holidayCalendar: HolidayCalendarService,
     private punchWindows: PunchWindowService,
+    private workCalendar: WorkCalendarService,
   ) {}
 
   async findAll(query: FindAttendanceDaysQueryDto, user?: JwtUser) {
@@ -632,6 +634,12 @@ export class AttendanceDaysService {
       }),
     ]);
 
+    const isDayOff = await this.workCalendar.dayOffChecker(
+      leaves.map((leave) => leave.employeeId),
+      from,
+      to,
+    );
+
     let created = 0;
     let updated = 0;
 
@@ -680,11 +688,18 @@ export class AttendanceDaysService {
           todayStart,
           leaves,
           hasPunch: punchedDays.has(dayKey),
+          isDayOff: isDayOff(employee.id, day),
           isHoliday: isEmployeeHoliday(holidayIndex, employee.id, day),
           isScheduled: windows != null,
         });
 
-        if (!status) continue;
+        if (!status) {
+          // Jour de repos noté « en congé » par un calcul plus ancien, ou congé annulé.
+          await this.prisma.attendance.deleteMany({
+            where: { employeeId: employee.id, attendanceDate: day, status: AttendanceStatus.ON_LEAVE },
+          });
+          continue;
+        }
 
         const existing = await this.prisma.attendance.findUnique({
           where: {
@@ -886,6 +901,7 @@ export class AttendanceDaysService {
       toDate: Date | null;
     }>;
     hasPunch: boolean;
+    isDayOff: boolean;
     isHoliday: boolean;
     isScheduled: boolean;
   }): AttendanceStatus | null {
@@ -895,6 +911,7 @@ export class AttendanceDaysService {
       todayStart,
       leaves,
       hasPunch,
+      isDayOff,
       isHoliday,
       isScheduled,
     } = params;
@@ -907,7 +924,8 @@ export class AttendanceDaysService {
         l.fromDate <= day &&
         l.toDate >= day,
     );
-    if (onLeave) return AttendanceStatus.ON_LEAVE;
+    // Repos et fériés gardent leur nature, même au milieu d'un congé.
+    if (onLeave && !isDayOff) return AttendanceStatus.ON_LEAVE;
 
     if (hasPunch) {
       return AttendanceStatus.PRESENT;

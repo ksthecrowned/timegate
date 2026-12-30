@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { FormField, Input, SwitcherField } from '@/components/ui/FormField'
+import LeaveCountModeField from '@/components/timegate/LeaveCountModeField'
+import type { CountModePreview, LeaveCountMode } from '@/lib/timegate/leave-count-mode'
 import type { LeaveTypePayload } from '@/lib/timegate/leave-types'
 import { HttpError } from '@/lib/http'
 import { ApiErrorBanner, FormCard, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
@@ -11,6 +13,8 @@ type LeaveTypeFormProps = {
   submitLabel: string
   onSubmit: (values: LeaveTypePayload) => Promise<void>
   onCancel?: () => void
+  /** En modification : effet d'un changement de décompte. */
+  previewCountMode?: (mode: LeaveCountMode) => Promise<CountModePreview>
 }
 
 export default function LeaveTypeForm({
@@ -18,12 +22,14 @@ export default function LeaveTypeForm({
   submitLabel,
   onSubmit,
   onCancel,
+  previewCountMode,
 }: LeaveTypeFormProps) {
   const [form, setForm] = useState<LeaveTypePayload>({
     name: initial?.name ?? '',
     isLwp: initial?.isLwp ?? false,
     isCarryForward: initial?.isCarryForward ?? false,
     maxDaysPerYear: initial?.maxDaysPerYear ?? null,
+    countMode: initial ? initial.countMode : 'WORKING_DAYS',
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -97,6 +103,15 @@ export default function LeaveTypeForm({
               }}
             />
           </FormField>
+          {/* Sans limite de jours, il n'y a pas de solde à décompter. */}
+          {form.countMode && form.maxDaysPerYear != null && !form.isLwp ? (
+            <LeaveCountModeField
+              value={form.countMode}
+              saved={initial?.countMode}
+              onChange={(countMode) => setForm((f) => ({ ...f, countMode }))}
+              loadPreview={previewCountMode}
+            />
+          ) : null}
         </div>
       </FormCard>
     </form>

@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { EmployeeStatus, LeaveApplicationStatus } from '@prisma/client';
-import { resolveDaySchedule } from '../attendance/day-schedule.util';
+import { isKnownRestDay, resolveDaySchedule } from '../attendance/day-schedule.util';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { employeeSummarySelect, toEmployeeSummary } from '../common/utils/employee-summary.util';
 import { isEmployeeHoliday } from '../common/utils/holiday-calendar.util';
@@ -124,24 +124,20 @@ export class PlanningService {
     const exceptionFor = (shiftTypeId: string, dayKey: string) =>
       exceptionsByDate.get(dayKey)?.find((ex) => ex.shiftTypeId === shiftTypeId);
 
-    const fallbackFor = (employee: (typeof employees)[number]) =>
-      employee.defaultShift ?? settings?.defaultShiftType ?? null;
-    /** Sans aucun horaire connu, on ne peut pas dire quels jours sont de repos. */
-    const unscheduledIds = new Set(
-      employees.filter((e) => !fallbackFor(e) && !assignmentsByEmployee.has(e.id)).map((e) => e.id),
-    );
+    const employeeById = new Map(employees.map((employee) => [employee.id, employee]));
+    const scheduleParams = (employee: (typeof employees)[number], day: Date) => ({
+      assignments: assignmentsByEmployee.get(employee.id) ?? [],
+      fallback: employee.defaultShift ?? settings?.defaultShiftType ?? null,
+      exceptionFor,
+      day,
+    });
 
     const days = this.enumerateDates(from, to).map((date) => {
       const iso = this.formatDateOnly(date);
       const dayExceptions = exceptionsByDate.get(iso) ?? [];
 
       const planned = employees.flatMap((employee) => {
-        const schedule = resolveDaySchedule({
-          assignments: assignmentsByEmployee.get(employee.id) ?? [],
-          fallback: fallbackFor(employee),
-          exceptionFor,
-          day: date,
-        });
+        const schedule = resolveDaySchedule(scheduleParams(employee, date));
         if (!schedule) return [];
         const { assignment, shiftType, exception } = schedule;
         const startTime = this.timeOnly(schedule.startMin);
@@ -170,10 +166,9 @@ export class PlanningService {
         ];
       });
 
-      const scheduledIds = new Set(planned.map((row) => row.employee?.id));
       const isWorkDay = (employeeId: string) =>
         !isEmployeeHoliday(holidayIndex, employeeId, date) &&
-        (scheduledIds.has(employeeId) || unscheduledIds.has(employeeId));
+        !isKnownRestDay(scheduleParams(employeeById.get(employeeId)!, date));
 
       return {
         date: iso,

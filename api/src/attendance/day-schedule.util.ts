@@ -19,6 +19,14 @@ type ExceptionLike = { isOff: boolean; startTime: Date | null; endTime: Date | n
 
 const keyOf = (date: Date) => date.toISOString().slice(0, 10);
 
+/** L'horaire applicable est connu et dit que l'employé ne travaille pas ce jour-là. */
+export function isKnownRestDay<S extends ShiftLike, A extends AssignmentLike<S>, E extends ExceptionLike>(
+  params: Parameters<typeof resolveDaySchedule<S, A, E>>[0],
+): boolean {
+  const known = pickAssignment(params.assignments, params.day)?.shiftType ?? params.fallback;
+  return known != null && resolveDaySchedule(params) == null;
+}
+
 /**
  * Horaire prévu d'un employé un jour donné, ou `null` s'il ne travaille pas.
  * Même règle que le pointage (`pickAssignment`), et à défaut l'horaire habituel.

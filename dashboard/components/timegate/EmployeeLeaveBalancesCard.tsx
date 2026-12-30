@@ -1,5 +1,6 @@
 'use client'
 
+import { countedDays } from '@/lib/timegate/leave-count-mode'
 import { useSession } from 'next-auth/react'
 import { useCallback, useEffect, useState } from 'react'
 import { Input } from '@/components/ui/FormField'
@@ -104,7 +105,7 @@ export default function EmployeeLeaveBalancesCard({
                     </form>
                   ) : (
                     <span className="flex items-center gap-3">
-                      {`${balance.remaining ?? 0} restant(s) sur ${balance.allocated}, ${balance.used} pris`}
+                      {`${balance.remaining ?? 0} restant(s) sur ${countedDays(balance.allocated ?? 0, balance.countMode)}, ${balance.used} pris`}
                       {canEdit ? (
                         <button
                           type="button"
