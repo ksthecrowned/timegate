@@ -375,6 +375,8 @@ export type ShiftAssignment = {
   shiftType?: { id: string; name: string; branchId?: string | null } | null
   shiftLocation?: { id: string; name: string } | null
   location?: { id: string; name: string; type?: string | null } | null
+  /** Autres affectations de l'employé qui contredisent celle-ci (liste seulement). */
+  conflictsWith?: string[]
 }
 
 export type WeekDayName =

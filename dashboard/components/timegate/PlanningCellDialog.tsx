@@ -72,7 +72,14 @@ export default function PlanningCellDialog({
         onSubmit={(e) => {
           e.preventDefault()
           void apply(
-            () => createShiftAssignment({ employeeId: employee.id, shiftTypeId, startDate: date, endDate: until }),
+            () => 
+              createShiftAssignment({
+                employeeId: employee.id,
+                shiftTypeId,
+                startDate: date,
+                endDate: until,
+                replaceOverlaps: true,
+              }),
             until,
           )
         }}

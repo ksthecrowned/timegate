@@ -8,6 +8,8 @@ export type ShiftAssignmentPayload = {
   shiftLocationId?: string
   startDate?: string
   endDate?: string
+  /** Remplace l'horaire déjà posé sur ces dates au lieu de refuser le doublon. */
+  replaceOverlaps?: boolean
 }
 
 export function listShiftAssignments(params?: {

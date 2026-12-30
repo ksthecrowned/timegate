@@ -145,6 +145,10 @@ const cfg: Record<string, { label: string; cls: string }> = {
     label: "Sans badge",
     cls: "bg-gray-100 text-gray-800 dark:bg-neutral-700 dark:text-neutral-300",
   },
+  ["Doublon"]: {
+    label: "Doublon",
+    cls: "bg-orange-100 text-orange-800 dark:bg-orange-500/10 dark:text-orange-300",
+  },
   ["Justifié"]: {
     label: "Justifié",
     cls: "bg-teal-100 text-teal-800 dark:bg-teal-500/10 dark:text-teal-400",
