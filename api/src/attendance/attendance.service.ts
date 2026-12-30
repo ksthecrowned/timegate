@@ -33,6 +33,7 @@ import {
   LegacyAttendanceType,
   toCheckinLogType,
 } from './dto/create-attendance.dto';
+import { employeeNameContains, searchWords } from '../common/utils/employee-search.util';
 import { FindAttendanceEventsQueryDto } from './dto/find-attendance-events-query.dto';
 import { ReviewAttendanceEventDto } from './dto/review-attendance-event.dto';
 import { AttendanceDaysService } from './attendance-days.service';
@@ -217,8 +218,19 @@ export class AttendanceService {
       ...(companyId ? { companyId } : {}),
       ...(scopedEmployee ? { employee: scopedEmployee } : {}),
       ...(branchId ? { branchId } : {}),
+      ...(query.kioskId ? { kioskId: query.kioskId } : {}),
       ...(query.employeeId ? { employeeId: query.employeeId } : {}),
       ...(query.status ? { status: query.status } : {}),
+      ...(query.type ? { type: query.type } : {}),
+      ...(query.source ? { source: query.source } : {}),
+      // Dans AND : la recherche s'ajoute au périmètre du responsable, elle ne le remplace pas.
+      AND: searchWords(query.search).map((word) => ({
+        OR: [
+          { employee: employeeNameContains(word) },
+          { kiosk: { kioskName: { contains: word, mode: 'insensitive' } } },
+          { branch: { branchName: { contains: word, mode: 'insensitive' } } },
+        ],
+      })),
       ...(query.from || query.to
         ? {
             occurredAt: {
@@ -232,7 +244,8 @@ export class AttendanceService {
     const [items, total] = await Promise.all([
       this.prisma.timeGateAttendanceEvent.findMany({
         where,
-        orderBy: { occurredAt: 'desc' },
+        // L'id départage les pointages simultanés : sans lui, une ligne peut changer de page.
+        orderBy: [{ occurredAt: query.order ?? 'desc' }, { id: 'asc' }],
         skip: (page - 1) * limit,
         take: limit,
         include: {

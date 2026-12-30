@@ -190,7 +190,9 @@ Super-admin : URLs `/super-admin/organizations/:organizationId/…` — le param
 }
 ```
 
-Filtres liste : `branchId`, `kioskId`, `employeeId`, `from`, `to`, `status`.
+Filtres liste : `branchId`, `kioskId`, `employeeId`, `from`, `to`, `status`, `type`, `source`, `search` (employé, borne ou site). Tri : `sort=occurredAt`, `order=asc|desc` (défaut `desc`).
+
+`GET /attendance/days` : filtres `branchId`, `employeeId`, `from`, `to`, `date`, `status`, `search` (employé, horaire ou site). Tri : `sort=date|arrival|departure|workedMinutes|lateMinutes|overtimeMinutes`, `order=asc|desc`. Hors `date`, le tri est refusé (400) au-delà de 20 000 journées.
 
 ---
 

@@ -22,7 +22,8 @@ import {
   employeeSummaryWithBranchSelect,
   toEmployeeSummary,
 } from '../common/utils/employee-summary.util';
-import { FindAttendanceDaysQueryDto } from './dto/find-attendance-days-query.dto';
+import { employeeNameContains, searchWords } from '../common/utils/employee-search.util';
+import { AttendanceDaySort, FindAttendanceDaysQueryDto } from './dto/find-attendance-days-query.dto';
 import { ExportAttendanceDaysQueryDto } from './dto/export-attendance-days-query.dto';
 import { RecalculateAttendanceDaysDto } from './dto/recalculate-attendance-days.dto';
 import { UpdateAttendanceDayDto } from './dto/update-attendance-day.dto';
@@ -67,6 +68,9 @@ type DayDetails = {
   overtimeMinutes: number | null;
 };
 
+/** Au-delà, trier par une colonne calculée demanderait de relire trop de journées. */
+const MAX_COMPUTED_SORT_ROWS = 20_000;
+
 @Injectable()
 export class AttendanceDaysService {
   constructor(
@@ -93,7 +97,23 @@ export class AttendanceDaysService {
         ? { employee: { ...(branchId ? { branchId } : {}), ...(scopedEmployee ?? {}) } }
         : {}),
       ...(query.employeeId ? { employeeId: query.employeeId } : {}),
-      ...(query.status ? { status: query.status } : {}),
+      // L'ancien statut télétravail s'affiche « Présent » : le filtre doit le retrouver.
+      ...(query.status
+        ? {
+            status:
+              query.status === AttendanceStatus.PRESENT
+                ? { in: [AttendanceStatus.PRESENT, AttendanceStatus.WORK_FROM_HOME] }
+                : query.status,
+          }
+        : {}),
+      // Dans AND : la recherche s'ajoute au périmètre du responsable, elle ne le remplace pas.
+      AND: searchWords(query.search).map((word) => ({
+        OR: [
+          { employee: employeeNameContains(word) },
+          { employee: { branch: { branchName: { contains: word, mode: 'insensitive' } } } },
+          { shift: { shiftName: { contains: word, mode: 'insensitive' } } },
+        ],
+      })),
       ...(query.date ? { attendanceDate: this.toDateOnly(query.date) } : {}),
       ...(query.from || query.to
         ? {
@@ -105,12 +125,24 @@ export class AttendanceDaysService {
         : {}),
     };
 
-    const [items, total] = await Promise.all([
+    const order = query.order ?? 'desc';
+    const pageIds =
+      query.sort && query.sort !== 'date'
+        ? await this.sortedPageIds(where, query.sort, order, page, limit)
+        : null;
+
+    const pageArgs: Pick<Prisma.AttendanceFindManyArgs, 'where' | 'orderBy' | 'skip' | 'take'> = pageIds
+      ? { where: { id: { in: pageIds } } }
+      : {
+          where,
+          orderBy: [{ attendanceDate: order }, { employeeId: 'asc' }],
+          skip: (page - 1) * limit,
+          take: limit,
+        };
+
+    const [rows, total] = await Promise.all([
       this.prisma.attendance.findMany({
-        where,
-        orderBy: [{ attendanceDate: 'desc' }, { employeeId: 'asc' }],
-        skip: (page - 1) * limit,
-        take: limit,
+        ...pageArgs,
         include: {
           employee: {
             select: employeeSummaryWithBranchSelect,
@@ -122,6 +154,9 @@ export class AttendanceDaysService {
       }),
       this.prisma.attendance.count({ where }),
     ]);
+    const items = pageIds
+      ? [...rows].sort((a, b) => pageIds.indexOf(a.id) - pageIds.indexOf(b.id))
+      : rows;
     const details = await this.loadDayDetails(items);
 
     return {
@@ -131,6 +166,46 @@ export class AttendanceDaysService {
       })),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
+  }
+
+  /**
+   * Identifiants d'une page triée par une valeur calculée (arrivée, heures, retard…), qui n'existe pas
+   * dans la table des présences. Les journées sans valeur vont toujours à la fin.
+   */
+  private async sortedPageIds(
+    where: Prisma.AttendanceWhereInput,
+    sort: Exclude<AttendanceDaySort, 'date'>,
+    order: 'asc' | 'desc',
+    page: number,
+    limit: number,
+  ): Promise<string[]> {
+    const rows = await this.prisma.attendance.findMany({
+      where,
+      orderBy: [{ attendanceDate: 'desc' }, { employeeId: 'asc' }],
+      take: MAX_COMPUTED_SORT_ROWS + 1,
+      select: {
+        id: true,
+        employeeId: true,
+        attendanceDate: true,
+        checkins: { select: { logType: true, time: true }, orderBy: { time: 'asc' } },
+      },
+    });
+    if (rows.length > MAX_COMPUTED_SORT_ROWS) {
+      throw new BadRequestException('Trop de journées à trier : réduisez la période ou choisissez un site');
+    }
+    const details = await this.loadDayDetails(rows);
+    const valueOf = (id: string) => details.get(id)?.[sort] ?? null;
+    return rows
+      .map((row) => ({ id: row.id, value: valueOf(row.id) }))
+      .sort((a, b) => {
+        if (a.value === b.value) return 0;
+        if (a.value === null) return 1;
+        if (b.value === null) return -1;
+        const ascending = a.value < b.value ? -1 : 1;
+        return order === 'asc' ? ascending : -ascending;
+      })
+      .slice((page - 1) * limit, page * limit)
+      .map((row) => row.id);
   }
 
   async exportDays(query: ExportAttendanceDaysQueryDto, user?: JwtUser) {
