@@ -13,6 +13,7 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import { attendanceStatusLabel } from '@/constants'
 import { formatApiDate, parseApiDate } from '@/lib/date-utils'
 import { fetchAllPages } from '@/lib/fetch-all-pages'
+import { useServerPaginatedList } from '@/lib/hooks/useServerPaginatedList'
 import { HttpError } from '@/lib/http'
 import { findOption, toSelectOptions } from '@/lib/select-options'
 import {
@@ -24,7 +25,11 @@ import { lastNDaysRange } from '@/lib/timegate/period-range'
 import { formatMinutes, recalculateTimesheets } from '@/lib/timegate/timesheets'
 import type { AttendanceDay } from '@/lib/timegate/types'
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+
+const DAY_STATUS_OPTIONS: SelectOption[] = ['PRESENT', 'ABSENT', 'HALF_DAY', 'ON_LEAVE', 'ON_HOLIDAY'].map(
+  (value) => ({ value, label: attendanceStatusLabel(value) }),
+)
 
 const defaultRange = lastNDaysRange(30)
 
@@ -38,8 +43,6 @@ const columns: Column<AttendanceDay>[] = [
   {
     key: 'status',
     label: 'Statut',
-    filterable: true,
-    filterPlaceholder: 'statut',
     render: (v, row) => (
       <span className="inline-flex items-center gap-2">
         <StatusBadge status={attendanceStatusLabel(v as string)} />
@@ -92,11 +95,8 @@ export default function AttendanceDaysPage() {
   const [to, setTo] = useState(defaultRange.to)
   const [branchId, setBranchId] = useState('')
   const [branchOptions, setBranchOptions] = useState<SelectOption[]>([])
-  const [data, setData] = useState<AttendanceDay[]>([])
-  const [total, setTotal] = useState(0)
-  const [loading, setLoading] = useState(true)
+  const [status, setStatus] = useState('')
   const [recalculating, setRecalculating] = useState(false)
-  const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
   const queryParams = useMemo(
@@ -108,29 +108,16 @@ export default function AttendanceDaysPage() {
     [from, to, branchId],
   )
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const res = await fetchAllPages(listAttendanceDays, queryParams)
-      setData(res.data)
-      setTotal(res.total)
-    } catch (err) {
-      setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
-    } finally {
-      setLoading(false)
-    }
-  }, [queryParams])
+  const { data, total, loading, error, setError, reload, serverPagination } = useServerPaginatedList(
+    listAttendanceDays,
+    useMemo(() => ({ ...queryParams, ...(status ? { status } : {}) }), [queryParams, status]),
+  )
 
   useEffect(() => {
     void fetchAllPages(listBranches, {})
       .then((res) => setBranchOptions(toSelectOptions(res.data)))
       .catch(() => {})
   }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load])
 
   async function handleRecalculate() {
     if (!canWrite) return
@@ -145,7 +132,7 @@ export default function AttendanceDaysPage() {
           sheets.kept ? ` ${sheets.kept} journée(s) corrigée(s) à la main, gardée(s) telles quelles.` : ''
         }`,
       )
-      await load()
+      await reload()
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Recalcul impossible.')
     } finally {
@@ -211,6 +198,20 @@ export default function AttendanceDaysPage() {
               isClearable={Boolean(branchId)}
             />
           </div>
+          <div className="min-w-40 flex-1 sm:max-w-56">
+            <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+              Statut
+            </label>
+            <SelectSearch
+              instanceId="attendance-days-status"
+              variant="toolbar"
+              options={DAY_STATUS_OPTIONS}
+              value={findOption(DAY_STATUS_OPTIONS, status)}
+              onChange={(opt) => setStatus(opt?.value ?? '')}
+              placeholder="Tous"
+              isClearable={Boolean(status)}
+            />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
@@ -219,14 +220,15 @@ export default function AttendanceDaysPage() {
               {formatPeriodLabel(from, to)}
             </span>
             <span className="text-slate-400"> · </span>
-            {data.length} journée{data.length === 1 ? '' : 's'}
+            {total.toLocaleString('fr-FR')} journée{total > 1 ? 's' : ''}
             {loading ? <span className="text-slate-400"> · Chargement…</span> : null}
           </p>
         </div>
       </div>
 
       <DataTable
-        availableTotal={total}
+        serverPagination={serverPagination}
+        searchPlaceholder="Employé, horaire ou site"
         loading={loading}
         data={data}
         columns={columns}

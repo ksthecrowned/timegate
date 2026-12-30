@@ -11,6 +11,9 @@ export type AttendanceDayQuery = {
   date?: string
   from?: string
   to?: string
+  search?: string
+  sort?: string
+  order?: 'asc' | 'desc'
 }
 
 export type AttendanceEventQuery = {
@@ -20,8 +23,13 @@ export type AttendanceEventQuery = {
   employeeId?: string
   kioskId?: string
   status?: string
+  type?: string
+  source?: string
   from?: string
   to?: string
+  search?: string
+  sort?: string
+  order?: 'asc' | 'desc'
 }
 
 export type ReviewAttendancePayload = {

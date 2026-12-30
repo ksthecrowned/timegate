@@ -1,36 +1,41 @@
 "use client";
 
-import { attendanceSourceLabel, attendanceTypeLabel } from "@/lib/timegate/attendance-labels";
-import { fetchAllPages } from "@/lib/fetch-all-pages";
+import {
+  attendanceSourceLabel,
+  attendanceSourceOptions,
+  attendanceTypeLabel,
+  attendanceTypeOptions,
+} from "@/lib/timegate/attendance-labels";
+import { useServerPaginatedList } from "@/lib/hooks/useServerPaginatedList";
 import { employeeTableColumn } from "@/components/timegate/employee-table-column";
 import { ApiErrorBanner } from "@/components/timegate/ui";
 import ActionButtons from "@/components/ui/ActionButtons";
 import DataTable, { Column } from "@/components/ui/DataTable";
+import { SelectSearch } from "@/components/ui/FormField";
 import PageHeader from "@/components/ui/PageHeader";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { STATUS_OPTIONS } from "@/constants";
-import { HttpError } from "@/lib/http";
 import { formatApiDateTime } from "@/lib/date-utils";
 import { findOption } from "@/lib/select-options";
 import { listAttendanceEvents } from "@/lib/timegate/attendance";
 import type { AttendanceEvent } from "@/lib/timegate/types";
-import { useCallback, useEffect, useState } from "react";
+import { useMemo, useState } from "react";
+
+const EVENT_STATUS_OPTIONS = STATUS_OPTIONS.filter((o) =>
+  ["ACCEPTED", "REJECTED", "REVIEW_REQUIRED"].includes(o.value),
+);
 
 const columns: Column<AttendanceEvent>[] = [
   employeeTableColumn<AttendanceEvent>(),
   {
     key: "type",
     label: "Type",
-    filterable: true,
-    filterPlaceholder: "type",
     render: (v) =>
       attendanceTypeLabel(v as string),
   },
   {
     key: "status",
     label: "Statut",
-    filterable: true,
-    filterPlaceholder: "statut",
     render: (v) => (
       <StatusBadge
         status={findOption(STATUS_OPTIONS, v as string)?.label || ""}
@@ -40,8 +45,6 @@ const columns: Column<AttendanceEvent>[] = [
   {
     key: "source",
     label: "Source",
-    filterable: true,
-    filterPlaceholder: "source",
     render: (v) =>
       attendanceSourceLabel(v as string),
   },
@@ -64,28 +67,20 @@ const columns: Column<AttendanceEvent>[] = [
 ];
 
 export default function AttendanceEventsPage() {
-  const [data, setData] = useState<AttendanceEvent[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await fetchAllPages(listAttendanceEvents, {});
-      setData(res.data);
-      setTotal(res.total);
-    } catch (err) {
-      setError(err instanceof HttpError ? err.message : "Erreur de chargement");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const [type, setType] = useState("");
+  const [status, setStatus] = useState("");
+  const [source, setSource] = useState("");
+  const { data, loading, error, serverPagination } = useServerPaginatedList(
+    listAttendanceEvents,
+    useMemo(
+      () => ({
+        ...(type ? { type } : {}),
+        ...(status ? { status } : {}),
+        ...(source ? { source } : {}),
+      }),
+      [type, status, source],
+    ),
+  );
 
   return (
     <div data-tour="attendance-events">
@@ -98,8 +93,32 @@ export default function AttendanceEventsPage() {
 
       <ApiErrorBanner message={error} />
 
+      <div className="mb-4 flex flex-wrap gap-3">
+        {[
+          { id: "type", label: "Type", options: attendanceTypeOptions, value: type, set: setType },
+          { id: "status", label: "Statut", options: EVENT_STATUS_OPTIONS, value: status, set: setStatus },
+          { id: "source", label: "Source", options: attendanceSourceOptions, value: source, set: setSource },
+        ].map((filter) => (
+          <div key={filter.id} className="min-w-40 flex-1 sm:max-w-56">
+            <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+              {filter.label}
+            </label>
+            <SelectSearch
+              instanceId={`attendance-events-${filter.id}`}
+              variant="toolbar"
+              options={filter.options}
+              value={findOption(filter.options, filter.value)}
+              onChange={(opt) => filter.set(opt?.value ?? "")}
+              placeholder="Tous"
+              isClearable={Boolean(filter.value)}
+            />
+          </div>
+        ))}
+      </div>
+
       <DataTable
-        availableTotal={total}
+        serverPagination={serverPagination}
+        searchPlaceholder="Employé, borne ou site"
         loading={loading}
         data={data}
         columns={columns}

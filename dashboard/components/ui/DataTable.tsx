@@ -28,6 +28,13 @@ export type ServerPaginationProps = {
   totalPages: number
   onPageChange: (page: number) => void
   onPageSizeChange?: (limit: number) => void
+  /** Recherche et tri faits par l'API, sur toute la liste et pas seulement la page affichée. */
+  search: string
+  onSearchChange: (search: string) => void
+  sort: { key: string; dir: 'asc' | 'desc' } | null
+  onSortChange: (sort: { key: string; dir: 'asc' | 'desc' }) => void
+  /** Toutes les lignes filtrées, pour l'export CSV. */
+  loadAll?: () => Promise<{ data: unknown[]; total: number }>
 }
 
 interface DataTableProps<T> {
@@ -174,7 +181,9 @@ export default function DataTable<T extends Record<string, unknown>>({
 }: DataTableProps<T>) {
   const safeData = data ?? []
   const serverMode = Boolean(serverPagination)
-  const [search, setSearch] = useState('')
+  const [localSearch, setLocalSearch] = useState('')
+  const search = serverPagination ? serverPagination.search : localSearch
+  const setSearch = serverPagination ? serverPagination.onSearchChange : setLocalSearch
   const [colFilters, setColFilters] = useState<Record<string, string>>({})
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortDir, setSortDir] = useState<'asc'|'desc'>('asc')
@@ -190,6 +199,8 @@ export default function DataTable<T extends Record<string, unknown>>({
 
   const filtered = useMemo(() => {
     let rows = safeData
+    // En pagination serveur, l'API a déjà cherché dans toute la liste.
+    if (serverMode) return rows
     if (search) {
       const q = search.trim().toLowerCase()
       rows = rows.filter((r) =>
@@ -201,15 +212,15 @@ export default function DataTable<T extends Record<string, unknown>>({
       if (v && col) rows = rows.filter((r) => cellText(col, r).toLowerCase().includes(v.toLowerCase()))
     })
     return rows
-  }, [safeData, search, colFilters, columns])
+  }, [safeData, search, colFilters, columns, serverMode])
 
   const sorted = useMemo(() => {
-    if(!sortKey) return filtered
+    if(!sortKey || serverMode) return filtered
     return [...filtered].sort((a,b) => {
       const order = compareCells(a[sortKey], b[sortKey])
       return sortDir === 'asc' ? order : -order
     })
-  }, [filtered, sortKey, sortDir])
+  }, [filtered, sortKey, sortDir, serverMode])
 
   const totalCount = serverMode ? serverPagination!.total : sorted.length
   const totalPages = serverMode
@@ -237,9 +248,14 @@ export default function DataTable<T extends Record<string, unknown>>({
   }
 
   const handleSort = (key:string) => {
+    if (serverPagination) {
+      const current = serverPagination.sort
+      serverPagination.onSortChange({ key, dir: current?.key === key && current.dir === 'desc' ? 'asc' : 'desc' })
+      return
+    }
     if(sortKey===key) setSortDir(d=>d==='asc'?'desc':'asc')
     else{setSortKey(key);setSortDir('asc')}
-    if (!serverMode) setPage(1)
+    setPage(1)
   }
 
   // Page numbers to show
@@ -254,6 +270,16 @@ export default function DataTable<T extends Record<string, unknown>>({
     setExportingCSV(true)
     setError('')
     try {
+      let rows = sorted
+      if (!apiBaseUrl && serverPagination?.loadAll) {
+        const all = await serverPagination.loadAll()
+        rows = all.data as T[]
+        if (all.total > rows.length) {
+          setError(
+            `Export limité à ${rows.length.toLocaleString('fr-FR')} lignes sur ${all.total.toLocaleString('fr-FR')} : affinez la recherche ou les filtres.`,
+          )
+        }
+      }
       const res = apiBaseUrl
         ? await http.get<{ filename: string; csv: string }>(apiBaseUrl + '/export', {
             params: { ...exportParams, format: 'csv' },
@@ -262,7 +288,7 @@ export default function DataTable<T extends Record<string, unknown>>({
             filename: `${entityLabel.replace(/[^\p{L}\d]+/gu, '-')}.csv`,
             csv: toCsv([
               columns.map((c) => c.label),
-              ...sorted.map((row) => columns.map((c) => cellText(c, row, true))),
+              ...rows.map((row) => columns.map((c) => cellText(c, row, true))),
             ]),
           }
       const blob = new Blob([res.csv], { type: 'text/csv;charset=utf-8' })
@@ -415,7 +441,7 @@ export default function DataTable<T extends Record<string, unknown>>({
                   <tr>
                     {columns.map((col, colIndex) => (
                       <th key={`${col.id ?? String(col.key)}-${colIndex}`} scope="col" className="py-1 group text-start font-normal focus:outline-none">
-                        {col.filterable ? (
+                        {col.filterable && !serverMode ? (
                           <div className="flex items-center">
                             <span className="py-1 px-2.5 text-sm text-slate-500 rounded-md dark:text-slate-400">{col.label}</span>
                             <ColumnFilter
@@ -432,7 +458,14 @@ export default function DataTable<T extends Record<string, unknown>>({
                           <div className={`${sortHeaderClass} ${col.sortable ? 'cursor-pointer select-none' : ''}`}
                             onClick={()=>col.sortable&&handleSort(String(col.key))}>
                             {col.label}
-                            {col.sortable && <SortSVG/>}
+                            {serverPagination?.sort?.key === String(col.key) ? (
+                              <i
+                                className={`fa-solid ${serverPagination.sort.dir === 'asc' ? 'fa-arrow-up' : 'fa-arrow-down'} ms-1.5 text-xs text-primary dark:text-accent`}
+                                aria-label={serverPagination.sort.dir === 'asc' ? 'Tri croissant' : 'Tri décroissant'}
+                              />
+                            ) : (
+                              col.sortable && <SortSVG/>
+                            )}
                           </div>
                         )}
                       </th>
