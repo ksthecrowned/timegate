@@ -15,7 +15,11 @@ import {
   secondaryBtnClass,
 } from '@/components/timegate/ui'
 import { AdminRoleBadge } from '@/components/users/AdminRoleBadge'
+import { formatApiDate } from '@/lib/date-utils'
 import {
+  adminUserHref,
+  adminUserName,
+  adminUserSites,
   getManagedLocations,
   listAdminUsers,
   setManagedLocations,
@@ -50,6 +54,10 @@ export default function UserDetailPage() {
         getManagedLocations(params.id),
       ])
       const found = users.find((u) => u.id === params.id) ?? null
+      if (found?.role === 'EMPLOYEE' && found.employee) {
+        router.replace(adminUserHref(found))
+        return
+      }
       setUser(found)
       setScopedManagers(company.usage?.capabilities?.includes('scoped_managers') ?? false)
       const opts = toSelectOptions(locs.data)
@@ -61,7 +69,7 @@ export default function UserDetailPage() {
     } finally {
       setLoading(false)
     }
-  }, [params.id])
+  }, [params.id, router])
 
   useEffect(() => {
     void load()
@@ -90,7 +98,7 @@ export default function UserDetailPage() {
       <PageHeader
         breadcrumbs={[
           { label: 'Utilisateurs', href: '/users' },
-          { label: user?.email ?? 'Détail' },
+          { label: (user && adminUserName(user)) || user?.email || 'Détail' },
         ]}
         action={
           <button type="button" className={secondaryBtnClass} onClick={() => router.push('/users')}>
@@ -107,16 +115,14 @@ export default function UserDetailPage() {
       ) : user ? (
         <div className="space-y-4">
           <DetailColumns>
-            <DetailCard title={user.email}>
+            <DetailCard title={adminUserName(user) || user.email}>
+              <DetailRow label="E-mail" value={user.email} />
               <DetailRow label="Rôle" value={<AdminRoleBadge role={user.role} />} />
               <DetailRow
                 label="Sites"
-                value={
-                  user.managedLocations?.length
-                    ? user.managedLocations.map((l) => l.name).join(', ')
-                    : '—'
-                }
+                value={adminUserSites(user, scopedManagers) || '—'}
               />
+              <DetailRow label="Compte créé le" value={formatApiDate(user.createdAt)} />
             </DetailCard>
 
             {user.role === 'MANAGER' && (
@@ -137,8 +143,8 @@ export default function UserDetailPage() {
               >
                 {!scopedManagers ? (
                   <p className="text-sm text-slate-500">
-                    Activez la capacité <code>scoped_managers</code> sur le plan pour limiter ce
-                    responsable à des sites (pas au département).
+                    Avec votre offre, un responsable voit tous les sites. Une offre supérieure permet de
+                    le limiter à certains sites.
                   </p>
                 ) : (
                   <FormField

@@ -1,17 +1,11 @@
 import { http } from '@/lib/http'
 import type { TimeGateRole } from '@/lib/timegate/types'
 
-export type CreateAdminUserPayload = {
-  email: string
-  password: string
-  role: TimeGateRole
-  locationIds?: string[]
-}
-
 export type AdminUserEmployee = {
   id: string
   name: string
   status: string
+  site?: string | null
 }
 
 export type ManagedLocationSummary = {
@@ -24,6 +18,8 @@ export type ManagedLocationSummary = {
 export type AdminUser = {
   id: string
   email: string
+  firstName?: string | null
+  lastName?: string | null
   role: TimeGateRole
   timeGateRole?: TimeGateRole
   enabled?: boolean
@@ -32,8 +28,20 @@ export type AdminUser = {
   managedLocations?: ManagedLocationSummary[]
 }
 
-export function createAdminUser(payload: CreateAdminUserPayload) {
-  return http.post<AdminUser>('/auth/users', payload)
+export function adminUserName(user: AdminUser): string {
+  return user.employee?.name ?? [user.firstName, user.lastName].filter(Boolean).join(' ')
+}
+
+/** Un compte employé s'ouvre sur la fiche de l'employé. */
+export function adminUserHref(user: AdminUser): string {
+  return user.role === 'EMPLOYEE' && user.employee ? `/employees/${user.employee.id}` : `/users/${user.id}`
+}
+
+/** Sites de la personne. `scopedManagers` : l'offre limite les responsables à leurs sites. */
+export function adminUserSites(user: AdminUser, scopedManagers: boolean): string {
+  if (user.role === 'EMPLOYEE') return user.employee?.site ?? ''
+  if (user.role === 'ADMIN' || !scopedManagers) return 'Tous les sites'
+  return user.managedLocations?.map((location) => location.name).join(', ') || 'Aucun site'
 }
 
 export function listAdminUsers() {

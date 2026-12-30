@@ -178,7 +178,7 @@ const cfg: Record<string, { label: string; cls: string }> = {
     cls: "bg-red-100 text-red-800 dark:bg-red-500/10 dark:text-red-400",
   },
   TRUSTED: {
-    label: "De confiance",
+    label: "Autorisé",
     cls: "bg-teal-100 text-teal-800 dark:bg-teal-500/10 dark:text-teal-400",
   },
   PENDING: {
@@ -186,7 +186,7 @@ const cfg: Record<string, { label: string; cls: string }> = {
     cls: "bg-yellow-100 text-yellow-800 dark:bg-yellow-500/10 dark:text-yellow-500",
   },
   REVOKED: {
-    label: "Révoqué",
+    label: "Bloqué",
     cls: "bg-red-100 text-red-800 dark:bg-red-500/10 dark:text-red-400",
   },
 };

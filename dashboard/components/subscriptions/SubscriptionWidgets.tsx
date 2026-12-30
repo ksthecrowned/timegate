@@ -1,5 +1,5 @@
 import type { SubscriptionStatus } from '@/lib/timegate/types'
-import { subscriptionStatusLabel } from '@/lib/subscription-ui'
+import { subscriptionStatusLabel, usageLeft } from '@/lib/subscription-ui'
 
 export function SubscriptionStatusBadge({ status }: { status: SubscriptionStatus['status'] }) {
   if (!status) return <span className="text-slate-400">—</span>
@@ -29,22 +29,26 @@ export function SubscriptionUsageMeter({
   max: number
 }) {
   const pct = max > 0 ? Math.min(100, Math.round((used / max) * 100)) : 0
-  const over = used >= max && max > 0
+  const { text, alert } = usageLeft(used, max)
   return (
     <div>
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</p>
+        <p className="text-sm font-medium text-slate-600 dark:text-slate-300">{label}</p>
         <p className="text-sm font-semibold text-slate-900 dark:text-white">
-          {used} / {max}
+          {used.toLocaleString('fr-FR')} sur {max.toLocaleString('fr-FR')}
         </p>
       </div>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
         <div
-          className={`h-full rounded-full transition-all ${over ? 'bg-amber-500' : 'bg-primary'}`}
+          className={`h-full rounded-full transition-all ${alert ? 'bg-amber-500' : 'bg-primary'}`}
           style={{ width: `${pct}%` }}
         />
       </div>
-      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{pct} % utilisés</p>
+      <p
+        className={`mt-1 text-sm ${alert ? 'font-medium text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}
+      >
+        {text}
+      </p>
     </div>
   )
 }

@@ -16,7 +16,7 @@ Ne pas committer de `.env` locaux. Templates : `*/.env.example`. Valeurs de prod
 | `FACE_ENGINE_PYTHON_BIN`, `FACE_ENGINE_SCRIPT_PATH`, `FACE_ENGINE_TIMEOUT_MS`, `FACE_VERIFY_THRESHOLD`, `FACE_MATCH_MARGIN` | Face |
 | `R2_*` | Photos Cloudflare R2 |
 | `MAIL_*` | OTP reset password, rapports et alertes. `MAIL_FROM` par défaut : `no-reply@timegatehr.app` |
-| `DASHBOARD_URL` | Lien vers le dashboard dans le rapport hebdomadaire ; sans elle, l'e-mail part sans lien |
+| `DASHBOARD_URL` | Lien vers le dashboard dans le rapport hebdomadaire et les invitations ; sans elle, le rapport part sans lien et l'invitation n'est pas envoyée par e-mail |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | FCM |
 | `DATABASE_POOL_MAX`, `DUPLICATE_ATTENDANCE_WINDOW_SECONDS`, `TIMEGATE_ALLOW_CHECKIN_AFTER_BREAK_START` | Ops |
 

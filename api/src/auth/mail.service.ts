@@ -65,6 +65,41 @@ export class MailService {
     await this.transporter.sendMail({ from: this.from, to, subject, text, html });
   }
 
+  /** Invitation au tableau de bord. Faux si aucun service d'envoi n'est réglé. */
+  async sendInvitation(params: {
+    to: string;
+    companyName: string;
+    roleLabel: string;
+    url: string;
+    validDays: number;
+  }): Promise<boolean> {
+    const { to, companyName, roleLabel, url, validDays } = params;
+    if (!this.transporter) {
+      this.logger.warn(`[mail:dev] Invitation for ${to} not sent: MAIL_HOST not set`);
+      return false;
+    }
+    const company = companyName.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+    const ignore = 'Si vous ne connaissez pas cette entreprise, ignorez cet e-mail : aucun compte ne sera créé.';
+    await this.transporter.sendMail({
+      from: this.from,
+      to,
+      subject: `${companyName} vous invite sur TimeGate`,
+      text:
+        `Bonjour,\n\n` +
+        `${companyName} vous invite sur TimeGate comme ${roleLabel}.\n\n` +
+        `Choisissez votre mot de passe pour ouvrir votre compte :\n${url}\n\n` +
+        `Ce lien est personnel et valable ${validDays} jours.\n\n${ignore}\n\n— L'équipe TimeGate`,
+      html:
+        `<p>Bonjour,</p>` +
+        `<p><strong>${company}</strong> vous invite sur TimeGate comme ${roleLabel}.</p>` +
+        `<p style="margin:24px 0;"><a href="${url}" style="background:#1570ef;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;">Ouvrir mon compte</a></p>` +
+        `<p>Ce lien est personnel et valable <strong>${validDays} jours</strong>.</p>` +
+        `<p>${ignore}</p>` +
+        `<p>— L'équipe TimeGate</p>`,
+    });
+    return true;
+  }
+
   async sendPasswordChangedEmail(params: { to: string }): Promise<void> {
     const { to } = params;
     const subject = 'TimeGate — Votre mot de passe a été modifié';

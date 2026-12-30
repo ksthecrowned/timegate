@@ -65,19 +65,18 @@ export default function EmployeeTrustedDevicesCard({
       setRevokeId(null)
       await load()
     } catch (err) {
-      setError(err instanceof HttpError ? err.message : 'Révocation impossible.')
+      setError(err instanceof HttpError ? err.message : 'Blocage impossible.')
     } finally {
       setBusyId(null)
     }
   }
 
   return (
-    <FormCard title="Appareils de confiance" bare={bare}>
+    <FormCard title="Téléphones autorisés" bare={bare}>
       <div className="space-y-4">
         <p className="text-sm text-gray-600 dark:text-neutral-400">
-          Téléphones autorisés pour le pointage mobile (QR, reprise pause). Ordre : l’employé se
-          connecte d’abord à l’app → l’appareil apparaît ici (souvent déjà approuvé s’il est le
-          premier) → sinon vous validez la demande PENDING.
+          Seuls ces téléphones peuvent pointer avec l’application. Le premier est approuvé
+          automatiquement ; les suivants attendent votre accord.
         </p>
 
         <ApiErrorBanner message={error} />
@@ -99,9 +98,8 @@ export default function EmployeeTrustedDevicesCard({
 
         {!loading && devices.length === 0 ? (
           <p className="py-4 text-center text-sm text-gray-500 dark:text-neutral-400">
-            Aucun appareil sur cette API. Ce n’est pas un blocage de connexion : l’employé doit
-            d’abord se connecter à l’app (même backend que ce dashboard). Ensuite le téléphone
-            apparaîtra ici.
+            Aucun téléphone pour l’instant. Il apparaîtra ici dès que l’employé se connectera à
+            l’application.
           </p>
         ) : null}
 
@@ -120,29 +118,25 @@ export default function EmployeeTrustedDevicesCard({
                     <StatusBadge status={d.status} />
                     {d.sharedDevice ? (
                       <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
-                        Partagé
+                        Aussi utilisé par un autre employé
                       </span>
                     ) : null}
                   </div>
                   <p className="text-xs text-gray-500 dark:text-neutral-400">
                     {platformLabel(d.platform)}
-                    {d.trustedAt ? ` · approuvé le ${formatApiDateTime(d.trustedAt)}` : null}
-                    {' · '}
-                    dernière activité {formatApiDateTime(d.lastSeenAt)}
-                  </p>
-                  <p className="truncate font-mono text-[11px] text-gray-400 dark:text-neutral-500">
-                    {d.deviceInstallId}
+                    {d.status === 'TRUSTED' && d.trustedAt ? ` · approuvé le ${formatApiDateTime(d.trustedAt)}` : null}
+                    {` · dernière connexion le ${formatApiDateTime(d.lastSeenAt)}`}
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  {d.status === 'PENDING' ? (
+                  {d.status !== 'TRUSTED' ? (
                     <button
                       type="button"
                       className={primaryBtnClass}
                       disabled={busyId === d.id}
                       onClick={() => void approve(d.id)}
                     >
-                      Approuver
+                      {d.status === 'REVOKED' ? 'Réautoriser' : 'Approuver'}
                     </button>
                   ) : null}
                   {d.status !== 'REVOKED' ? (
@@ -152,7 +146,7 @@ export default function EmployeeTrustedDevicesCard({
                       disabled={busyId === d.id}
                       onClick={() => setRevokeId(d.id)}
                     >
-                      Révoquer
+                      {d.status === 'PENDING' ? 'Refuser' : 'Bloquer'}
                     </button>
                   ) : null}
                 </div>
@@ -164,9 +158,9 @@ export default function EmployeeTrustedDevicesCard({
 
       <ConfirmModal
         open={Boolean(revokeId)}
-        title="Révoquer cet appareil ?"
-        message="L’employé devra redemander l’accès depuis le portail pour pointer à nouveau depuis ce téléphone."
-        confirmLabel="Révoquer"
+        title="Bloquer ce téléphone ?"
+        message="L’employé ne pourra plus pointer ni se reconnecter avec ce téléphone. Vous pourrez le réautoriser ici."
+        confirmLabel="Bloquer"
         cancelLabel="Annuler"
         danger
         onConfirm={() => {

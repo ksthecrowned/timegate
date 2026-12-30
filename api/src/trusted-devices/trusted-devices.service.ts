@@ -5,11 +5,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  Prisma,
   TimeGateDevicePlatform,
   TimeGateTrustedDeviceStatus,
   TimeGateUserRole,
 } from '@prisma/client';
 import { JwtUser } from '../common/decorators/current-user.decorator';
+import { requireCompanyId } from '../common/utils/company-scope.util';
+import { ManagerScopeService } from '../manager/manager-scope.service';
 import { generateDocId } from '../common/utils/doc-id.util';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -24,7 +27,16 @@ export type RegisterDeviceParams = {
 
 @Injectable()
 export class TrustedDevicesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly managerScope: ManagerScopeService,
+  ) {}
+
+  /** Employés que cet utilisateur gère : un responsable ne décide que pour ses sites. */
+  private async managedEmployees(user: JwtUser): Promise<Prisma.EmployeeWhereInput> {
+    const scope = await this.managerScope.employeeFilter(user);
+    return { AND: [{ companyId: requireCompanyId(user) }, ...(scope ? [scope] : [])] };
+  }
 
   async registerOnLogin(params: RegisterDeviceParams): Promise<{
     status: TimeGateTrustedDeviceStatus;
@@ -144,22 +156,22 @@ export class TrustedDevicesService {
     }
   }
 
-  async listForEmployee(employeeId: string, companyId: string) {
+  async listForEmployee(employeeId: string, user: JwtUser) {
     const employee = await this.prisma.employee.findFirst({
-      where: { id: employeeId, companyId },
+      where: { id: employeeId, ...(await this.managedEmployees(user)) },
       select: { userId: true },
     });
     if (!employee?.userId) return { data: [] };
     return { data: await this.listForUser(employee.userId) };
   }
 
-  async listPending(companyId: string) {
+  async listPending(user: JwtUser) {
     const rows = await this.prisma.timeGateTrustedDevice.findMany({
       where: {
         status: TimeGateTrustedDeviceStatus.PENDING,
         user: {
-          companyId,
           timeGateRole: TimeGateUserRole.EMPLOYEE,
+          employee: await this.managedEmployees(user),
         },
       },
       orderBy: { createdAt: 'desc' },
@@ -197,14 +209,18 @@ export class TrustedDevicesService {
   }
 
   async updateStatus(
+    employeeId: string,
     deviceId: string,
-    companyId: string,
+    user: JwtUser,
     status: 'TRUSTED' | 'REVOKED',
   ) {
     const row = await this.prisma.timeGateTrustedDevice.findFirst({
       where: {
         id: deviceId,
-        user: { companyId, timeGateRole: TimeGateUserRole.EMPLOYEE },
+        user: {
+          timeGateRole: TimeGateUserRole.EMPLOYEE,
+          employee: { id: employeeId, ...(await this.managedEmployees(user)) },
+        },
       },
     });
     if (!row) throw new NotFoundException('Appareil introuvable');
@@ -226,9 +242,10 @@ export class TrustedDevicesService {
     return this.toApiShape(updated, shared);
   }
 
-  async ensurePortalUser(employeeId: string, companyId: string) {
+  async ensurePortalUser(employeeId: string, actor: JwtUser) {
+    const companyId = requireCompanyId(actor);
     const employee = await this.prisma.employee.findFirst({
-      where: { id: employeeId, companyId },
+      where: { id: employeeId, ...(await this.managedEmployees(actor)) },
       select: {
         id: true,
         personalEmail: true,

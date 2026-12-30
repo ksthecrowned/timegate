@@ -33,7 +33,6 @@ import { ActivateSubscriptionDto } from './dto/activate-subscription.dto';
 import { CreateActivationKeyDto } from './dto/create-activation-key.dto';
 import { CreateOrganizationAdminDto } from './dto/create-organization-admin.dto';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
-import { CreateUserDto } from './dto/create-user.dto';
 import { SetManagedLocationsDto } from './dto/set-managed-locations.dto';
 import { LoginDto } from './dto/login.dto';
 import { CompanyLoginDto } from './dto/company-login.dto';
@@ -124,12 +123,6 @@ export class AuthController {
   @Post('kiosk/bootstrap')
   kioskBootstrap(@Body() dto: CompanyLoginDto) {
     return this.auth.mobileBootstrap(dto);
-  }
-
-  @Roles(TimeGateUserRole.ADMIN)
-  @Post('users')
-  createUser(@CurrentUser() user: JwtUser, @Body() dto: CreateUserDto) {
-    return this.auth.createUser(user, dto);
   }
 
   @Roles(TimeGateUserRole.ADMIN)

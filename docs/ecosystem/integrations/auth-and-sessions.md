@@ -57,6 +57,10 @@ Essais limités par e-mail (`timegate_login_lock`) : 10 erreurs de mot de passe 
 
 `POST /auth/forgot-password` → OTP mail → `verify-reset-code` → `reset-password`. Écrans : employee-app et dashboard (`/forgot-password`).
 
+## Invitations (admins et responsables)
+
+`POST /auth/invitations` (ADMIN) → e-mail avec `DASHBOARD_URL/invitation#<jeton>` → `invitations/lookup` → `invitations/accept`, qui crée le `User`. Avant l'acceptation, aucun compte n'existe. Jeton haché en base, usage unique, 7 jours ; `:id/resend` le remplace, `DELETE :id` l'annule. Il ne sert jamais à changer le mot de passe d'un compte existant. Sans `DASHBOARD_URL` ou `MAIL_HOST`, l'e-mail ne part pas (`emailed: false`) et l'admin transmet le lien affiché.
+
 ## Kiosk session ops
 
 | Route | Auth |

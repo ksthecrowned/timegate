@@ -245,7 +245,7 @@ export class EmployeesService {
       where: { id },
       include: {
         ...this.employeeIncludes(),
-        user: { select: { id: true, email: true } },
+        user: { select: { id: true, email: true, passwordHash: true } },
       },
     });
     if (!employee) {
@@ -267,7 +267,7 @@ export class EmployeesService {
       nfcBadgeUid: employee.nfcBadgeUid,
       userId: employee.userId,
       linkedUser: employee.user
-        ? { id: employee.user.id, email: employee.user.email }
+        ? { id: employee.user.id, email: employee.user.email, hasPassword: Boolean(employee.user.passwordHash) }
         : null,
     };
   }

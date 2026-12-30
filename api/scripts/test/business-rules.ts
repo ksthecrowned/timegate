@@ -28,7 +28,9 @@ import { PlanningService } from '../../dist/planning/planning.service.js'
 import { PayrollRunsService } from '../../dist/payroll-runs/payroll-runs.service.js'
 import { BranchesService } from '../../dist/branches/branches.service.js'
 import { LocationsService } from '../../dist/locations/locations.service.js'
+import { TrustedDevicesService } from '../../dist/trusted-devices/trusted-devices.service.js'
 import { AuthService } from '../../dist/auth/auth.service.js'
+import { InvitationsService } from '../../dist/auth/invitations.service.js'
 import { JwtStrategy } from '../../dist/auth/strategies/jwt.strategy.js'
 import { KioskQrPunchService } from '../../dist/attendance/kiosk-qr-punch.service.js'
 import { buildKioskQrChallengePayload } from '../../dist/common/utils/kiosk-qr-challenge.util.js'
@@ -703,6 +705,82 @@ await group('Connexion', async () => {
   await status(lost.refresh_token)
   await db.timeGateRefreshToken.updateMany({ where: { subjectId: admin.id, revokedAt: { not: null } }, data: { revokedAt: new Date(Date.now() - 3600_000) } })
   check('Réponse perdue au renouvellement : la session continue', Boolean(await status(lost.refresh_token)), true)
+})
+
+await group('Invitations au tableau de bord', async () => {
+  const invitations = app.get(InvitationsService) as any
+  const auth = app.get(AuthService) as any
+  const code = (p: Promise<unknown>) => p.then(() => 200, (x: any) => x.getStatus())
+  const mails: any[] = []
+  const realMail = invitations.mail
+  invitations.mail = { sendInvitation: async (m: any) => { mails.push(m); return true } }
+  process.env.DASHBOARD_URL = 'https://exemple.test'
+  const boss = { sub: admin.id, kind: 'user', role: 'ADMIN', companyId: company.id } as never
+  const email = `${uid()}@invite.cg`.toLowerCase()
+  const password = 'Motdepasse1!'
+
+  const first = await invitations.invite(boss, { email: ` ${email.toUpperCase()} `, role: 'ADMIN' })
+  check('E-mail envoyé à la bonne adresse, avec le lien', [first.emailed, mails[0].to, mails[0].url], [true, email, `https://exemple.test/invitation#${first.token}`])
+  check('Aucun compte tant que l’invitation n’est pas acceptée', await db.user.count({ where: { email } }), 0)
+  check('Le lien n’est pas gardé en clair', JSON.stringify(await db.timeGateUserInvitation.findMany()).includes(first.token), false)
+  check('Déjà invité : refus', await code(invitations.invite(boss, { email, role: 'ADMIN' })), 409)
+  check('Renvoi trop rapide : refus', await code(invitations.resend(boss, first.id)), 429)
+  check('Une autre entreprise ne peut ni renvoyer ni annuler', await Promise.all(['resend', 'cancel'].map((m) => code(invitations[m]({ ...(boss as object), companyId: 'AUTRE' }, first.id)))), [404, 404])
+
+  await db.timeGateUserInvitation.update({ where: { id: first.id }, data: { sentAt: new Date(Date.now() - 120_000) } })
+  const second = await invitations.resend(boss, first.id)
+  check('Invitation renvoyée : l’ancien lien ne marche plus', [await code(invitations.lookup(first.token)), (await invitations.lookup(second.token)).email], [400, email])
+  check('Le lien d’invitation ne change pas un mot de passe', await code(auth.resetPassword({ resetToken: second.token, newPassword: password })), 400)
+  const twice = await Promise.all([1, 2].map(() => code(invitations.accept({ token: second.token, password, firstName: 'Awa' }))))
+  check('Lien ouvert deux fois au même instant : un seul compte', [twice.sort(), await db.user.count({ where: { email } })], [[200, 400], 1])
+  check('Connexion avec le mot de passe choisi', Boolean((await auth.companyLogin({ email, password })).access_token), true)
+  check('Compte existant : pas de nouvelle invitation', await code(invitations.invite(boss, { email, role: 'MANAGER' })), 409)
+
+  const late = await invitations.invite(boss, { email: `x${email}`, role: 'MANAGER' })
+  await db.timeGateUserInvitation.update({ where: { id: late.id }, data: { expiresAt: new Date(Date.now() - 1000) } })
+  check('Invitation expirée : lien refusé, affichée comme expirée', [await code(invitations.accept({ token: late.token, password })), (await invitations.list(boss))[0].expired], [400, true])
+  await invitations.cancel(boss, late.id)
+  check('Invitation annulée : disparue', (await invitations.list(boss)).length, 0)
+
+  invitations.capabilities = { assertCapability: async () => undefined }
+  const site = await db.timeGateLocation.findFirstOrThrow({ where: { companyId: company.id } })
+  const chef = await invitations.invite(boss, { email: `y${email}`, role: 'MANAGER', locationIds: [site.id] })
+  await invitations.accept({ token: chef.token, password })
+  const made = await db.user.findFirstOrThrow({ where: { email: `y${email}` }, include: { managedLocations: true } })
+  check('Responsable : son rôle et ses sites sont en place', [made.timeGateRole, made.managedLocations.map((l) => l.locationId)], ['MANAGER', [site.id]])
+  check('Site d’une autre entreprise : refus', await code(invitations.invite(boss, { email: `z${email}`, role: 'MANAGER', locationIds: ['AUTRE'] })), 400)
+  invitations.mail = realMail
+})
+
+await group('Téléphones et périmètre du responsable', async () => {
+  const devices = app.get(TrustedDevicesService) as any
+  const site = await app.get(BranchesService).create({ name: 'Site du responsable', address: 'Rue 3' } as never, company.id)
+  const [mine, other] = [await person(day.id), await person(day.id)]
+  await db.employee.update({ where: { id: mine.id }, data: { branchId: site.id, homeLocationId: site.locationId } })
+  const boss = { sub: admin.id, kind: 'user', role: 'ADMIN', companyId: company.id }
+  const chef = await db.user.create({ data: { id: `T-USR-${uid()}`, email: `${uid()}@chef.cg`, timeGateRole: 'MANAGER', companyId: company.id, managedLocations: { create: { id: `T-UL-${uid()}`, locationId: site.locationId! } } } as never })
+  const manager = { sub: chef.id, kind: 'user', role: 'MANAGER', companyId: company.id }
+  const pending = async (employeeId: string) => {
+    const u = await db.user.create({ data: { id: `T-USR-${uid()}`, email: `${uid()}@tel.cg`, timeGateRole: 'EMPLOYEE', companyId: company.id } as never })
+    await db.employee.update({ where: { id: employeeId }, data: { userId: u.id } })
+    await devices.registerOnLogin({ userId: u.id, deviceInstallId: `premier-${uid()}`, platform: 'ANDROID' })
+    const second = { userId: u.id, deviceInstallId: `second-${uid()}`, platform: 'ANDROID' }
+    check('Premier téléphone approuvé tout seul, le suivant attend', (await devices.registerOnLogin(second)).status, 'PENDING')
+    return { second, id: (await db.timeGateTrustedDevice.findFirstOrThrow({ where: { userId: u.id, status: 'PENDING' } })).id }
+  }
+  const [a, b] = [await pending(mine.id), await pending(other.id)]
+  const scope = devices.managerScope.capabilities
+  devices.managerScope.capabilities = { hasCapability: async () => true }
+  const seen = async (who: unknown) => (await devices.listPending(who)).data.map((d: any) => d.id).filter((id: string) => [a.id, b.id].includes(id)).length
+  check('L’administrateur voit les deux demandes, le responsable celle de son site', [await seen(boss), await seen(manager)], [2, 1])
+  const code = (p: Promise<unknown>) => p.then(() => 200, (x: any) => x.getStatus())
+  check('Responsable : ni décision, ni accès créé hors de ses sites', [await code(devices.updateStatus(other.id, b.id, manager, 'TRUSTED')), await code(devices.ensurePortalUser(other.id, manager)), await code(devices.updateStatus(mine.id, a.id, manager, 'REVOKED'))], [404, 404, 200])
+  check('Téléphone bloqué : connexion refusée', await code(devices.registerOnLogin(a.second)), 403)
+  await devices.updateStatus(mine.id, a.id, manager, 'TRUSTED')
+  check('Réautorisé : connexion acceptée', (await devices.registerOnLogin(a.second)).status, 'TRUSTED')
+  devices.managerScope.capabilities = scope
+  const listed = (await app.get(AuthService).listUsers(boss as never)).find((u) => u.employee?.id === mine.id)
+  check('Liste des utilisateurs : le site de l’employé est indiqué', listed?.employee?.site, 'Site du responsable')
 })
 
 await group('Sites', async () => {

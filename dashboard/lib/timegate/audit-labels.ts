@@ -15,6 +15,9 @@ const ACTIONS: Record<string, string> = {
   PUNCH_CLAIM_REJECTED: 'Réclamation refusée',
   SHIFT_ASSIGNMENT_CLOSE: 'Affectation clôturée',
   TIMESHEET_DAY_OVERRIDE: 'Feuille de temps corrigée',
+  USER_INVITED: 'Utilisateur invité',
+  USER_INVITATION_ACCEPTED: 'Invitation acceptée',
+  USER_INVITATION_CANCELLED: 'Invitation annulée',
 }
 
 const ENTITIES: Record<string, string> = {

@@ -39,7 +39,6 @@ import { requireCompanyId } from '../common/utils/company-scope.util';
 import { CloudflareR2Service } from '../storage/cloudflare-r2.service';
 import { generateDocId } from '../common/utils/doc-id.util';
 import { DEFAULT_TIMESHEET_POLICY } from '../common/utils/timesheet-policy.util';
-import { CreateUserDto } from './dto/create-user.dto';
 import { TrustedDevicesService } from '../trusted-devices/trusted-devices.service';
 import { EmployeeIdentifyDto, EmployeeLoginDto } from './dto/employee-auth.dto';
 import { LoginDto } from './dto/login.dto';
@@ -594,54 +593,6 @@ export class AuthService {
     };
   }
 
-  async createUser(actor: JwtUser, dto: CreateUserDto) {
-    if (actor.kind !== 'user' || actor.role !== TimeGateUserRole.ADMIN) {
-      throw new ForbiddenException('Seul un administrateur peut créer un compte');
-    }
-    if (!actor.companyId) {
-      throw new BadRequestException('Organisation requise');
-    }
-    if (
-      dto.role !== TimeGateUserRole.ADMIN &&
-      dto.role !== TimeGateUserRole.MANAGER &&
-      dto.role !== TimeGateUserRole.EMPLOYEE
-    ) {
-      throw new BadRequestException('Rôle invalide');
-    }
-
-    const companyId = actor.companyId;
-    const email = dto.email.trim().toLowerCase();
-    const existing = await this.prisma.user.findFirst({
-      where: { email, companyId },
-    });
-    if (existing) {
-      throw new ConflictException('Un compte existe déjà avec cet e-mail');
-    }
-    const passwordHash = await bcrypt.hash(dto.password, 10);
-    const user = await this.prisma.user.create({
-      data: {
-        id: generateDocId('USR'),
-        email,
-        passwordHash,
-        timeGateRole: dto.role,
-        companyId,
-      },
-      select: { id: true, email: true, timeGateRole: true, createdAt: true },
-    });
-
-    let managedLocations: Array<{ id: string; name: string; type: string }> = [];
-    if (dto.role === TimeGateUserRole.MANAGER && dto.locationIds?.length) {
-      await this.capabilities.assertCapability(companyId, 'scoped_managers');
-      managedLocations = await this.replaceManagedLocations(
-        user.id,
-        companyId,
-        dto.locationIds,
-      );
-    }
-
-    return { ...user, role: user.timeGateRole, managedLocations };
-  }
-
   async activateSubscription(user: JwtUser, dto: ActivateSubscriptionDto) {
     const keyHash = createHash('sha256').update(dto.activationKey.trim()).digest('hex');
     const now = new Date();
@@ -918,6 +869,8 @@ export class AuthService {
       select: {
         id: true,
         email: true,
+        firstName: true,
+        lastName: true,
         timeGateRole: true,
         enabled: true,
         createdAt: true,
@@ -927,6 +880,7 @@ export class AuthService {
             id: true,
             employeeName: true,
             status: true,
+            branch: { select: { branchName: true } },
           },
         },
         managedLocations: {
@@ -948,6 +902,7 @@ export class AuthService {
             id: u.employee.id,
             name: u.employee.employeeName,
             status: u.employee.status,
+            site: u.employee.branch?.branchName ?? null,
           }
         : null,
     }));

@@ -12,14 +12,13 @@ Content-Type: application/json
   "password": "ChangeMe123!"
 }
 
-### Create user (ADMIN)
-POST {{baseUrl}}/auth/users
+### Invite an admin or a manager (ADMIN)
+POST {{baseUrl}}/auth/invitations
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
   "email": "ops@timegate.local",
-  "password": "ChangeMe123!",
   "role": "MANAGER"
 }
 

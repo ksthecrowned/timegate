@@ -5,7 +5,6 @@ import { CurrentUser, JwtUser } from '../common/decorators/current-user.decorato
 import { DocIdPipe } from '../common/pipes/doc-id.pipe';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
-import { requireCompanyId } from '../common/utils/company-scope.util';
 import { TrustedDevicesService } from './trusted-devices.service';
 import { UpdateTrustedDeviceDto } from './dto/update-trusted-device.dto';
 
@@ -17,7 +16,7 @@ export class TrustedDevicesController {
   @Get('trusted-devices/pending')
   @Roles(TimeGateUserRole.ADMIN, TimeGateUserRole.MANAGER)
   listPending(@CurrentUser() user: JwtUser) {
-    return this.trustedDevices.listPending(requireCompanyId(user));
+    return this.trustedDevices.listPending(user);
   }
 
   @Get('employees/:employeeId/trusted-devices')
@@ -26,18 +25,18 @@ export class TrustedDevicesController {
     @Param('employeeId', DocIdPipe) employeeId: string,
     @CurrentUser() user: JwtUser,
   ) {
-    return this.trustedDevices.listForEmployee(employeeId, requireCompanyId(user));
+    return this.trustedDevices.listForEmployee(employeeId, user);
   }
 
   @Patch('employees/:employeeId/trusted-devices/:deviceId')
   @Roles(TimeGateUserRole.ADMIN, TimeGateUserRole.MANAGER)
   updateStatus(
-    @Param('employeeId', DocIdPipe) _employeeId: string,
+    @Param('employeeId', DocIdPipe) employeeId: string,
     @Param('deviceId', DocIdPipe) deviceId: string,
     @Body() dto: UpdateTrustedDeviceDto,
     @CurrentUser() user: JwtUser,
   ) {
-    return this.trustedDevices.updateStatus(deviceId, requireCompanyId(user), dto.status);
+    return this.trustedDevices.updateStatus(employeeId, deviceId, user, dto.status);
   }
 
   @Post('employees/:employeeId/portal-user')
@@ -46,6 +45,6 @@ export class TrustedDevicesController {
     @Param('employeeId', DocIdPipe) employeeId: string,
     @CurrentUser() user: JwtUser,
   ) {
-    return this.trustedDevices.ensurePortalUser(employeeId, requireCompanyId(user));
+    return this.trustedDevices.ensurePortalUser(employeeId, user);
   }
 }

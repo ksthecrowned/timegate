@@ -58,6 +58,9 @@ export type SubscriptionStatus = {
       kiosks: number
       maxEmployees: number
       maxKiosks: number
+      locations?: number
+      maxLocations?: number
+      capabilities?: string[]
     }
   } | null
 }
@@ -150,7 +153,7 @@ export type Employee = {
   hasNfcBadge?: boolean
   nfcBadgeUid?: string | null
   userId?: string | null
-  linkedUser?: { id: string; email: string } | null
+  linkedUser?: { id: string; email: string; hasPassword?: boolean } | null
   createdAt: string
   updatedAt: string
 }
