@@ -104,20 +104,36 @@ export class AiQuotaService {
     since.setUTCDate(since.getUTCDate() - 30);
     const rows = await this.prisma.aiUsageRecord.findMany({
       where: { companyId, feature: 'copilot', createdAt: { gte: since } },
-      select: { inputTokens: true, outputTokens: true, createdAt: true },
+      select: { userId: true, inputTokens: true, outputTokens: true, createdAt: true },
       orderBy: { createdAt: 'asc' },
     });
     const daily = new Map<string, number>();
+    const byPerson = new Map<string, { date: string; userId: string | null; questions: number }>();
     for (const row of rows) {
-      const key = row.createdAt.toISOString().slice(0, 10);
-      daily.set(key, (daily.get(key) ?? 0) + row.inputTokens + row.outputTokens);
+      const date = row.createdAt.toISOString().slice(0, 10);
+      daily.set(date, (daily.get(date) ?? 0) + row.inputTokens + row.outputTokens);
+      // Une ligne = une question posée.
+      const key = `${date}|${row.userId}`;
+      const entry = byPerson.get(key) ?? { date, userId: row.userId, questions: 0 };
+      entry.questions += 1;
+      byPerson.set(key, entry);
     }
+    const userIds = [...new Set(rows.flatMap((row) => row.userId ?? []))];
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, firstName: true, lastName: true, email: true },
+    });
     const sessions = await this.prisma.aiCopilotSession.count({
       where: { companyId, updatedAt: { gte: since } },
     });
     return {
       daily: [...daily.entries()].map(([date, tokens]) => ({ date, tokens })),
       sessions,
+      questions: [...byPerson.values()],
+      users: users.map((user) => ({
+        id: user.id,
+        name: [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email,
+      })),
     };
   }
 }

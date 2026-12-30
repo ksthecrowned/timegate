@@ -1,4 +1,5 @@
 import { http } from '@/lib/http'
+import type { AiUsageHistory } from '@/lib/timegate/ai-usage'
 
 export type AiUsageSummary = {
   enabled: boolean
@@ -46,7 +47,5 @@ export function getAiUsage() {
 }
 
 export function getAiUsageHistory() {
-  return http.get<{ daily: Array<{ date: string; tokens: number }>; sessions: number }>(
-    '/ai/usage/history',
-  )
+  return http.get<AiUsageHistory>('/ai/usage/history')
 }

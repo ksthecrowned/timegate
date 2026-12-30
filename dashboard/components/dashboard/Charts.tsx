@@ -154,15 +154,19 @@ export function BarChart({
   categories,
   stacked,
   colors,
+  wholeNumbers,
 }: {
   series: LineSeries[]
   categories: string[]
   stacked?: boolean
   /** Corail réservé aux retards et absences. */
   colors?: string[]
+  /** Pour compter des choses : pas de graduation « 0,5 ». */
+  wholeNumbers?: boolean
 }) {
   const isDark = useIsDarkMode()
   const theme = chartTheme(isDark)
+  const top = Math.max(1, ...series.flatMap((s) => s.data))
 
   return (
     <ReactApexChart
@@ -173,6 +177,9 @@ export function BarChart({
       options={{
         ...theme,
         colors: colors ?? ['#1273eb', '#ff5a3c', '#93c3ff'],
+        ...(wholeNumbers
+          ? { yaxis: { ...theme.yaxis, min: 0, max: Math.ceil(top / 4) * 4, tickAmount: 4 } }
+          : {}),
         chart: {
           ...theme.chart,
           stacked: Boolean(stacked),

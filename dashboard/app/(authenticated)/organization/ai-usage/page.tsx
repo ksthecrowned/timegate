@@ -1,33 +1,73 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCopilot } from '@/components/ai/CopilotProvider'
 import { BarChart } from '@/components/dashboard/Charts'
-import { ApiErrorBanner, FormCard } from '@/components/timegate/ui'
+import { ApiErrorBanner, primaryBtnClass } from '@/components/timegate/ui'
+import EmptyState from '@/components/ui/EmptyState'
 import PageHeader from '@/components/ui/PageHeader'
 import { SkeletonBlock } from '@/components/ui/Skeleton'
-import { formatApiDateShort } from '@/lib/date-utils'
+import { formatApiDate } from '@/lib/date-utils'
 import { HttpError } from '@/lib/http'
-import {
-  getAiUsage,
-  getAiUsageHistory,
-  type AiUsageSummary,
-} from '@/lib/timegate/copilot'
+import { aiUsagePeriod, type AiUsageHistory } from '@/lib/timegate/ai-usage'
+import { getAiUsage, getAiUsageHistory, type AiUsageSummary } from '@/lib/timegate/copilot'
 
-type HistoryData = {
-  daily: Array<{ date: string; tokens: number }>
-  sessions: number
+const PERIODS = [7, 30]
+
+const dayLabel = (iso: string) =>
+  new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+function Figure({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {
+  return (
+    <div className="tg-card p-5">
+      <p className="text-sm text-slate-600 dark:text-slate-300">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{value}</p>
+      <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">{children}</div>
+    </div>
+  )
 }
 
-function periodDaysOptions(days: number) {
-  return [7, 30].includes(days) ? days : 30
+function QuotaFigure({ usage, now }: { usage: AiUsageSummary; now: Date }) {
+  if (!usage.enabled) {
+    return (
+      <Figure label="Quota du mois" value="Non inclus">
+        L’assistant n’est pas compris dans votre abonnement.
+      </Figure>
+    )
+  }
+  if (usage.unlimited || !usage.quotaTokens) {
+    return (
+      <Figure label="Quota du mois" value="Illimité">
+        Votre abonnement ne limite pas l’assistant.
+      </Figure>
+    )
+  }
+  const percent = Math.min(100, (usage.usedTokens / usage.quotaTokens) * 100)
+  const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString()
+  return (
+    <Figure
+      label="Quota du mois utilisé"
+      value={`${percent > 0 && percent < 1 ? '< 1' : Math.round(percent)} %`}
+    >
+      <div className="my-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" aria-hidden>
+        <div
+          className={`h-full rounded-full ${percent >= 90 ? 'bg-red-500' : percent >= 70 ? 'bg-amber-500' : 'bg-primary'}`}
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+      {percent >= 100 ? 'L’assistant est en pause. ' : ''}Remis à zéro le {formatApiDate(reset)}
+    </Figure>
+  )
 }
 
 export default function AiUsagePage() {
+  const { setOpen, canUseCopilot } = useCopilot()
   const [usage, setUsage] = useState<AiUsageSummary | null>(null)
-  const [history, setHistory] = useState<HistoryData | null>(null)
+  const [history, setHistory] = useState<AiUsageHistory | null>(null)
   const [days, setDays] = useState(30)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [now] = useState(() => new Date())
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -49,17 +89,10 @@ export default function AiUsagePage() {
     void load()
   }, [load])
 
-  const chartDays = periodDaysOptions(days)
-  const dailySlice = useMemo(() => {
-    const rows = history?.daily ?? []
-    return rows.slice(-chartDays)
-  }, [history, chartDays])
-
-  const hasChartData = dailySlice.some((row) => row.tokens > 0)
-  const quotaPercent =
-    usage && !usage.unlimited && usage.percent != null
-      ? Math.min(100, Math.max(0, usage.percent))
-      : null
+  const period = useMemo(
+    () => aiUsagePeriod(history, days, now.toISOString().slice(0, 10)),
+    [history, days, now],
+  )
 
   return (
     <div className="space-y-6">
@@ -68,117 +101,104 @@ export default function AiUsagePage() {
           { label: 'Configuration organisation', href: '/organization' },
           { label: 'Consommation IA' },
         ]}
+        action={
+          <div className="inline-flex rounded-lg border border-slate-200/80 p-0.5 dark:border-border-dark" role="group" aria-label="Période">
+            {PERIODS.map((d) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={days === d}
+                onClick={() => setDays(d)}
+                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                  days === d
+                    ? 'bg-primary text-white'
+                    : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-white/5'
+                }`}
+              >
+                {d} jours
+              </button>
+            ))}
+          </div>
+        }
       />
 
       <ApiErrorBanner message={error} />
 
-      <div className="flex gap-2">
-        {[7, 30].map((d) => (
-          <button
-            key={d}
-            type="button"
-            onClick={() => setDays(d)}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-              days === d
-                ? 'bg-primary text-white'
-                : 'border border-slate-200/80 text-slate-600 hover:bg-slate-50 dark:border-border-dark dark:text-slate-300 dark:hover:bg-white/5'
-            }`}
-          >
-            {d} j
-          </button>
-        ))}
-      </div>
-
       {loading ? (
-        <div className="space-y-4">
-          <div className="tg-card grid gap-4 p-5 sm:grid-cols-3">
+        <div role="status" aria-label="Chargement de la consommation" className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-3">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="space-y-2">
-                <SkeletonBlock className="h-3 w-28 rounded-full" />
-                <SkeletonBlock className="h-8 w-20" />
+              <div key={i} className="tg-card space-y-3 p-5">
+                <SkeletonBlock className="h-3 w-28" />
+                <SkeletonBlock className="h-7 w-16" />
+                <SkeletonBlock className="h-3 w-40" />
               </div>
             ))}
           </div>
           <div className="tg-card p-5">
-            <SkeletonBlock className="mb-4 h-4 w-48 rounded-full" />
             <SkeletonBlock className="h-64 w-full" />
           </div>
         </div>
-      ) : null}
-
-      {!loading && usage ? (
+      ) : usage ? (
         <>
-          <div className="tg-card border-t-4 border-t-primary grid gap-5 p-5 sm:grid-cols-3">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Jetons utilisés (mois)
-              </p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
-                {usage.usedTokens.toLocaleString('fr-FR')}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Quota mensuel
-              </p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
-                {usage.unlimited || usage.quotaTokens == null
-                  ? 'Illimité'
-                  : usage.quotaTokens.toLocaleString('fr-FR')}
-              </p>
-              {quotaPercent != null ? (
-                <div className="mt-3">
-                  <div className="mb-1 flex justify-between text-xs text-slate-500 dark:text-slate-400">
-                    <span>Consommation</span>
-                    <span className="tabular-nums">{quotaPercent.toLocaleString('fr-FR')} %</span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
-                    <div
-                      className={`h-full rounded-full transition-all ${
-                        quotaPercent >= 90
-                          ? 'bg-red-500'
-                          : quotaPercent >= 70
-                            ? 'bg-amber-500'
-                            : 'bg-primary'
-                      }`}
-                      style={{ width: `${quotaPercent}%` }}
-                    />
-                  </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Figure label="Questions posées" value={period.total.toLocaleString('fr-FR')}>
+              Sur les {days} derniers jours
+            </Figure>
+            <Figure label="Personnes qui s’en servent" value={period.people.length.toLocaleString('fr-FR')}>
+              {period.people.length
+                ? `${(period.total / period.people.length).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} question(s) chacune en moyenne`
+                : 'Personne sur cette période'}
+            </Figure>
+            <QuotaFigure usage={usage} now={now} />
+          </div>
+
+          {period.total === 0 ? (
+            <div className="tg-card pb-8">
+              <EmptyState icon="fa-solid fa-comments" title={`Aucune question en ${days} jours`}>
+                L’assistant répond aux administrateurs et aux responsables sur les présences, les retards, les
+                heures et les congés. Par exemple : « Qui n’est pas encore arrivé aujourd’hui ? »
+              </EmptyState>
+              {canUseCopilot ? (
+                <div className="flex justify-center">
+                  <button type="button" className={primaryBtnClass} onClick={() => setOpen(true)}>
+                    Poser une question
+                  </button>
                 </div>
               ) : null}
             </div>
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Sessions (30 j)
-              </p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
-                {(history?.sessions ?? 0).toLocaleString('fr-FR')}
-              </p>
-              {!usage.enabled ? (
-                <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
-                  Copilot désactivé sur ce plan.
-                </p>
-              ) : null}
+          ) : (
+            <div className="grid items-start gap-6 lg:grid-cols-3">
+              <section className="tg-card p-5 lg:col-span-2">
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Questions par jour</h2>
+                <BarChart
+                  wholeNumbers
+                  categories={period.daily.map((row) => dayLabel(row.date))}
+                  series={[{ name: 'Questions', data: period.daily.map((row) => row.questions) }]}
+                />
+              </section>
+              <section className="tg-card p-5">
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Qui l’utilise</h2>
+                <ul className="mt-4 max-h-72 space-y-4 overflow-y-auto">
+                  {period.people.map((person) => (
+                    <li key={person.id}>
+                      <div className="flex justify-between gap-3 text-sm">
+                        <span className="truncate text-slate-800 dark:text-slate-100">{person.name}</span>
+                        <span className="tabular-nums text-slate-600 dark:text-slate-300">{person.questions}</span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" aria-hidden>
+                        <div
+                          className="h-full rounded-full bg-primary"
+                          style={{ width: `${(person.questions / period.people[0].questions) * 100}%` }}
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             </div>
-          </div>
-
-          <FormCard title="Jetons par jour" hint={`Consommation sur les ${chartDays} derniers jours.`}>
-            {hasChartData ? (
-              <BarChart
-                categories={dailySlice.map((row) => formatApiDateShort(row.date))}
-                series={[{ name: 'Jetons', data: dailySlice.map((row) => row.tokens) }]}
-              />
-            ) : (
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                Aucune consommation IA sur cette période.
-              </p>
-            )}
-          </FormCard>
+          )}
         </>
-      ) : null}
-
-      {!loading && !usage && !error ? (
-        <p className="text-sm text-slate-500 dark:text-slate-400">Aucune donnée de consommation.</p>
       ) : null}
     </div>
   )
