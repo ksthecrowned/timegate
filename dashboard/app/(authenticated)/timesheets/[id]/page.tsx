@@ -1,5 +1,6 @@
 'use client'
 
+import RecordHeader from '@/components/timegate/RecordHeader'
 import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
@@ -7,11 +8,8 @@ import { RecordCard, RecordCardField, RecordCardList } from '@/components/ui/Rec
 import StatusBadge from '@/components/ui/StatusBadge'
 import { DurationInput } from '@/components/ui/DurationInput'
 import { FormField, Textarea } from '@/components/ui/FormField'
-import { employeeLabel } from '@/components/timegate/hooks'
 import {
   ApiErrorBanner,
-  DetailCard,
-  DetailRow,
   FormCard,
   primaryBtnClass,
   secondaryBtnClass,
@@ -144,26 +142,25 @@ export default function TimesheetDetailPage() {
             </div>
           ) : null}
 
-          <DetailCard title={`Feuille de temps — ${formatApiDate(row.date)}`}>
-            <DetailRow label="Employé" value={employeeLabel(row.employee)} />
-            <DetailRow label="Date" value={formatApiDate(row.date)} />
-            <DetailRow label="Temps travaillé" value={formatMinutes(row.workedMinutes)} />
-            <DetailRow label="Pause" value={formatMinutes(row.breakMinutes)} />
-            <DetailRow label="Retard" value={formatMinutes(row.lateMinutes)} />
-            <DetailRow label="Heures sup." value={formatMinutes(row.overtimeMinutes)} />
-            <DetailRow
-              label="Statut"
-              value={
-                <StatusBadge
-                  status={findOption(STATUS_OPTIONS, row.status)?.label ?? row.status}
-                />
-              }
-            />
+          <RecordHeader
+            employee={row.employee}
+            employeeId={row.employeeId}
+            subtitle={`Feuille de temps du ${formatApiDate(row.date)}`}
+            badge={
+              <StatusBadge status={findOption(STATUS_OPTIONS, row.status)?.label ?? row.status} />
+            }
+            facts={[
+              { label: 'Temps travaillé', value: formatMinutes(row.workedMinutes) },
+              { label: 'Pause', value: formatMinutes(row.breakMinutes) },
+              { label: 'Retard', value: formatMinutes(row.lateMinutes) },
+              { label: 'Heures sup.', value: formatMinutes(row.overtimeMinutes) },
+            ]}
+          >
             {row.status !== 'CLOSED' ? (
-              <DetailRow label="Motif" value={timesheetStatusReason(row)} />
+              <p className="text-sm text-slate-700 dark:text-slate-200">{timesheetStatusReason(row)}</p>
             ) : null}
             {row.status === 'REVIEW_REQUIRED' ? (
-              <div className="flex justify-end px-5 py-4">
+              <div className="mt-4 flex sm:justify-end">
                 <button
                   type="button"
                   disabled={submitting}
@@ -174,7 +171,7 @@ export default function TimesheetDetailPage() {
                 </button>
               </div>
             ) : null}
-          </DetailCard>
+          </RecordHeader>
 
           <form onSubmit={handleOverride}>
             <FormCard

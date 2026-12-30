@@ -1,5 +1,8 @@
 'use client'
 
+import RecordHeader from '@/components/timegate/RecordHeader'
+import RecentRecordsCard from '@/components/timegate/RecentRecordsCard'
+import StatusBadge from '@/components/ui/StatusBadge'
 import { formatMinutes } from '@/lib/timegate/timesheets'
 import WriteLink from '@/components/timegate/WriteLink'
 import { useParams, useRouter } from 'next/navigation'
@@ -7,8 +10,8 @@ import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
 import { SkeletonDetailCard } from '@/components/ui/Skeleton'
 import ActionButtons from '@/components/ui/ActionButtons'
-import { ApiErrorBanner, DetailCard, DetailRow, primaryBtnClass } from '@/components/timegate/ui'
-import { deleteLateRecord, getLateRecord } from '@/lib/timegate/late-records'
+import { ApiErrorBanner, primaryBtnClass } from '@/components/timegate/ui'
+import { deleteLateRecord, getLateRecord, listLateRecords } from '@/lib/timegate/late-records'
 import type { LateRecord } from '@/lib/timegate/types'
 import { formatApiDate, formatApiDateTime } from '@/lib/date-utils'
 import { HttpError } from '@/lib/http'
@@ -68,34 +71,49 @@ export default function LateRecordDetailPage() {
       {loading ? (
         <SkeletonDetailCard />
       ) : row ? (
-        <DetailCard title="Retard">
-          <DetailRow label="Employé" value={employeeLabel(row)} />
-          <DetailRow label="Date" value={formatApiDate(row.date)} />
-          <DetailRow label="Durée du retard" value={formatMinutes(row.latenessMinutes)} />
-          <DetailRow label="Justifié" value={row.justified ? 'Oui' : 'Non'} />
-          <DetailRow label="Motif" value={row.reason ?? '—'} />
-          <DetailRow
-            label="Justificatif"
-            value={
-              row.justificationFileUrl ? (
-                <a
-                  href={row.justificationFileUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-primary hover:underline"
-                >
-                  Télécharger
-                </a>
-              ) : (
-                '—'
-              )
-            }
+        <>
+          <RecordHeader
+            employee={row.employee}
+            employeeId={row.employeeId}
+            subtitle="Retard"
+            badge={<StatusBadge status={row.justified ? 'Justifié' : 'Non justifié'} />}
+            facts={[
+            { label: 'Date', value: formatApiDate(row.date) },
+            { label: 'Durée du retard', value: formatMinutes(row.latenessMinutes) },
+            { label: 'Justificatif', value: row.justificationFileUrl ? 'Fourni' : 'Aucun' },
+            ]}
+          >
+            <p className="text-sm text-slate-800 dark:text-slate-200">
+              {row.reason ? row.reason : <span className="text-slate-500 dark:text-slate-400">Aucun motif indiqué</span>}
+            </p>
+            {row.justificationFileUrl ? (
+              <a
+                href={row.justificationFileUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline dark:text-accent"
+              >
+                <i className="fa-regular fa-file-lines" aria-hidden /> Ouvrir le justificatif
+              </a>
+            ) : null}
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Enregistré le {formatApiDateTime(row.createdAt)}
+            </p>
+          </RecordHeader>
+          <RecentRecordsCard
+            title="Autres retards de cet employé"
+            emptyText="C’est son seul retard enregistré."
+            employeeId={row.employeeId}
+            currentId={row.id}
+            list={listLateRecords}
+            hrefFor={(other) => `/late-records/${other.id}`}
+            render={(other) => ({
+              title: formatApiDate(other.date),
+              detail: [formatMinutes(other.latenessMinutes), other.reason].filter(Boolean).join(' · '),
+              badge: <StatusBadge status={other.justified ? 'Justifié' : 'Non justifié'} />,
+            })}
           />
-          <DetailRow
-            label="Créé le"
-            value={formatApiDateTime(row.createdAt)}
-          />
-        </DetailCard>
+        </>
       ) : null}
     </div>
   )

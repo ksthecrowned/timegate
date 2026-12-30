@@ -1,13 +1,16 @@
 'use client'
 
+import RecordHeader from '@/components/timegate/RecordHeader'
+import RecentRecordsCard from '@/components/timegate/RecentRecordsCard'
+import StatusBadge from '@/components/ui/StatusBadge'
 import WriteLink from '@/components/timegate/WriteLink'
 import { useParams, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '@/components/ui/PageHeader'
 import { SkeletonDetailCard } from '@/components/ui/Skeleton'
 import ActionButtons from '@/components/ui/ActionButtons'
-import { ApiErrorBanner, DetailCard, DetailRow, primaryBtnClass } from '@/components/timegate/ui'
-import { deleteAbsence, getAbsence } from '@/lib/timegate/absences'
+import { ApiErrorBanner, primaryBtnClass } from '@/components/timegate/ui'
+import { deleteAbsence, getAbsence, listAbsences } from '@/lib/timegate/absences'
 import type { Absence } from '@/lib/timegate/types'
 import { formatApiDate, formatApiDateTime } from '@/lib/date-utils'
 import { HttpError } from '@/lib/http'
@@ -67,33 +70,48 @@ export default function AbsenceDetailPage() {
       {loading ? (
         <SkeletonDetailCard />
       ) : row ? (
-        <DetailCard title="Absence">
-          <DetailRow label="Employé" value={employeeLabel(row)} />
-          <DetailRow label="Date" value={formatApiDate(row.date)} />
-          <DetailRow label="Justifiée" value={row.justified ? 'Oui' : 'Non'} />
-          <DetailRow label="Motif" value={row.reason ?? '—'} />
-          <DetailRow
-            label="Justificatif"
-            value={
-              row.justificationFileUrl ? (
-                <a
-                  href={row.justificationFileUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-primary hover:underline"
-                >
-                  Télécharger
-                </a>
-              ) : (
-                '—'
-              )
-            }
+        <>
+          <RecordHeader
+            employee={row.employee}
+            employeeId={row.employeeId}
+            subtitle="Absence"
+            badge={<StatusBadge status={row.justified ? 'Justifiée' : 'Non justifiée'} />}
+            facts={[
+            { label: 'Date', value: formatApiDate(row.date) },
+            { label: 'Justificatif', value: row.justificationFileUrl ? 'Fourni' : 'Aucun' },
+            ]}
+          >
+            <p className="text-sm text-slate-800 dark:text-slate-200">
+              {row.reason ? row.reason : <span className="text-slate-500 dark:text-slate-400">Aucun motif indiqué</span>}
+            </p>
+            {row.justificationFileUrl ? (
+              <a
+                href={row.justificationFileUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline dark:text-accent"
+              >
+                <i className="fa-regular fa-file-lines" aria-hidden /> Ouvrir le justificatif
+              </a>
+            ) : null}
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Enregistrée le {formatApiDateTime(row.createdAt)}
+            </p>
+          </RecordHeader>
+          <RecentRecordsCard
+            title="Autres absences de cet employé"
+            emptyText="C’est sa seule absence enregistrée."
+            employeeId={row.employeeId}
+            currentId={row.id}
+            list={listAbsences}
+            hrefFor={(other) => `/absences/${other.id}`}
+            render={(other) => ({
+              title: formatApiDate(other.date),
+              detail: other.reason,
+              badge: <StatusBadge status={other.justified ? 'Justifiée' : 'Non justifiée'} />,
+            })}
           />
-          <DetailRow
-            label="Créé le"
-            value={formatApiDateTime(row.createdAt)}
-          />
-        </DetailCard>
+        </>
       ) : null}
     </div>
   )

@@ -2,7 +2,8 @@
 
 import ActionButtons from '@/components/ui/ActionButtons'
 import { SkeletonBlock } from '@/components/ui/Skeleton'
-import { formatApiDateLong, formatApiDateShort, normalizeApiDate, toIsoDate } from '@/lib/date-utils'
+import EmptyState from '@/components/ui/EmptyState'
+import { formatApiDateLong, normalizeApiDate, parseApiDate, toIsoDate } from '@/lib/date-utils'
 import type { Holiday } from '@/lib/timegate/types'
 import { useMemo, useState } from 'react'
 import { DayPicker, type DayButtonProps } from 'react-day-picker'
@@ -96,6 +97,8 @@ export default function HolidayCalendar({
       }),
     [holidays],
   )
+  const today = toIsoDate(new Date())
+  const nextIso = sortedHolidays.map((h) => normalizeApiDate(h.date)).find((iso) => iso > today)
 
   function handleDayClick(date: Date) {
     const holiday = holidayMap.get(toIsoDate(date))
@@ -226,13 +229,15 @@ export default function HolidayCalendar({
           </h3>
         </div>
         {sortedHolidays.length === 0 ? (
-          <p className="p-4 text-sm text-slate-500 dark:text-slate-400">
-            Aucun jour férié enregistré pour cette année.
-          </p>
+          <EmptyState icon="fa-solid fa-calendar-day" title={`Aucun jour férié en ${year}`}>
+            Ajoutez-les pour qu’ils ne soient pas comptés comme des absences.
+          </EmptyState>
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-border-dark">
             {sortedHolidays.map((holiday) => {
-              const dateLabel = formatApiDateShort(holiday.date)
+              const date = parseApiDate(holiday.date)
+              const iso = normalizeApiDate(holiday.date)
+              const past = iso < today
               return (
                 <li
                   key={holiday.id}
@@ -245,13 +250,30 @@ export default function HolidayCalendar({
                   <button
                     type="button"
                     onClick={() => setSelectedHoliday(holiday)}
-                    className="min-w-0 flex-1 text-left"
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
                   >
-                    <span className="block text-sm font-medium text-slate-900 dark:text-slate-100">
-                      {holiday.name}
+                    <span
+                      className={`flex size-11 shrink-0 flex-col items-center justify-center rounded-lg leading-tight ${
+                        past
+                          ? 'bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-slate-400'
+                          : 'bg-primary/10 text-primary dark:bg-primary/20 dark:text-accent'
+                      }`}
+                      aria-hidden
+                    >
+                      <span className="text-base font-semibold tabular-nums">{date?.getDate()}</span>
+                      <span className="text-[11px]">
+                        {date?.toLocaleDateString('fr-FR', { month: 'short' })}
+                      </span>
                     </span>
-                    <span className="block text-xs text-slate-500 dark:text-slate-400">
-                      {dateLabel}
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                        {holiday.name}
+                      </span>
+                      <span className="block text-xs text-slate-500 dark:text-slate-400">
+                        <span className="sr-only">{formatApiDateLong(holiday.date)}, </span>
+                        {date?.toLocaleDateString('fr-FR', { weekday: 'long' })}
+                        {iso === today ? ' · aujourd’hui' : iso === nextIso ? ' · prochain' : ''}
+                      </span>
                     </span>
                   </button>
                   <ActionButtons

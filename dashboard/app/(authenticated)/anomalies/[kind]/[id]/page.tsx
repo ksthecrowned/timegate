@@ -1,8 +1,10 @@
 'use client'
 
+import RecordHeader from '@/components/timegate/RecordHeader'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
+import { SkeletonDetailCard } from '@/components/ui/Skeleton'
 import PageHeader from '@/components/ui/PageHeader'
 import { FormField, Textarea } from '@/components/ui/FormField'
 import {
@@ -20,7 +22,6 @@ import {
   resolveAnomaly,
   type AnomalyItem,
 } from '@/lib/timegate/anomalies'
-import { employeeDisplayName } from '@/lib/timegate/employee-display'
 
 export default function AnomalyDetailPage() {
   const params = useParams<{ kind: string; id: string }>()
@@ -78,30 +79,24 @@ export default function AnomalyDetailPage() {
 
       {error && <ApiErrorBanner message={error} />}
 
-      {loading && <p className="text-sm text-gray-500">Chargement…</p>}
+      {loading && <SkeletonDetailCard />}
 
       {item && (
         <>
+          <RecordHeader
+            employee={item.employee}
+            employeeId={item.employeeId}
+            fallbackName={item.employeeId ?? 'Employé non reconnu'}
+            subtitle={item.title}
+            facts={[
+              { label: 'Jour', value: item.workDate ? formatApiDate(item.workDate) : '—' },
+              {
+                label: 'Survenue',
+                value: item.occurredAt ? formatApiDateTime(item.occurredAt, item.timeZone) : '—',
+              },
+            ]}
+          />
           <DetailCard title="Anomalie">
-            <DetailRow label="Titre" value={item.title} />
-            <DetailRow
-              label="Employé"
-              value={
-                item.employee
-                  ? employeeDisplayName(item.employee)
-                  : item.employeeId ?? '—'
-              }
-            />
-            <DetailRow
-              label="Jour"
-              value={item.workDate ? formatApiDate(item.workDate) : '—'}
-            />
-            <DetailRow
-              label="Survenue"
-              value={
-                item.occurredAt ? formatApiDateTime(item.occurredAt, item.timeZone) : '—'
-              }
-            />
             <DetailRow label="Détail" value={item.detail ?? '—'} />
             <DetailRow
               label="Fiche liée"

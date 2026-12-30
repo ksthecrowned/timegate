@@ -28,7 +28,7 @@ export type PlanningCalendarDay = {
   }>
   leaves: Array<{
     id: string
-    employee: { id: string; firstName: string; lastName: string }
+    employee: { id: string; firstName: string; lastName: string; photoUrl?: string | null }
     leaveType: string
     status: string
     fromDate: string | null

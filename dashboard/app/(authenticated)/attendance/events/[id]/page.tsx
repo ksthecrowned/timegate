@@ -1,5 +1,6 @@
 'use client'
 
+import RecordHeader from '@/components/timegate/RecordHeader'
 import { attendanceSourceLabel, attendanceTypeLabel, authMethodLabel } from '@/lib/timegate/attendance-labels'
 import { formatApiDateTime } from '@/lib/date-utils'
 import { useParams, useRouter } from 'next/navigation'
@@ -93,28 +94,21 @@ export default function AttendanceEventDetailPage() {
         <SkeletonDetailCard />
       ) : event ? (
         <div className="space-y-6">
-          <DetailCard title="Pointage">
-            <DetailRow
-              label="Employé"
-              value={
-                event.employee
-                  ? `${event.employee.firstName} ${event.employee.lastName}`
-                  : '—'
-              }
-            />
-            <DetailRow label="Type" value={attendanceTypeLabel(event.type)} />
-            <DetailRow
-              label="Statut"
-              value={<StatusBadge status={findOption(STATUS_OPTIONS, event.status)?.label || ""} />}
-            />
+          <RecordHeader
+            employee={event.employee}
+            employeeId={event.employeeId}
+            fallbackName="Employé non reconnu"
+            subtitle={formatApiDateTime(event.occurredAt, event.timeZone)}
+            badge={<StatusBadge status={findOption(STATUS_OPTIONS, event.status)?.label || ""} />}
+            facts={[
+              { label: 'Type', value: attendanceTypeLabel(event.type) },
+              { label: 'Méthode', value: authMethodLabel(event.authMethod) },
+              { label: 'Site', value: event.branch?.name },
+              { label: 'Borne', value: event.kiosk?.name },
+            ]}
+          />
+          <DetailCard title="Détails du pointage">
             <DetailRow label="Source" value={attendanceSourceLabel(event.source)} />
-            <DetailRow label="Méthode" value={authMethodLabel(event.authMethod)} />
-            <DetailRow label="Borne" value={event.kiosk?.name ?? '—'} />
-            <DetailRow label="Site" value={event.branch?.name} />
-            <DetailRow
-              label="Date et heure"
-              value={formatApiDateTime(event.occurredAt, event.timeZone)}
-            />
             {event.receivedAt && (
               <DetailRow
                 label="Reçu le"

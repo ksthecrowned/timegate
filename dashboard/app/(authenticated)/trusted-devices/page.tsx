@@ -1,20 +1,31 @@
 'use client'
 
 import { ApiErrorBanner, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
+import EmptyState from '@/components/ui/EmptyState'
+import { SkeletonBlock } from '@/components/ui/Skeleton'
 import PageHeader from '@/components/ui/PageHeader'
 import { formatApiDateTime } from '@/lib/date-utils'
 import { HttpError } from '@/lib/http'
 import {
   listPendingTrustedDevices,
+  platformLabel,
   updateTrustedDeviceStatus,
   type TrustedDevice,
 } from '@/lib/timegate/trusted-devices'
+import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
+
+const PLATFORM_ICONS: Record<string, string> = {
+  iOS: 'fa-brands fa-apple',
+  Android: 'fa-brands fa-android',
+  Web: 'fa-solid fa-globe',
+}
 
 export default function TrustedDevicesPage() {
   const [devices, setDevices] = useState<TrustedDevice[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [busyId, setBusyId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -33,16 +44,18 @@ export default function TrustedDevicesPage() {
     void load()
   }, [load])
 
-  async function approve(device: TrustedDevice) {
+  async function decide(device: TrustedDevice, status: 'TRUSTED' | 'REVOKED') {
     if (!device.employee?.id) return
-    await updateTrustedDeviceStatus(device.employee.id, device.id, 'TRUSTED')
-    await load()
-  }
-
-  async function revoke(device: TrustedDevice) {
-    if (!device.employee?.id) return
-    await updateTrustedDeviceStatus(device.employee.id, device.id, 'REVOKED')
-    await load()
+    setBusyId(device.id)
+    setError('')
+    try {
+      await updateTrustedDeviceStatus(device.employee.id, device.id, status)
+      setDevices((prev) => prev.filter((d) => d.id !== device.id))
+    } catch (err) {
+      setError(err instanceof HttpError ? err.message : 'La décision n’a pas pu être enregistrée.')
+    } finally {
+      setBusyId(null)
+    }
   }
 
   return (
@@ -56,39 +69,90 @@ export default function TrustedDevicesPage() {
 
       <ApiErrorBanner message={error} />
 
-      {loading ? (
-        <p className="text-sm text-gray-500">Chargement…</p>
-      ) : devices.length === 0 ? (
-        <div className="tg-card shadow-2xs p-8 text-center text-sm text-gray-500">
-          Aucun appareil en attente.
+      <section className="tg-card overflow-hidden">
+        <div className="border-b border-slate-200/80 px-4 py-3 md:px-5 dark:border-border-dark">
+          <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            À approuver
+            {devices.length > 0 ? (
+              <span className="ms-1.5 font-normal text-slate-500 dark:text-slate-400">{devices.length}</span>
+            ) : null}
+          </h2>
+          <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+            Une fois approuvé, le téléphone permet à l’employé de pointer depuis l’application.
+          </p>
         </div>
-      ) : (
-        <ul className="space-y-3">
-          {devices.map((d) => (
-            <li key={d.id} className="tg-card shadow-2xs p-4 flex flex-wrap justify-between gap-4">
-              <div>
-                <p className="font-semibold text-gray-900 dark:text-white">
-                  {d.employee?.name ?? 'Employé'}
-                </p>
-                <p className="text-sm text-gray-500">{d.employee?.email}</p>
-                <p className="text-xs text-gray-500 mt-2">
-                  {d.platform}
-                  {d.sharedDevice ? ' · appareil partagé' : ''} ·{' '}
-                  {formatApiDateTime(d.lastSeenAt)}
-                </p>
+        {loading ? (
+          <div className="space-y-4 p-4 md:px-5" role="status" aria-label="Chargement des téléphones">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex items-center gap-3">
+                <SkeletonBlock className="size-10" />
+                <SkeletonBlock className="h-3 w-48" />
               </div>
-              <div className="flex gap-2 items-center">
-                <button type="button" className={primaryBtnClass} onClick={() => void approve(d)}>
-                  Approuver
-                </button>
-                <button type="button" className={secondaryBtnClass} onClick={() => void revoke(d)}>
-                  Refuser
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+            ))}
+          </div>
+        ) : devices.length === 0 ? (
+          <EmptyState icon="fa-solid fa-mobile-screen" title="Aucun téléphone en attente">
+            Quand un employé se connecte depuis un nouveau téléphone, sa demande apparaît ici.
+          </EmptyState>
+        ) : (
+          <ul className="divide-y divide-slate-200/80 dark:divide-border-dark">
+            {devices.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 md:px-5">
+                <span
+                  className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-lg text-slate-500 dark:bg-white/10 dark:text-slate-300"
+                  aria-hidden
+                >
+                  <i className={PLATFORM_ICONS[platformLabel(d.platform)] ?? 'fa-solid fa-mobile-screen'} />
+                </span>
+                <div className="min-w-0 flex-1 basis-56">
+                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                    {d.employee?.id ? (
+                      <Link href={`/employees/${d.employee.id}`} className="hover:text-primary hover:underline">
+                        {d.employee.name}
+                      </Link>
+                    ) : (
+                      'Employé'
+                    )}
+                  </p>
+                  <p className="truncate text-sm text-slate-600 dark:text-slate-300">
+                    {[d.deviceLabel, platformLabel(d.platform)]
+                      .filter((part, i, all) => part && all.indexOf(part) === i)
+                      .join(' · ')}
+                    {d.employee?.email ? ` · ${d.employee.email}` : ''}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    Demandé le {formatApiDateTime(d.createdAt)} · vu le {formatApiDateTime(d.lastSeenAt)}
+                  </p>
+                  {d.sharedDevice ? (
+                    <p className="mt-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+                      <i className="fa-solid fa-triangle-exclamation me-1" aria-hidden />
+                      Ce téléphone est aussi utilisé par un autre employé
+                    </p>
+                  ) : null}
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    className={secondaryBtnClass}
+                    disabled={busyId === d.id}
+                    onClick={() => void decide(d, 'REVOKED')}
+                  >
+                    Refuser
+                  </button>
+                  <button
+                    type="button"
+                    className={primaryBtnClass}
+                    disabled={busyId === d.id}
+                    onClick={() => void decide(d, 'TRUSTED')}
+                  >
+                    Approuver
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   )
 }

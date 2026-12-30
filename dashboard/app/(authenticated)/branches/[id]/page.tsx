@@ -1,5 +1,6 @@
 'use client'
 
+import AssignedEmployeesCard from '@/components/timegate/AssignedEmployeesCard'
 import { formatApiDateTime } from '@/lib/date-utils'
 import WriteLink from '@/components/timegate/WriteLink'
 import { useParams } from 'next/navigation'
@@ -100,6 +101,11 @@ export default function BranchDetailPage() {
               ]}
             />
           </div>
+          <AssignedEmployeesCard
+            field="branchId"
+            id={id}
+            emptyText="Rattachez un employé à ce site depuis sa fiche."
+          />
         </div>
       ) : null}
     </div>

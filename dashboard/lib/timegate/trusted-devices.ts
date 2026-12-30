@@ -36,3 +36,11 @@ export function ensureEmployeePortalUser(employeeId: string) {
     `/employees/${employeeId}/portal-user`,
   )
 }
+
+export function platformLabel(platform: string): string {
+  const p = platform.toLowerCase()
+  if (p.includes('ios') || p.includes('iphone') || p.includes('ipad')) return 'iOS'
+  if (p.includes('android')) return 'Android'
+  if (p.includes('web')) return 'Web'
+  return platform
+}

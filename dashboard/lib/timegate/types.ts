@@ -304,7 +304,7 @@ export type Department = NamedEntity & {
   createdAt: string
   updatedAt: string
 }
-export type Designation = Department
+export type Designation = Department & { grade?: string | null }
 export type EmploymentPayMode = 'MONTHLY' | 'FLAT'
 
 export type EmploymentType = {

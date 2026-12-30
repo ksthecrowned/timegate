@@ -1,6 +1,10 @@
 'use client'
 
-import { formatApiDate } from '@/lib/date-utils'
+import LeaveListItem, { type CalendarLeave } from '@/components/timegate/LeaveListItem'
+import EmptyState from '@/components/ui/EmptyState'
+import { SkeletonBlock } from '@/components/ui/Skeleton'
+import { toIsoDate } from '@/lib/date-utils'
+import { leaveProgress } from '@/lib/timegate/leave-progress'
 import { ApiErrorBanner, secondaryBtnClass } from '@/components/timegate/ui'
 import { SelectSearch } from '@/components/ui/FormField'
 import PageHeader from '@/components/ui/PageHeader'
@@ -8,7 +12,7 @@ import type { SelectOption } from '@/components/ui/select-search-types'
 import { HttpError } from '@/lib/http'
 import { findOption, toSelectOptions } from '@/lib/select-options'
 import { listBranches } from '@/lib/timegate/branches'
-import { getPlanningCalendar, type PlanningCalendarDay } from '@/lib/timegate/planning'
+import { getPlanningCalendar, type PlanningCalendarDay, type PlanningEmployee } from '@/lib/timegate/planning'
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -29,19 +33,17 @@ function leaveStatusClass(status: string) {
   return 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
 }
 
-function leaveStatusLabel(status: string) {
-  return status === 'APPROVED' ? 'Approuvé' : 'En attente'
-}
-
 const navBtnClass =
   'inline-flex size-9 items-center justify-center rounded-lg border border-slate-200/80 text-slate-600 hover:bg-slate-50 dark:border-border-dark dark:text-slate-300 dark:hover:bg-white/5'
 
 export default function ManagerLeavesCalendarPage() {
   const now = new Date()
+  const today = toIsoDate(now)
   const [year, setYear] = useState(now.getUTCFullYear())
   const [month, setMonth] = useState(now.getUTCMonth() + 1)
   const [branchId, setBranchId] = useState('')
   const [days, setDays] = useState<PlanningCalendarDay[]>([])
+  const [employees, setEmployees] = useState<PlanningEmployee[]>([])
   const [branchOptions, setBranchOptions] = useState<SelectOption[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -64,6 +66,7 @@ export default function ManagerLeavesCalendarPage() {
         ...(branchId ? { branchId } : {}),
       })
       setDays(res.days)
+      setEmployees(res.employees ?? [])
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Chargement impossible')
     } finally {
@@ -112,6 +115,24 @@ export default function ManagerLeavesCalendarPage() {
     }
     return rows.sort((a, b) => (a.fromDate ?? '').localeCompare(b.fromDate ?? ''))
   }, [days])
+
+  const siteByEmployee = useMemo(() => new Map(employees.map((e) => [e.id, e.branch])), [employees])
+
+  // Ce qui demande une décision d'abord, puis qui est absent maintenant.
+  const leaveGroups = useMemo(() => {
+    const groups: Array<{ title: string; rows: CalendarLeave[] }> = [
+      { title: 'À valider', rows: [] },
+      { title: 'En congé aujourd’hui', rows: [] },
+      { title: 'À venir', rows: [] },
+      { title: 'Terminés', rows: [] },
+    ]
+    for (const leave of monthLeaves) {
+      const phase = leaveProgress(leave.fromDate, leave.toDate, today)?.phase
+      const index = leave.status !== 'APPROVED' ? 0 : phase === 'current' ? 1 : phase === 'past' ? 3 : 2
+      groups[index].rows.push(leave)
+    }
+    return groups.filter((group) => group.rows.length > 0)
+  }, [monthLeaves, today])
 
   const monthLabel = useMemo(() => {
     const d = new Date(Date.UTC(year, month - 1, 1))
@@ -199,8 +220,11 @@ export default function ManagerLeavesCalendarPage() {
                 }`}
               >
                 <div
-                  className={`mb-1 font-semibold ${
-                    inMonth
+                  aria-current={iso === today ? 'date' : undefined}
+                  className={`mb-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full font-semibold ${
+                    iso === today
+                      ? 'bg-primary px-1 text-white'
+                      : inMonth
                       ? 'text-slate-800 dark:text-slate-100'
                       : 'text-slate-400 dark:text-slate-600'
                   }`}
@@ -222,51 +246,42 @@ export default function ManagerLeavesCalendarPage() {
           </div>
         </div>
 
-        <div>
-          <div className="border-b border-slate-200/80 px-4 py-3 dark:border-border-dark">
-            <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-              Congés du mois ({monthLeaves.length})
-            </h3>
+        {loading && days.length === 0 ? (
+          <div className="space-y-4 p-4" role="status" aria-label="Chargement des congés">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex items-center gap-3">
+                <SkeletonBlock className="size-9 rounded-full!" />
+                <SkeletonBlock className="h-3 w-40" />
+                <SkeletonBlock className="ms-auto h-3 w-56" />
+              </div>
+            ))}
           </div>
-          <div className="p-4">
-            {monthLeaves.length === 0 ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                Aucun congé sur cette période.
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {monthLeaves.map((leave) => (
-                  <li
+        ) : monthLeaves.length === 0 ? (
+          <EmptyState icon="fa-solid fa-umbrella-beach" title={`Aucun congé en ${monthLabel}`}>
+            {branchId
+              ? 'Personne n’est en congé sur ce site ce mois-ci.'
+              : 'Les congés approuvés et les demandes en attente s’affichent ici.'}
+          </EmptyState>
+        ) : (
+          leaveGroups.map((group) => (
+            <section key={group.title}>
+              <h3 className="border-b border-slate-200/80 bg-slate-50/80 px-4 py-2 text-sm font-semibold text-slate-700 dark:border-border-dark dark:bg-white/3 dark:text-slate-200">
+                {group.title}{' '}
+                <span className="font-normal text-slate-500 dark:text-slate-400">{group.rows.length}</span>
+              </h3>
+              <ul className="divide-y divide-slate-200/80 border-b border-slate-200/80 dark:divide-border-dark dark:border-border-dark">
+                {group.rows.map((leave) => (
+                  <LeaveListItem
                     key={leave.id}
-                    className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2 text-sm last:border-0 dark:border-border-dark"
-                  >
-                    <div>
-                      <p className="font-medium text-slate-900 dark:text-slate-100">
-                        {leave.employee.firstName} {leave.employee.lastName}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {leave.leaveType} · {formatApiDate(leave.fromDate)} → {formatApiDate(leave.toDate)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${leaveStatusClass(leave.status)}`}
-                      >
-                        {leaveStatusLabel(leave.status)}
-                      </span>
-                      <Link
-                        href={`/leaves/${leave.id}`}
-                        className="text-xs font-medium text-primary hover:underline dark:text-accent"
-                      >
-                        Voir
-                      </Link>
-                    </div>
-                  </li>
+                    leave={leave}
+                    site={siteByEmployee.get(leave.employee.id)}
+                    today={today}
+                  />
                 ))}
               </ul>
-            )}
-          </div>
-        </div>
+            </section>
+          ))
+        )}
       </div>
     </div>
   )

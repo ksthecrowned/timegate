@@ -1,5 +1,8 @@
 'use client'
 
+import RecordHeader from '@/components/timegate/RecordHeader'
+import RecentRecordsCard from '@/components/timegate/RecentRecordsCard'
+import { leaveProgress } from '@/lib/timegate/leave-progress'
 import WriteLink from '@/components/timegate/WriteLink'
 import { useParams, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
@@ -7,10 +10,10 @@ import PageHeader from '@/components/ui/PageHeader'
 import { SkeletonDetailCard } from '@/components/ui/Skeleton'
 import ActionButtons from '@/components/ui/ActionButtons'
 import StatusBadge from '@/components/ui/StatusBadge'
-import { ApiErrorBanner, DetailCard, DetailRow, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
-import { decideLeave, deleteLeave, getLeave } from '@/lib/timegate/leaves'
+import { ApiErrorBanner, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
+import { decideLeave, deleteLeave, getLeave, listLeaves } from '@/lib/timegate/leaves'
 import type { Leave } from '@/lib/timegate/types'
-import { formatApiDate, formatApiDateTime } from '@/lib/date-utils'
+import { formatApiDate, formatApiDateTime, toIsoDate } from '@/lib/date-utils'
 import { HttpError } from '@/lib/http'
 
 import { employeeDisplayName } from '@/lib/timegate/employee-display'
@@ -59,6 +62,8 @@ export default function LeaveDetailPage() {
     }
   }
 
+  const progress = row ? leaveProgress(row.startDate, row.endDate, toIsoDate(new Date())) : null
+
   return (
     <div>
       <PageHeader
@@ -85,26 +90,33 @@ export default function LeaveDetailPage() {
       {loading ? (
         <SkeletonDetailCard />
       ) : row ? (
-        <DetailCard title="Congé">
-          <DetailRow label="Employé" value={employeeLabel(row)} />
-          <DetailRow
-            label="Type"
-            value={row.leaveType?.leaveTypeName ?? row.type ?? '—'}
-          />
-          <DetailRow label="Du" value={formatApiDate(row.startDate)} />
-          <DetailRow label="Au" value={formatApiDate(row.endDate)} />
-          <DetailRow
-            label="Statut"
-            value={<StatusBadge status={row.status.toLowerCase()} />}
-          />
-          <DetailRow label="Motif" value={row.reason ?? '—'} />
-          <DetailRow
-            label="Créé le"
-            value={formatApiDateTime(row.createdAt)}
-          />
-          {decided ? <p className="px-5 py-4 text-sm font-medium text-primary">{decided}</p> : null}
+        <>
+        <RecordHeader
+          employee={row.employee}
+          employeeId={row.employeeId}
+          subtitle={row.leaveType?.leaveTypeName ?? row.type ?? 'Congé'}
+          badge={<StatusBadge status={row.status.toLowerCase()} />}
+          facts={[
+            { label: 'Du', value: formatApiDate(row.startDate) },
+            { label: 'Au', value: formatApiDate(row.endDate) },
+            {
+              label: 'Durée',
+              value: progress ? `${progress.totalDays} jour${progress.totalDays > 1 ? 's' : ''}` : '—',
+            },
+            ...(row.status === 'APPROVED' && progress
+              ? [{ label: 'Avancement', value: progress.label }]
+              : []),
+          ]}
+        >
+          <p className="text-sm text-slate-800 dark:text-slate-200">
+            {row.reason ? row.reason : <span className="text-slate-500 dark:text-slate-400">Aucun motif indiqué</span>}
+          </p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Demande créée le {formatApiDateTime(row.createdAt)}
+          </p>
+          {decided ? <p className="mt-3 text-sm font-medium text-primary dark:text-accent">{decided}</p> : null}
           {row.status === 'PENDING' ? (
-            <div className="flex flex-wrap justify-end gap-2 px-5 py-4">
+            <div className="mt-4 flex flex-wrap gap-2 sm:justify-end">
               <button type="button" disabled={deciding} className={secondaryBtnClass} onClick={() => void decide('REJECTED')}>
                 Refuser
               </button>
@@ -113,7 +125,21 @@ export default function LeaveDetailPage() {
               </button>
             </div>
           ) : null}
-        </DetailCard>
+        </RecordHeader>
+        <RecentRecordsCard
+          title="Autres congés de cet employé"
+          emptyText="C’est son seul congé enregistré."
+          employeeId={row.employeeId}
+          currentId={row.id}
+          list={listLeaves}
+          hrefFor={(leave) => `/leaves/${leave.id}`}
+          render={(leave) => ({
+            title: leave.leaveType?.leaveTypeName ?? leave.type ?? 'Congé',
+            detail: `${formatApiDate(leave.startDate)} → ${formatApiDate(leave.endDate)}`,
+            badge: <StatusBadge status={leave.status.toLowerCase()} />,
+          })}
+        />
+        </>
       ) : null}
     </div>
   )

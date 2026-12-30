@@ -63,6 +63,10 @@ export default function LeaveTypeDetailPage() {
         <SkeletonDetailCard />
       ) : row ? (
         <DetailCard title={row.name}>
+          <DetailRow
+            label="Jours par an"
+            value={row.maxDaysPerYear != null ? `${row.maxDaysPerYear} jours au plus` : 'Sans limite'}
+          />
           <DetailRow label="Sans solde" value={row.isLwp ? 'Oui' : 'Non'} />
           <DetailRow label="Reportable" value={row.isCarryForward ? 'Oui' : 'Non'} />
           <DetailRow

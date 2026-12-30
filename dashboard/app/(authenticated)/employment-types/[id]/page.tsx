@@ -1,5 +1,6 @@
 'use client'
 
+import AssignedEmployeesCard from '@/components/timegate/AssignedEmployeesCard'
 import { isModuleEnabled } from '@/lib/modules'
 import { formatApiDateTime } from '@/lib/date-utils'
 import WriteLink from '@/components/timegate/WriteLink'
@@ -64,7 +65,6 @@ export default function EmploymentTypeDetailPage() {
         <SkeletonDetailCard />
       ) : row ? (
         <DetailCard title={row.name}>
-          <DetailRow label="Nom" value={row.name} />
           {isModuleEnabled('payroll') ? (
             <>
               <DetailRow
@@ -80,6 +80,13 @@ export default function EmploymentTypeDetailPage() {
           <DetailRow label="Congés payés" value={row.accruesLeave ? 'Oui' : 'Non'} />
           <DetailRow label="Créé le" value={formatApiDateTime(row.createdAt)} />
         </DetailCard>
+      ) : null}
+      {row ? (
+        <AssignedEmployeesCard
+          field="employmentTypeId"
+          id={id}
+          emptyText="Choisissez ce type de contrat sur la fiche d’un employé."
+        />
       ) : null}
     </div>
   )

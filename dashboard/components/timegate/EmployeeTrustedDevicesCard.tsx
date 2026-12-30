@@ -4,6 +4,7 @@ import { formatApiDateTime } from '@/lib/date-utils'
 import { useCallback, useEffect, useState } from 'react'
 import {
   listEmployeeTrustedDevices,
+  platformLabel,
   updateTrustedDeviceStatus,
   type TrustedDevice,
 } from '@/lib/timegate/trusted-devices'
@@ -12,14 +13,6 @@ import ConfirmModal from '@/components/ui/ConfirmModal'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { SkeletonBlock } from '@/components/ui/Skeleton'
 import { ApiErrorBanner, FormCard, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
-
-function platformLabel(platform: string): string {
-  const p = platform.toLowerCase()
-  if (p.includes('ios') || p.includes('iphone') || p.includes('ipad')) return 'iOS'
-  if (p.includes('android')) return 'Android'
-  if (p.includes('web')) return 'Web'
-  return platform
-}
 
 export default function EmployeeTrustedDevicesCard({
   employeeId,

@@ -1,5 +1,7 @@
 'use client'
 
+import RecordHeader from '@/components/timegate/RecordHeader'
+import StatusBadge from '@/components/ui/StatusBadge'
 import WriteLink from '@/components/timegate/WriteLink'
 import { useParams, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
@@ -8,8 +10,6 @@ import { SkeletonDetailCard } from '@/components/ui/Skeleton'
 import ActionButtons from '@/components/ui/ActionButtons'
 import {
   ApiErrorBanner,
-  DetailCard,
-  DetailRow,
   primaryBtnClass,
   secondaryBtnClass,
 } from '@/components/timegate/ui'
@@ -124,17 +124,22 @@ export default function ShiftAssignmentDetailPage() {
       {loading ? (
         <SkeletonDetailCard />
       ) : row ? (
-        <DetailCard title={`Affectation — ${employeeLabel(row.employee)}`}>
-          <DetailRow label="Employé" value={employeeLabel(row.employee)} />
-          <DetailRow label="Horaire" value={row.shiftType?.name ?? '—'} />
-          <DetailRow
-            label="Site"
-            value={row.location?.name ?? row.shiftLocation?.name ?? '—'}
-          />
-          <DetailRow label="Du" value={formatApiDate(row.startDate)} />
-          <DetailRow label="Au" value={formatApiDate(row.endDate)} />
-          <DetailRow label="Créée le" value={formatApiDateTime(row.createdAt)} />
-        </DetailCard>
+        <RecordHeader
+          employee={row.employee}
+          employeeId={row.employeeId}
+          subtitle="Affectation"
+          badge={<StatusBadge status={isOpen ? 'active' : 'completed'} />}
+          facts={[
+            { label: 'Horaire', value: row.shiftType?.name },
+            { label: 'Site', value: row.location?.name ?? row.shiftLocation?.name },
+            { label: 'Du', value: formatApiDate(row.startDate) },
+            { label: 'Au', value: row.endDate ? formatApiDate(row.endDate) : 'Sans date de fin' },
+          ]}
+        >
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Créée le {formatApiDateTime(row.createdAt)}
+          </p>
+        </RecordHeader>
       ) : null}
     </div>
   )

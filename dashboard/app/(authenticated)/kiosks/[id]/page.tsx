@@ -1,8 +1,9 @@
 'use client'
 
+import RecordHeader from '@/components/timegate/RecordHeader'
 import { useViewOnly } from '@/components/providers/SubscriptionAccessProvider'
-import { formatApiDateTime } from '@/lib/date-utils'
-import { ApiErrorBanner, DetailCard, DetailRow, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
+import { formatApiDate, formatApiDateTime } from '@/lib/date-utils'
+import { ApiErrorBanner, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
 import WriteLink from '@/components/timegate/WriteLink'
 import ActionButtons from '@/components/ui/ActionButtons'
 import PageHeader from '@/components/ui/PageHeader'
@@ -108,36 +109,33 @@ export default function KioskDetailPage() {
       {loading ? (
         <SkeletonDetailCard />
       ) : kiosk ? (
-        <DetailCard title={kiosk.name}>
-          <DetailRow label="Site" value={kiosk.branch?.name ?? '—'} />
-          <DetailRow
-            label="Emplacement"
-            value={kiosk.shiftLocation?.name ?? kiosk.location ?? '—'}
-          />
-          <DetailRow
-            label="Connexion"
-            value={<StatusBadge status={String(kiosk.status).toLowerCase()} />}
-          />
-          <DetailRow label="Statut" value={<StatusBadge status={kiosk.isActive ? 'active' : 'inactive'} />} />
-          <DetailRow
-            label="Méthodes"
-            value={[
-              kiosk.faceEnabled !== false ? 'Visage' : null,
-              kiosk.nfcEnabled ? 'NFC' : null,
-              kiosk.qrEnabled ? 'QR' : null,
-            ]
-              .filter(Boolean)
-              .join(' · ') || '—'}
-          />
-          <DetailRow
-            label="Dernière activité"
-            value={
-              kiosk.lastSeenAt
-                ? formatApiDateTime(kiosk.lastSeenAt)
-                : null
-            }
-          />
-        </DetailCard>
+        <RecordHeader
+          title={kiosk.name}
+          icon="fa-solid fa-tablet-screen-button"
+          subtitle={[kiosk.branch?.name, kiosk.shiftLocation?.name ?? kiosk.location]
+            .filter((part, i, all) => part && all.indexOf(part) === i)
+            .join(' · ')}
+          badge={<StatusBadge status={String(kiosk.status).toLowerCase()} />}
+          facts={[
+            {
+              label: 'Dernière activité',
+              value: kiosk.lastSeenAt ? formatApiDateTime(kiosk.lastSeenAt) : 'Jamais connectée',
+            },
+            {
+              label: 'Méthodes de pointage',
+              value:
+                [
+                  kiosk.faceEnabled !== false ? 'Visage' : null,
+                  kiosk.nfcEnabled ? 'NFC' : null,
+                  kiosk.qrEnabled ? 'QR' : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || 'Aucune',
+            },
+            { label: 'Utilisation', value: kiosk.isActive ? 'Activée' : 'Désactivée' },
+            { label: 'Ajoutée le', value: formatApiDate(kiosk.createdAt) },
+          ]}
+        />
       ) : null}
     </div>
   )

@@ -1,5 +1,6 @@
 'use client'
 
+import RecordHeader from '@/components/timegate/RecordHeader'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
@@ -107,13 +108,13 @@ export default function PunchClaimDetailPage() {
         <SkeletonDetailCard />
       ) : claim ? (
         <div className="space-y-6">
+          <RecordHeader
+            employee={claim.employee}
+            fallbackName={employeeName}
+            subtitle={PUNCH_CLAIM_TYPE_LABELS[claim.type] ?? claim.type}
+            facts={[{ label: 'Date concernée', value: formatApiDate(claim.workDate) }]}
+          />
           <DetailCard title="Réclamation de pointage">
-            <DetailRow label="Employé" value={employeeName} />
-            <DetailRow label="Date concernée" value={formatApiDate(claim.workDate)} />
-            <DetailRow
-              label="Type"
-              value={PUNCH_CLAIM_TYPE_LABELS[claim.type] ?? claim.type}
-            />
             <DetailRow label="Motif" value={claim.reason} />
             {claim.day ? (
               <>

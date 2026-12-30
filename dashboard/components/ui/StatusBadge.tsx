@@ -145,6 +145,22 @@ const cfg: Record<string, { label: string; cls: string }> = {
     label: "Sans badge",
     cls: "bg-gray-100 text-gray-800 dark:bg-neutral-700 dark:text-neutral-300",
   },
+  ["Justifié"]: {
+    label: "Justifié",
+    cls: "bg-teal-100 text-teal-800 dark:bg-teal-500/10 dark:text-teal-400",
+  },
+  ["Justifiée"]: {
+    label: "Justifiée",
+    cls: "bg-teal-100 text-teal-800 dark:bg-teal-500/10 dark:text-teal-400",
+  },
+  ["Non justifié"]: {
+    label: "Non justifié",
+    cls: "bg-yellow-100 text-yellow-800 dark:bg-yellow-500/10 dark:text-yellow-500",
+  },
+  ["Non justifiée"]: {
+    label: "Non justifiée",
+    cls: "bg-yellow-100 text-yellow-800 dark:bg-yellow-500/10 dark:text-yellow-500",
+  },
   ["Reconnu"]: {
     label: "Reconnu",
     cls: "bg-teal-100 text-teal-800 dark:bg-teal-500/10 dark:text-teal-400",
