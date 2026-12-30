@@ -9,6 +9,8 @@ type OrgLogoProps = {
   tone?: BrandLogoTone
   className?: string
   priority?: boolean
+  /** Classes du logo TimeGate, affiché au chargement ou sans logo d'entreprise. */
+  fallbackClassName?: string
 }
 
 export default function OrgLogo({
@@ -16,6 +18,7 @@ export default function OrgLogo({
   tone = 'on-dark',
   className = '',
   priority = false,
+  fallbackClassName = className,
 }: OrgLogoProps) {
   const { company } = useOrganization()
 
@@ -36,5 +39,5 @@ export default function OrgLogo({
     )
   }
 
-  return <BrandLogo variant={variant} tone={tone} className={className} priority={priority} />
+  return <BrandLogo variant={variant} tone={tone} className={fallbackClassName} priority={priority} />
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useSubscriptionAccess } from '@/components/providers/SubscriptionAccessProvider'
+import { SkeletonBlock } from '@/components/ui/Skeleton'
 import { useClickOutside } from '@/lib/hooks/use-click-outside'
 import {
   planLabel,
@@ -28,7 +29,7 @@ function graceDaysLabel(days: number | null | undefined): string | null {
 }
 
 export default function SidebarProfileMenu() {
-  const { data: session } = useSession()
+  const { data: session, status: sessionStatus } = useSession()
   const { status, loading } = useSubscriptionAccess()
   const menuRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
@@ -80,6 +81,22 @@ export default function SidebarProfileMenu() {
       : isTrial
         ? 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300'
         : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+
+  if (sessionStatus === 'loading' && !session) {
+    return (
+      <div
+        className="flex items-center gap-3 rounded-xl border border-slate-200/80 px-2.5 py-2 dark:border-border-dark"
+        role="status"
+        aria-label="Chargement du profil"
+      >
+        <SkeletonBlock className="size-9 shrink-0 rounded-full!" />
+        <div className="flex-1 space-y-2">
+          <SkeletonBlock className="h-3 w-24" />
+          <SkeletonBlock className="h-2.5 w-16" />
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div ref={menuRef} className="relative" data-tour="sidebar-profile">
