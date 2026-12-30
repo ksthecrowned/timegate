@@ -35,8 +35,14 @@ const filterLabel = (f: StatusFilter) => {
   }
 };
 
+/** L'API répond en majuscules ; une demande sans réponse dont la période est passée est « Expirée ». */
+const leaveStatus = (leave: { status: string; expired?: boolean }) =>
+  leave.expired ? 'expired' : leave.status.toLowerCase();
+
 const statusLabel = (s: string) => {
   switch (s) {
+    case 'expired':
+      return STRINGS.leave.expired;
     case 'approved':
       return STRINGS.leave.approved;
     case 'rejected':
@@ -206,7 +212,7 @@ export default function LeaveScreen() {
                     marginBottom: Spacing[3],
                   }}
                   accessibilityRole="summary"
-                  accessibilityLabel={`${leave.leaveType?.name || 'Congé'}, ${statusLabel(leave.status)}`}
+                  accessibilityLabel={`${leave.leaveType?.name || 'Congé'}, ${statusLabel(leaveStatus(leave))}`}
                 >
                   <View
                     style={{
@@ -238,8 +244,8 @@ export default function LeaveScreen() {
                       </Text>
                     </View>
                     <StatusBadge
-                      label={statusLabel(leave.status)}
-                      tone={statusToneFromLeave(leave.status)}
+                      label={statusLabel(leaveStatus(leave))}
+                      tone={statusToneFromLeave(leaveStatus(leave))}
                     />
                   </View>
                   {leave.reason && (

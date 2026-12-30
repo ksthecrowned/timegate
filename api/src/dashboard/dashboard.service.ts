@@ -15,6 +15,7 @@ import { isEmployeeHoliday } from '../common/utils/holiday-calendar.util';
 import { HolidayCalendarService } from '../holidays/holiday-calendar.service';
 import { ManagerInboxQueryDto, ManagerTeamTodayQueryDto } from '../manager/dto/manager-query.dto';
 import { ManagerService } from '../manager/manager.service';
+import { pendingLeaveWhere } from '../common/utils/pending-leave.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { fromDecimal } from '../common/utils/money.util';
 import {
@@ -124,7 +125,7 @@ export class DashboardService {
       this.prisma.leaveApplication.count({
         where: {
           companyId,
-          status: LeaveApplicationStatus.OPEN,
+          ...pendingLeaveWhere(this.prisma.leaveApplication.fields),
         },
       }),
       this.prisma.timeGateTimesheetDay.count({
@@ -362,7 +363,7 @@ export class DashboardService {
         where: {
           companyId,
           employeeId: { in: employeeIds },
-          status: { in: [LeaveApplicationStatus.OPEN, LeaveApplicationStatus.APPROVED] },
+          OR: [{ status: LeaveApplicationStatus.APPROVED }, pendingLeaveWhere(this.prisma.leaveApplication.fields)],
           fromDate: { lte: to },
           toDate: { gte: from },
         },

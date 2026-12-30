@@ -418,6 +418,8 @@ export type Leave = {
   endDate: string
   reason?: string | null
   status: LeaveStatus
+  /** Restée sans réponse alors que la période est terminée. */
+  expired?: boolean
   type?: string | null
   leaveTypeId?: string | null
   createdAt: string

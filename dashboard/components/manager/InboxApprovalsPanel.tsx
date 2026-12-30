@@ -1,24 +1,28 @@
 'use client'
 
+import InboxRow, { type LeaveDecision } from '@/components/manager/InboxRow'
 import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { ApiErrorBanner, primaryBtnClass } from '@/components/timegate/ui'
 import { ListPagination } from '@/components/ui/ListPagination'
 import { SelectSearch } from '@/components/ui/SelectSearch'
 import type { SelectOption } from '@/components/ui/select-search-types'
-import { formatApiDate, isIsoDate } from '@/lib/date-utils'
+import { toIsoDate } from '@/lib/date-utils'
 import { HttpError } from '@/lib/http'
 import { isModuleEnabled } from '@/lib/modules'
 import { findOption, toSelectOptions } from '@/lib/select-options'
 import { listBranches } from '@/lib/timegate/branches'
-import { employeeDisplayName } from '@/lib/timegate/employee-display'
+import { overlappingLeaveIds, validatableMinutes } from '@/lib/timegate/inbox-item'
+import { decideLeave } from '@/lib/timegate/leaves'
 import {
   bulkReviewAttendanceEvents,
   getManagerInbox,
   type InboxItemType,
   type ManagerInboxItem,
 } from '@/lib/timegate/manager'
-import { useRouter, useSearchParams } from 'next/navigation'
-import { useCallback, useEffect, useState } from 'react'
+import { getTimesheet, overrideTimesheet } from '@/lib/timegate/timesheets'
+import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 const ALL_BRANCHES_OPTION: SelectOption = { value: '', label: 'Tous les sites' }
 const PAGE_SIZE = 20
@@ -54,6 +58,7 @@ type ManagerInboxCounts = {
   leaves: number
   shiftSwaps: number
   punchClaims: number
+  expiredLeaves?: number
   total: number
 }
 
@@ -64,52 +69,7 @@ type InboxMeta = {
   totalPages: number
 }
 
-function formatInboxWhen(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return '—'
-  const now = new Date()
-  const sameDay =
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate()
-  if (sameDay) {
-    return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-  }
-  const sameYear = date.getFullYear() === now.getFullYear()
-  return date.toLocaleDateString('fr-FR', {
-    day: 'numeric',
-    month: 'short',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  })
-}
-
-function itemSender(item: ManagerInboxItem): string {
-  if (item.employee) return employeeDisplayName(item.employee)
-  return item.title
-}
-
-function itemInitials(item: ManagerInboxItem): string {
-  if (item.employee) {
-    const a = item.employee.firstName?.[0] ?? ''
-    const b = item.employee.lastName?.[0] ?? ''
-    const pair = `${a}${b}`.toUpperCase()
-    if (pair) return pair
-  }
-  return item.title.slice(0, 2).toUpperCase() || '?'
-}
-
-function itemSnippet(item: ManagerInboxItem): string {
-  // Le nom et l'intitulé sont déjà sur la ligne du dessus.
-  const name = item.employee ? employeeDisplayName(item.employee) : ''
-  return (item.subtitle ?? '')
-    .split(' — ')
-    .filter((part) => part && part !== name)
-    .map((part) => (isIsoDate(part) ? formatApiDate(part) : part))
-    .join(' · ')
-}
-
 export default function InboxApprovalsPanel() {
-  const router = useRouter()
   const [branchId, setBranchId] = useState('')
   const [branchOptions, setBranchOptions] = useState<SelectOption[]>([ALL_BRANCHES_OPTION])
   const [items, setItems] = useState<ManagerInboxItem[]>([])
@@ -120,7 +80,7 @@ export default function InboxApprovalsPanel() {
     () => TABS.find((t) => t.key === searchParams.get('type'))?.key ?? 'ALL',
   )
   const [page, setPage] = useState(1)
-  const [selectedEvents, setSelectedEvents] = useState<Set<string>>(new Set())
+  const [selected, setSelected] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -158,7 +118,7 @@ export default function InboxApprovalsPanel() {
           totalPages: 1,
         },
       )
-      setSelectedEvents(new Set())
+      setSelected(new Set())
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Chargement impossible.')
     } finally {
@@ -180,13 +140,14 @@ export default function InboxApprovalsPanel() {
     setPage(1)
   }
 
-  const eventItems = items.filter((i) => i.type === 'ATTENDANCE_EVENT')
-  const showSelectColumn = tab === 'ATTENDANCE_EVENT' || eventItems.length > 0
-  const allEventsSelected =
-    eventItems.length > 0 && eventItems.every((i) => selectedEvents.has(i.id))
+  const today = toIsoDate(new Date())
+  const overlaps = useMemo(() => overlappingLeaveIds(items), [items])
+  // Un lot ne contient que ce qui se valide tel quel, avec ses heures sous les yeux.
+  const batchable = items.filter((i) => i.type === 'ATTENDANCE_EVENT' || validatableMinutes(i) != null)
+  const allSelected = batchable.length > 0 && batchable.every((i) => selected.has(i.id))
 
-  function toggleEvent(id: string) {
-    setSelectedEvents((prev) => {
+  function toggle(id: string) {
+    setSelected((prev) => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
       else next.add(id)
@@ -194,34 +155,64 @@ export default function InboxApprovalsPanel() {
     })
   }
 
-  function toggleSelectAllEvents() {
-    if (allEventsSelected) setSelectedEvents(new Set())
-    else setSelectedEvents(new Set(eventItems.map((i) => i.id)))
+  /** Valide les heures affichées ; si elles ont changé entre-temps, la journée reste à traiter. */
+  async function validateDay(item: ManagerInboxItem) {
+    const day = await getTimesheet(item.id)
+    if (day.workedMinutes !== validatableMinutes(item)) {
+      throw new Error('Les heures ont changé depuis l’affichage. Vérifiez-les avant de valider.')
+    }
+    await overrideTimesheet(item.id, {
+      workedMinutes: day.workedMinutes,
+      lateMinutes: day.lateMinutes,
+      breakMinutes: day.breakMinutes,
+      overtimeMinutes: day.overtimeMinutes,
+      reason: 'Heures validées sans changement',
+    })
   }
 
-  async function bulkAccept() {
-    if (selectedEvents.size === 0) return
+  /** Exécute, recharge la liste, puis affiche le résultat. */
+  async function run(action: () => Promise<string>) {
     setSubmitting(true)
     setError('')
     setMessage('')
     try {
-      const res = await bulkReviewAttendanceEvents({
-        eventIds: [...selectedEvents],
-        status: 'ACCEPTED',
-      })
-      setMessage(
-        `${res.reviewed} pointage(s) accepté(s)${res.failed ? `, ${res.failed} échec(s)` : ''}.`,
-      )
+      const done = await action()
       await load()
+      setMessage(done)
     } catch (err) {
-      setError(err instanceof HttpError ? err.message : 'Validation impossible.')
+      setError(err instanceof Error ? err.message : 'L’action n’a pas pu être enregistrée.')
     } finally {
       setSubmitting(false)
     }
   }
 
-  const showBulkBar =
-    (tab === 'ALL' || tab === 'ATTENDANCE_EVENT') && eventItems.length > 0
+  const decide = (item: ManagerInboxItem, status: LeaveDecision) =>
+    run(async () => {
+      await decideLeave(item.id, status)
+      return `Congé ${status === 'APPROVED' ? 'accepté' : 'refusé'}. L’employé est prévenu.`
+    })
+
+  const validateSelected = () =>
+    run(async () => {
+      const chosen = batchable.filter((i) => selected.has(i.id))
+      const events = chosen.filter((i) => i.type === 'ATTENDANCE_EVENT').map((i) => i.id)
+      const days = chosen.filter((i) => i.type === 'TIMESHEET_DAY')
+      let failed = 0
+      if (events.length) {
+        const res = await bulkReviewAttendanceEvents({ eventIds: events, status: 'ACCEPTED' }).catch(() => null)
+        failed += res ? res.failed : events.length
+      }
+      for (let i = 0; i < days.length; i += 4) {
+        const results = await Promise.allSettled(days.slice(i, i + 4).map(validateDay))
+        failed += results.filter((r) => r.status === 'rejected').length
+      }
+      const done = chosen.length - failed
+      return `${done} élément${done > 1 ? 's' : ''} validé${done > 1 ? 's' : ''}${
+        failed ? `, ${failed} à revoir : ouvrez la fiche pour vérifier` : ''
+      }.`
+    })
+
+  const expired = tab === 'LEAVE' || tab === 'ALL' ? (counts.expiredLeaves ?? 0) : 0
 
   return (
     <div>
@@ -233,25 +224,25 @@ export default function InboxApprovalsPanel() {
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 px-3 py-2 dark:border-border-dark mb-3">
-        {showBulkBar ? (
+        {batchable.length > 0 ? (
           <>
             <label className="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-100 dark:hover:bg-white/5">
               <input
                 type="checkbox"
-                checked={allEventsSelected}
-                onChange={toggleSelectAllEvents}
+                checked={allSelected}
+                onChange={() => setSelected(allSelected ? new Set() : new Set(batchable.map((i) => i.id)))}
                 className="size-4 rounded border-slate-300 text-primary focus:ring-primary"
-                title="Sélectionner les pointages visibles"
+                title="Sélectionner ce qui peut être validé sur cette page"
               />
               <span className="sr-only">Tout sélectionner</span>
             </label>
             <button
               type="button"
-              disabled={submitting || selectedEvents.size === 0}
-              onClick={() => void bulkAccept()}
+              disabled={submitting || selected.size === 0}
+              onClick={() => void validateSelected()}
               className={`${primaryBtnClass} py-1.5! px-3! text-xs`}
             >
-              {submitting ? 'Validation…' : `Accepter (${selectedEvents.size})`}
+              {submitting ? 'Validation…' : selected.size ? `Valider (${selected.size})` : 'Valider la sélection'}
             </button>
             <div className="mx-1 hidden h-5 w-px bg-slate-200 sm:block dark:bg-border-dark" />
           </>
@@ -316,6 +307,17 @@ export default function InboxApprovalsPanel() {
         </nav>
       </div>
 
+      {!loading && expired > 0 ? (
+        <p className="border-b border-slate-200/80 px-4 py-2.5 text-sm text-slate-600 dark:border-border-dark dark:text-slate-300">
+          {expired === 1
+            ? '1 demande de congé est restée sans réponse et sa période est passée.'
+            : `${expired} demandes de congé sont restées sans réponse et leur période est passée.`}{' '}
+          <Link href="/leaves" className="font-medium text-primary hover:underline">
+            Voir les demandes
+          </Link>
+        </p>
+      ) : null}
+
       <div role="tabpanel" className="min-h-112">
         {loading ? (
           <div className="space-y-0 divide-y divide-slate-100 dark:divide-border-dark">
@@ -343,82 +345,24 @@ export default function InboxApprovalsPanel() {
           </div>
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-border-dark">
-            {items.map((item) => {
-              const isEvent = item.type === 'ATTENDANCE_EVENT'
-              const selected = selectedEvents.has(item.id)
-              const initials = itemInitials(item)
-
-              return (
-                <li key={`${item.type}-${item.id}`}>
-                  <div
-                    className={`group flex cursor-pointer items-stretch gap-2 px-2 transition-colors sm:px-3 ${
-                      selected
-                        ? 'bg-primary/10'
-                        : 'hover:bg-slate-50 dark:hover:bg-white/4'
-                    }`}
-                    onClick={() => router.push(item.href)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        router.push(item.href)
-                      }
-                    }}
-                    role="link"
-                    tabIndex={0}
-                  >
-                    {showSelectColumn ? (
-                      <div
-                        className="flex items-center px-1"
-                        onClick={(e) => e.stopPropagation()}
-                        onKeyDown={(e) => e.stopPropagation()}
-                      >
-                        {isEvent ? (
-                          <input
-                            type="checkbox"
-                            checked={selected}
-                            onChange={() => toggleEvent(item.id)}
-                            className="size-4 rounded border-slate-300 text-primary focus:ring-primary"
-                            aria-label={`Sélectionner ${item.title}`}
-                          />
-                        ) : (
-                          <span className="inline-block size-4" aria-hidden />
-                        )}
-                      </div>
-                    ) : null}
-
-                    <div className="flex min-w-0 flex-1 items-center gap-3 py-2.5">
-                      <div
-                        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary"
-                        aria-hidden
-                      >
-                        {initials}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline gap-2">
-                          <span className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                            {itemSender(item)}
-                          </span>
-                          <span className="hidden truncate text-sm text-slate-600 sm:inline dark:text-slate-300">
-                            {item.title !== itemSender(item) ? item.title : null}
-                          </span>
-                        </div>
-                        <p className="truncate text-sm text-slate-500 dark:text-slate-400">
-                          {itemSnippet(item)}
-                        </p>
-                      </div>
-
-                      <time
-                        dateTime={item.createdAt}
-                        className="shrink-0 self-start pt-0.5 text-xs font-medium tabular-nums text-slate-500 group-hover:text-slate-700 dark:text-slate-400"
-                      >
-                        {formatInboxWhen(item.createdAt)}
-                      </time>
-                    </div>
-                  </div>
-                </li>
-              )
-            })}
+            {items.map((item) => (
+              <InboxRow
+                key={`${item.type}-${item.id}`}
+                item={item}
+                today={today}
+                overlaps={overlaps.has(item.id)}
+                busy={submitting}
+                selected={selected.has(item.id)}
+                onToggle={batchable.includes(item) ? () => toggle(item.id) : undefined}
+                onDecideLeave={(decision) => void decide(item, decision)}
+                onValidateDay={() =>
+                  void run(async () => {
+                    await validateDay(item)
+                    return 'Journée validée.'
+                  })
+                }
+              />
+            ))}
           </ul>
         )}
       </div>

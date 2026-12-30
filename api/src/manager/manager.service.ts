@@ -18,6 +18,7 @@ import { PunchWindowService } from '../attendance/punch-window.service';
 import { ReviewAttendanceEventDto } from '../attendance/dto/review-attendance-event.dto';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { isEmployeeHoliday } from '../common/utils/holiday-calendar.util';
+import { expiredLeaveWhere, pendingLeaveWhere } from '../common/utils/pending-leave.util';
 import { toEmployeeSummary } from '../common/utils/employee-summary.util';
 import {
   dateKeyInTimeZone,
@@ -614,11 +615,9 @@ export class ManagerService {
       status: TimeGateTimesheetDayStatus.REVIEW_REQUIRED,
       ...(employeeFilter ? { employee: employeeFilter } : {}),
     };
-    const leaveWhere = {
-      companyId,
-      status: LeaveApplicationStatus.OPEN,
-      ...(employeeFilter ? { employee: employeeFilter } : {}),
-    };
+    const leaveFields = this.prisma.leaveApplication.fields;
+    const leaveScope = { companyId, ...(employeeFilter ? { employee: employeeFilter } : {}) };
+    const leaveWhere = { ...leaveScope, ...pendingLeaveWhere(leaveFields) };
     const swapWhere = {
       companyId,
       status: TimeGateShiftSwapStatus.PENDING,
@@ -630,13 +629,14 @@ export class ManagerService {
       ...(employeeFilter ? { employee: employeeFilter } : {}),
     };
 
-    const [eventCount, timesheetCount, leaveCount, swapCount, claimCount] =
+    const [eventCount, timesheetCount, leaveCount, swapCount, claimCount, expiredLeaveCount] =
       await Promise.all([
         this.prisma.timeGateAttendanceEvent.count({ where: eventWhere }),
         this.prisma.timeGateTimesheetDay.count({ where: timesheetWhere }),
         this.prisma.leaveApplication.count({ where: leaveWhere }),
         this.prisma.timeGateShiftSwapRequest.count({ where: swapWhere }),
         this.prisma.timeGatePunchClaim.count({ where: claimWhere }),
+        this.prisma.leaveApplication.count({ where: { ...leaveScope, ...expiredLeaveWhere(leaveFields) } }),
       ]);
 
     const counts = {
@@ -645,6 +645,8 @@ export class ManagerService {
       leaves: leaveCount,
       shiftSwaps: swapCount,
       punchClaims: claimCount,
+      /** Sans réponse et période terminée : signalées, mais hors du total à traiter. */
+      expiredLeaves: expiredLeaveCount,
       total: eventCount + timesheetCount + leaveCount + swapCount + claimCount,
     };
 
@@ -695,7 +697,8 @@ export class ManagerService {
       want('LEAVE')
         ? this.prisma.leaveApplication.findMany({
             where: leaveWhere,
-            orderBy: { createdAt: 'desc' },
+            // Dans l'onglet Congés, le départ le plus proche d'abord.
+            orderBy: typed('LEAVE') ? [{ fromDate: 'asc' }, { createdAt: 'asc' }] : { createdAt: 'desc' },
             skip: skipFor('LEAVE'),
             take: takeFor('LEAVE'),
             include: {
@@ -757,11 +760,15 @@ export class ManagerService {
           title: unclosed ? 'Départ oublié' : 'Journée à valider',
           subtitle: `${employeeDisplayName(row.employee!)} — ${row.workDate.toISOString().slice(0, 10)}`,
           employee: toEmployeeSummary(row.employee),
-          createdAt: row.updatedAt.toISOString(),
+          // Le jour concerné : un recalcul ne doit pas faire remonter une vieille journée.
+          createdAt: row.workDate.toISOString(),
           href: `/timesheets/${row.id}`,
           meta: {
             workDate: row.workDate.toISOString().slice(0, 10),
             workedMinutes: row.workedMinutes,
+            lateMinutes: row.lateMinutes,
+            breakMinutes: row.breakMinutes,
+            overtimeMinutes: row.overtimeMinutes,
             anomalyFlags: flags,
             unclosed,
           },
@@ -778,6 +785,8 @@ export class ManagerService {
         meta: {
           fromDate: leave.fromDate?.toISOString().slice(0, 10) ?? null,
           toDate: leave.toDate?.toISOString().slice(0, 10) ?? null,
+          reason: leave.reason,
+          hasDocument: Boolean(leave.supportDocumentUrl),
         },
       })),
       ...pendingSwaps.map((swap) => ({
@@ -807,9 +816,11 @@ export class ManagerService {
           reason: claim.reason,
         },
       })),
-    ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    ];
 
+    // Un onglet typé garde l'ordre de sa requête.
     if (!typeFilter) {
+      items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       items = items.slice(skip, skip + limit);
     }
 

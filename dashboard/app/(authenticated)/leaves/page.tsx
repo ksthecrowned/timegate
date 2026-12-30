@@ -10,7 +10,7 @@ import DataTable, { Column } from '@/components/ui/DataTable'
 import PageHeader from '@/components/ui/PageHeader'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { HttpError } from '@/lib/http'
-import { deleteLeave, listLeaves } from '@/lib/timegate/leaves'
+import { deleteLeave, leaveStatusKey, listLeaves } from '@/lib/timegate/leaves'
 import type { Leave } from '@/lib/timegate/types'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -26,7 +26,7 @@ const columns: Column<Leave>[] = [
   {
     key: 'status',
     label: 'Statut',
-    render: (_, row) => <StatusBadge status={row.status.toLowerCase()} />,
+    render: (_, row) => <StatusBadge status={leaveStatusKey(row)} />,
   },
   { key: 'reason', label: 'Motif' },
 ]

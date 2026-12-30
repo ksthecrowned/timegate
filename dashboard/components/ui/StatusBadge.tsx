@@ -25,6 +25,10 @@ const cfg: Record<string, { label: string; cls: string }> = {
     label: "Annulé",
     cls: "bg-red-100 text-red-800 dark:bg-red-500/10 dark:text-red-500",
   },
+  expired: {
+    label: "Expirée",
+    cls: "bg-gray-100 text-gray-800 dark:bg-neutral-700 dark:text-neutral-300",
+  },
   approved: {
     label: "Approuvé",
     cls: "bg-teal-100 text-teal-800 dark:bg-teal-500/10 dark:text-teal-500",

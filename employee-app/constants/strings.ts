@@ -302,6 +302,7 @@ export const STRINGS = {
     pending: 'En attente',
     approved: 'Approuvé',
     rejected: 'Refusé',
+    expired: 'Sans réponse, période passée',
     noRequests: 'Aucune demande de congé',
     noRequestsHint: 'Touchez + pour en créer une.',
     differentFilter: 'Essayez un autre filtre.',

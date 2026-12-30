@@ -2,6 +2,11 @@ import { http } from '@/lib/http'
 import type { PaginatedResponse } from '@/lib/http/types'
 import type { Leave, LeaveStatus } from '@/lib/timegate/types'
 
+/** Clé de badge : une demande sans réponse dont la période est passée est « Expirée ». */
+export function leaveStatusKey(leave: Pick<Leave, 'status' | 'expired'>): string {
+  return leave.expired ? 'expired' : leave.status.toLowerCase()
+}
+
 export type LeavePayload = {
   employeeId: string
   startDate: string

@@ -3,7 +3,6 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { ConfigService } from '@nestjs/config';
 import {
   AttendanceStatus,
-  LeaveApplicationStatus,
   Prisma,
   TimeGateAttendanceEventStatus,
   TimeGateTimesheetDayStatus,
@@ -17,6 +16,7 @@ import {
   resolveOrgTimeZone,
 } from '../common/utils/punch-time.util';
 import { NotificationRecipientResolver } from '../notifications/notification-recipient.resolver';
+import { pendingLeaveWhere } from '../common/utils/pending-leave.util';
 import { PrismaService } from '../prisma/prisma.service';
 
 function formatFrDate(iso: string): string {
@@ -170,7 +170,7 @@ export class ManagerReportService {
       this.prisma.leaveApplication.count({
         where: {
           ...scope,
-          status: LeaveApplicationStatus.OPEN,
+          ...pendingLeaveWhere(this.prisma.leaveApplication.fields),
         },
       }),
     ]);

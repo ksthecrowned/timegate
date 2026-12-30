@@ -31,6 +31,7 @@ import { PayGroupsService } from '../pay-groups/pay-groups.service';
 import { FindPayrollLinesQueryDto } from '../payroll-runs/dto/find-payroll-lines-query.dto';
 import { FindPayrollRunsQueryDto } from '../payroll-runs/dto/find-payroll-runs-query.dto';
 import { PayrollRunsService } from '../payroll-runs/payroll-runs.service';
+import { isExpiredLeave, pendingLeaveWhere } from '../common/utils/pending-leave.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { SearchService } from '../search/search.service';
 import { SearchQueryDto } from '../search/dto/search-query.dto';
@@ -838,7 +839,7 @@ export class AiToolRegistry {
           type: row.leaveType.leaveTypeName,
           from: dayKey(row.fromDate),
           to: dayKey(row.toDate),
-          status: LEAVE_STATUS[row.status] ?? row.status,
+          status: isExpiredLeave(row) ? 'expiré sans réponse' : (LEAVE_STATUS[row.status] ?? row.status),
         })),
       },
       sources: [{ label: person.name, href: `/employees/${person.id}` }, { label: 'Congés', href: '/manager/leaves' }],
@@ -853,7 +854,11 @@ export class AiToolRegistry {
     const where = {
       companyId: this.requireCompanyId(user),
       ...(scoped ? { employee: scoped } : {}),
-      ...(status in LEAVE_STATUS ? { status: status as LeaveApplicationStatus } : {}),
+      ...(status === 'OPEN'
+        ? pendingLeaveWhere(this.prisma.leaveApplication.fields)
+        : status in LEAVE_STATUS
+          ? { status: status as LeaveApplicationStatus }
+          : {}),
       ...(period ? { fromDate: { lte: new Date(period.to) }, toDate: { gte: new Date(period.from) } } : {}),
     };
     const [total, rows] = await Promise.all([
@@ -875,7 +880,7 @@ export class AiToolRegistry {
           type: row.leaveType.leaveTypeName,
           from: dayKey(row.fromDate),
           to: dayKey(row.toDate),
-          status: LEAVE_STATUS[row.status] ?? row.status,
+          status: isExpiredLeave(row) ? 'expiré sans réponse' : (LEAVE_STATUS[row.status] ?? row.status),
         })),
       },
       sources: [{ label: 'Congés', href: '/manager/leaves' }],
@@ -961,10 +966,11 @@ export class AiToolRegistry {
     const rows = await this.prisma.leaveApplication.findMany({
       where: {
         companyId: this.requireCompanyId(user),
-        status: LeaveApplicationStatus.OPEN,
+        ...(args.leaveId
+          ? { id: String(args.leaveId), status: LeaveApplicationStatus.OPEN }
+          : pendingLeaveWhere(this.prisma.leaveApplication.fields)),
         employee: await this.managerScope.employeeFilter(user),
         ...(employeeId ? { employeeId } : {}),
-        ...(args.leaveId ? { id: String(args.leaveId) } : {}),
       },
       orderBy: { fromDate: 'asc' },
       include: { employee: { select: employeeSummarySelect }, leaveType: { select: { leaveTypeName: true } } },

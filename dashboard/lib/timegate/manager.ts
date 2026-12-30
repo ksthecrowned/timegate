@@ -69,6 +69,8 @@ export type ManagerInboxResponse = {
     leaves: number
     shiftSwaps: number
     punchClaims: number
+    /** Congés sans réponse dont la période est passée ; hors total. */
+    expiredLeaves?: number
     total: number
   }
   items: ManagerInboxItem[]

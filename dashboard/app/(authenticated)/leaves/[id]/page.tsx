@@ -11,7 +11,7 @@ import { SkeletonDetailCard } from '@/components/ui/Skeleton'
 import ActionButtons from '@/components/ui/ActionButtons'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { ApiErrorBanner, primaryBtnClass, secondaryBtnClass } from '@/components/timegate/ui'
-import { decideLeave, deleteLeave, getLeave, listLeaves } from '@/lib/timegate/leaves'
+import { decideLeave, deleteLeave, getLeave, leaveStatusKey, listLeaves } from '@/lib/timegate/leaves'
 import type { Leave } from '@/lib/timegate/types'
 import { formatApiDate, formatApiDateTime, toIsoDate } from '@/lib/date-utils'
 import { HttpError } from '@/lib/http'
@@ -95,7 +95,7 @@ export default function LeaveDetailPage() {
           employee={row.employee}
           employeeId={row.employeeId}
           subtitle={row.leaveType?.leaveTypeName ?? row.type ?? 'Congé'}
-          badge={<StatusBadge status={row.status.toLowerCase()} />}
+          badge={<StatusBadge status={leaveStatusKey(row)} />}
           facts={[
             { label: 'Du', value: formatApiDate(row.startDate) },
             { label: 'Au', value: formatApiDate(row.endDate) },
@@ -115,13 +115,19 @@ export default function LeaveDetailPage() {
             Demande créée le {formatApiDateTime(row.createdAt)}
           </p>
           {decided ? <p className="mt-3 text-sm font-medium text-primary dark:text-accent">{decided}</p> : null}
+          {row.expired ? (
+            <p className="mt-3 text-sm text-slate-700 dark:text-slate-200">
+              La période est passée sans réponse. Acceptez la demande seulement si le congé a bien été pris : les
+              jours seront alors comptés comme congé.
+            </p>
+          ) : null}
           {row.status === 'PENDING' ? (
             <div className="mt-4 flex flex-wrap gap-2 sm:justify-end">
               <button type="button" disabled={deciding} className={secondaryBtnClass} onClick={() => void decide('REJECTED')}>
                 Refuser
               </button>
               <button type="button" disabled={deciding} className={primaryBtnClass} onClick={() => void decide('APPROVED')}>
-                Accepter
+                {row.expired ? 'Régulariser' : 'Accepter'}
               </button>
             </div>
           ) : null}
@@ -136,7 +142,7 @@ export default function LeaveDetailPage() {
           render={(leave) => ({
             title: leave.leaveType?.leaveTypeName ?? leave.type ?? 'Congé',
             detail: `${formatApiDate(leave.startDate)} → ${formatApiDate(leave.endDate)}`,
-            badge: <StatusBadge status={leave.status.toLowerCase()} />,
+            badge: <StatusBadge status={leaveStatusKey(leave)} />,
           })}
         />
         </>

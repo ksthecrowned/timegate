@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { JwtUser } from '../common/decorators/current-user.decorator';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { generateDocId } from '../common/utils/doc-id.util';
+import { isExpiredLeave, pendingLeaveWhere } from '../common/utils/pending-leave.util';
 import { employeeSummarySelect, toEmployeeSummary } from '../common/utils/employee-summary.util';
 import { AttendanceDaysService } from '../attendance/attendance-days.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -120,7 +121,11 @@ export class LeavesService {
       ...(companyId ? { companyId } : {}),
       ...(scopedEmployee ? { employee: scopedEmployee } : {}),
       ...(query.employeeId ? { employeeId: query.employeeId } : {}),
-      ...(query.status ? { status: this.toApplicationStatus(query.status) } : {}),
+      ...(query.status === LegacyLeaveStatus.PENDING
+        ? pendingLeaveWhere(this.prisma.leaveApplication.fields)
+        : query.status
+          ? { status: this.toApplicationStatus(query.status) }
+          : {}),
       ...(query.from || query.to
         ? {
             AND: [
@@ -418,6 +423,8 @@ export class LeavesService {
       reason: row.reason,
       supportDocumentUrl: row.supportDocumentUrl,
       status: this.toLegacyStatus(row.status),
+      /** Sans réponse et période terminée : « Expirée » à l'écran, mais encore régularisable. */
+      expired: isExpiredLeave(row),
       type: row.leaveType.leaveTypeName,
       leaveTypeId: row.leaveTypeId,
       createdAt: row.createdAt.toISOString(),
