@@ -212,6 +212,13 @@ export default function InboxApprovalsPanel() {
       }.`
     })
 
+  // Seuls les types en attente ont un onglet ; avec un seul type, « Tout » suffit.
+  const waitingTabs = TABS.filter((t) => t.key !== 'ALL' && Number(counts[t.countKey] ?? 0) > 0)
+  const visibleTabs =
+    tab === 'ALL' && waitingTabs.length < 2
+      ? []
+      : TABS.filter((t) => t.key === 'ALL' || t.key === tab || waitingTabs.includes(t))
+
   const expired = tab === 'LEAVE' || tab === 'ALL' ? (counts.expiredLeaves ?? 0) : 0
 
   return (
@@ -236,14 +243,16 @@ export default function InboxApprovalsPanel() {
               />
               <span className="sr-only">Tout sélectionner</span>
             </label>
-            <button
-              type="button"
-              disabled={submitting || selected.size === 0}
-              onClick={() => void validateSelected()}
-              className={`${primaryBtnClass} py-1.5! px-3! text-xs`}
-            >
-              {submitting ? 'Validation…' : selected.size ? `Valider (${selected.size})` : 'Valider la sélection'}
-            </button>
+            {selected.size > 0 ? (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void validateSelected()}
+                className={`${primaryBtnClass} py-1.5! px-3! text-xs`}
+              >
+                {submitting ? 'Validation…' : `Valider (${selected.size})`}
+              </button>
+            ) : null}
             <div className="mx-1 hidden h-5 w-px bg-slate-200 sm:block dark:bg-border-dark" />
           </>
         ) : null}
@@ -272,42 +281,44 @@ export default function InboxApprovalsPanel() {
         </button>
       </div>
 
-      <div className="overflow-x-auto border-b border-slate-200/80 dark:border-border-dark">
-        <nav className="flex min-w-max gap-0 px-1" role="tablist" aria-label="Types d’approbation">
-          {TABS.map((t) => {
-            const count = Number(counts[t.countKey] ?? 0)
-            const active = tab === t.key
-            return (
-              <button
-                key={t.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => changeTab(t.key)}
-                className={`relative inline-flex items-center gap-2 border-b-2 px-4 py-3 pt-0 text-sm font-medium transition-colors ${
-                  active
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100'
-                }`}
-              >
-                <i className={`fa-solid ${t.icon} text-xs opacity-70`} aria-hidden />
-                {t.label}
-                {count > 0 ? (
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
-                      active
-                        ? 'bg-primary/15 text-primary'
-                        : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'
-                    }`}
-                  >
-                    {count}
-                  </span>
+      {visibleTabs.length > 0 ? (
+        <div className="overflow-x-auto border-b border-slate-200/80 dark:border-border-dark">
+          <nav className="flex min-w-max gap-0 px-1" role="tablist" aria-label="Types d’approbation">
+            {visibleTabs.map((t) => {
+              const count = Number(counts[t.countKey] ?? 0)
+              const active = tab === t.key
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => changeTab(t.key)}
+                  className={`relative inline-flex items-center gap-2 border-b-2 px-4 py-3 pt-0 text-sm font-medium transition-colors ${
+                    active
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100'
+                  }`}
+                >
+                  <i className={`fa-solid ${t.icon} text-xs opacity-70`} aria-hidden />
+                  {t.label}
+                  {count > 0 ? (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                        active
+                          ? 'bg-primary/15 text-primary'
+                          : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'
+                      }`}
+                    >
+                      {count}
+                    </span>
                 ) : null}
               </button>
             )
           })}
         </nav>
       </div>
+      ) : null}
 
       {!loading && expired > 0 ? (
         <p className="border-b border-slate-200/80 px-4 py-2.5 text-sm text-slate-600 dark:border-border-dark dark:text-slate-300">

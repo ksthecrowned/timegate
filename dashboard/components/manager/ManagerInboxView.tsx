@@ -1,8 +1,8 @@
 'use client'
 
 import InboxApprovalsPanel from '@/components/manager/InboxApprovalsPanel'
-import InboxHistoryPanel from '@/components/manager/InboxHistoryPanel'
 import InboxMessagesPanel from '@/components/manager/InboxMessagesPanel'
+import ResolvedClaimsPanel from '@/components/manager/ResolvedClaimsPanel'
 import { isModuleEnabled } from '@/lib/modules'
 import PageHeader from '@/components/ui/PageHeader'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -12,7 +12,7 @@ type InboxView = 'approvals' | 'history' | 'messages'
 
 const VIEWS: Array<{ key: InboxView; label: string; icon: string }> = [
   { key: 'approvals', label: 'À traiter', icon: 'fa-inbox' },
-  { key: 'history', label: 'Historique', icon: 'fa-clock-rotate-left' },
+  { key: 'history', label: 'Réclamations traitées', icon: 'fa-clock-rotate-left' },
   ...(isModuleEnabled('messages')
     ? [{ key: 'messages' as const, label: 'Messagerie', icon: 'fa-comments' }]
     : []),
@@ -81,7 +81,7 @@ export default function ManagerInboxView() {
         {view === 'approvals' ? (
           <InboxApprovalsPanel />
         ) : view === 'history' ? (
-          <InboxHistoryPanel />
+          <ResolvedClaimsPanel />
         ) : (
           <InboxMessagesPanel />
         )}

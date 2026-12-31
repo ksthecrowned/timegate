@@ -6,17 +6,13 @@ import Link from 'next/link'
 import DataTable, { Column } from '@/components/ui/DataTable'
 import { HttpError } from '@/lib/http'
 import { formatApiDate, formatApiDateTime } from '@/lib/date-utils'
-import {
-  listAnomalies,
-  parseAnomalyRef,
-  type AnomalyItem,
-} from '@/lib/timegate/anomalies'
+import { listAnomalies, type AnomalyItem } from '@/lib/timegate/anomalies'
 import { employeeDisplayName } from '@/lib/timegate/employee-display'
 
 const columns: Column<AnomalyItem>[] = [
   {
     key: 'createdAt',
-    label: 'Créée',
+    label: 'Demandée le',
     sortable: true,
     render: (v) => formatApiDateTime(v == null ? null : String(v)),
   },
@@ -36,22 +32,10 @@ const columns: Column<AnomalyItem>[] = [
     label: 'Jour',
     render: (v) => (v ? formatApiDate(String(v)) : '—'),
   },
-  {
-    key: 'kind',
-    label: 'Source',
-    render: (v) => {
-      const labels: Record<string, string> = {
-        ATTENDANCE_EVENT: 'Pointage',
-        PUNCH_CLAIM: 'Réclamation',
-        TIMESHEET_DAY: 'Feuille de temps',
-      }
-      return labels[String(v)] ?? String(v)
-    },
-  },
 ]
 
-/** Décisions déjà prises sur les pointages, réclamations et feuilles de temps. */
-export default function InboxHistoryPanel() {
+/** Réclamations acceptées ou refusées : aucun autre écran ne les liste. */
+export default function ResolvedClaimsPanel() {
   const [data, setData] = useState<AnomalyItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -60,7 +44,7 @@ export default function InboxHistoryPanel() {
     setLoading(true)
     setError('')
     try {
-      const res = await fetchAllPages(listAnomalies, { status: 'RESOLVED' })
+      const res = await fetchAllPages(listAnomalies, { status: 'RESOLVED', kind: 'PUNCH_CLAIM' })
       setData(res.data)
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erreur de chargement')
@@ -86,20 +70,14 @@ export default function InboxHistoryPanel() {
         loading={loading}
         data={data}
         columns={columns}
-        entityLabel="décisions"
-        tableId="hs-anomalies-table"
-        emptyMessage="Aucune décision récente."
-        actions={(row) => {
-          const { kind, id } = parseAnomalyRef(row.ref)
-          return (
-            <Link
-              href={`/anomalies/${kind}/${id}`}
-              className="text-sm text-primary hover:underline"
-            >
-              Voir
-            </Link>
-          )
-        }}
+        entityLabel="réclamations"
+        tableId="hs-resolved-claims-table"
+        emptyMessage="Aucune réclamation traitée."
+        actions={(row) => (
+          <Link href={row.href} className="text-sm text-primary hover:underline">
+            Voir
+          </Link>
+        )}
       />
     </div>
   )

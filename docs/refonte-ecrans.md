@@ -17,7 +17,7 @@ Objectif : moins d'écrans, et des écrans qui disent quoi faire. Le menu est pa
 | Menu | Réunit |
 |---|---|
 | Aujourd'hui (`/`) | Tableau de bord, Centre de contrôle, Équipe du jour |
-| À traiter (`/manager/inbox`) | Boîte de réception, Anomalies (onglet « Historique » pour les décisions prises) |
+| À traiter (`/manager/inbox`) | Boîte de réception, Anomalies. Seulement ce qui attend une décision, plus un onglet « Réclamations traitées » ; le reste se consulte dans Présence et Congés |
 | Présence | Journées (registre et feuilles de temps en un tableau), Pointages, Reconnaissances |
 | Justificatifs | Absences, Retards. Seuls ceux à justifier s'affichent, une case montre le reste |
 | Planning | Planning, Affectations, Horaires, Jours fériés |

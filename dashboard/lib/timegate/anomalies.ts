@@ -43,8 +43,3 @@ export function resolveAnomaly(
 ): Promise<unknown> {
   return http.post(`/anomalies/${kind}/${id}/resolve`, body)
 }
-
-export function parseAnomalyRef(ref: string): { kind: string; id: string } {
-  const [kind, ...rest] = ref.split(':')
-  return { kind, id: rest.join(':') }
-}

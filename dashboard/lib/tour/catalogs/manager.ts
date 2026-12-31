@@ -31,7 +31,7 @@ export const managerTourSteps: TourStep[] = [
     element: '[data-tour="manager-inbox"]',
     title: 'Validez sans perdre le fil',
     description:
-      '« À traiter » réunit pointages à vérifier, congés et réclamations. L’onglet « Historique » garde les décisions déjà prises.',
+      '« À traiter » réunit pointages à vérifier, congés et réclamations. L’onglet « Réclamations traitées » garde les réponses déjà données.',
     side: 'bottom',
     align: 'start',
   },
