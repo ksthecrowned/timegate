@@ -27,6 +27,13 @@ describe('paidWeightForDay', () => {
     expect(paidWeightForDay(null, true)).toBe(1);
   });
 
+  test('congé sans solde : rien sauf le temps travaillé', () => {
+    expect(paidWeightForDay(AttendanceStatus.ON_LEAVE, false, true)).toBe(0);
+    expect(paidWeightForDay(AttendanceStatus.ABSENT, false, true)).toBe(0);
+    expect(paidWeightForDay(null, false, true)).toBe(0);
+    expect(paidWeightForDay(AttendanceStatus.HALF_DAY, false, true)).toBe(0.5);
+  });
+
   test('keeps half-day weight when not on leave', () => {
     expect(paidWeightForDay(AttendanceStatus.HALF_DAY, false)).toBe(0.5);
   });

@@ -400,6 +400,69 @@ await group('Préparation de la paie', async () => {
   await db.timeGatePayrollRun.deleteMany({ where: { companyId: company.id, year: 2026, month: { in: [10, 11] } } })
 })
 
+await group('Paie : sans solde, départ, avances', async () => {
+  const payroll = app.get(PayrollRunsService)
+  const office = await shift('08:00', '17:00', '12:00', '13:00', 60)
+  await db.shiftTypeWeekDay.deleteMany({ where: { shiftTypeId: office.id, day: { in: ['SATURDAY', 'SUNDAY'] as never } } })
+  const designation = await db.designation.create({ data: { id: `T-DES-${uid()}`, designationName: `Agent ${uid()}`, companyId: company.id } })
+  const contract = await db.employmentType.create({ data: { id: `T-ET-${uid()}`, employeeTypeName: `CDI ${uid()}`, companyId: company.id } })
+  await db.compensationGrid.create({ data: { id: `T-GRD-${uid()}`, companyId: company.id, designationId: designation.id, employmentTypeId: contract.id, baseSalary: 210000, effectiveFrom: new Date('2026-01-01') } })
+  // Novembre 2026 : 21 jours prévus, donc 10 000 par jour.
+  const hire = async (days: string[]) => {
+    const e = await person(office.id)
+    await db.employee.update({ where: { id: e.id }, data: { designationId: designation.id, employmentTypeId: contract.id } })
+    for (const d of days) await db.attendance.create({ data: { id: `T-ATT-${uid()}`, companyId: company.id, employeeId: e.id, attendanceDate: new Date(d), status: 'PRESENT' } as never })
+    return e.id
+  }
+  const leave = async (employeeId: string, isLwp: boolean) => {
+    const type = await db.leaveType.create({ data: { id: `T-LT-${uid()}`, leaveTypeName: `T ${uid()}`, companyId: company.id, isLwp } as never })
+    const [fromDate, toDate] = [new Date('2026-11-05'), new Date('2026-11-06')]
+    await db.leaveApplication.create({ data: { id: `T-LV-${uid()}`, employeeId, companyId: company.id, leaveTypeId: type.id, fromDate, toDate, status: 'APPROVED' } })
+    for (const attendanceDate of [fromDate, toDate]) await db.attendance.create({ data: { id: `T-ATT-${uid()}`, companyId: company.id, employeeId, attendanceDate, status: 'ON_LEAVE' } as never })
+  }
+  const advance = (employeeId: string, amount: number, paidAt: string) =>
+    db.salaryAdvance.create({ data: { id: `T-ADV-${uid()}`, companyId: company.id, employeeId, amount, status: 'DISBURSED', paidAt: new Date(paidAt) } })
+  const statusOf = async (id: string) => (await db.salaryAdvance.findUniqueOrThrow({ where: { id } })).status
+
+  const three = ['2026-11-02', '2026-11-03', '2026-11-04']
+  const unpaid = await hire(three)
+  await leave(unpaid, true)
+  const paid = await hire(three)
+  await leave(paid, false)
+  const gone = await hire(three)
+  await db.employee.update({ where: { id: gone }, data: { status: 'LEFT' } })
+  const goneBefore = await hire([])
+  await db.employee.update({ where: { id: goneBefore }, data: { status: 'LEFT' } })
+  const borrower = await hire(three)
+  const covered = await advance(borrower, 20000, '2026-11-10T10:00:00Z')
+  const tooBig = await advance(borrower, 25000, '2026-11-12T10:00:00Z')
+  const lastEvening = await advance(paid, 1000, '2026-11-30T22:30:00Z') // 23 h 30 à Brazzaville
+  const later = await advance(paid, 1000, '2026-11-30T23:30:00Z') // déjà le 1er décembre
+
+  const clean = () => db.timeGatePayrollRun.deleteMany({ where: { companyId: company.id, year: 2026, month: 11 } })
+  await clean()
+  try {
+    const { id } = await payroll.create({ year: 2026, month: 11 } as never, user)
+    const net = async (employeeId: string) => (await payroll.findLines(id, user)).find((l) => l.employeeId === employeeId)?.netSalary ?? null
+    check('Congé sans solde : non payé', await net(unpaid), 30000)
+    check('Congé payé : payé ; avance du mois seule retenue', await net(paid), 49000)
+    check('Employé parti en cours de mois : ses jours faits sont payés', await net(gone), 30000)
+    check('Employé parti avant le mois : absent de la paie', await net(goneBefore), null)
+    check('Avance versée le dernier soir retenue, celle du lendemain reportée', [await statusOf(lastEvening.id), await statusOf(later.id)], ['DEDUCTED', 'DISBURSED'])
+    check('Avance trop grosse : reportée, pas de total négatif', [await net(borrower), await statusOf(covered.id), await statusOf(tooBig.id)], [10000, 'DEDUCTED', 'DISBURSED'])
+    await payroll.regenerate(id, user)
+    check('Recalculer ne retient pas l’avance deux fois', await net(borrower), 10000)
+
+    const item = await db.payrollVariableItem.create({ data: { id: `T-PVI-${uid()}`, companyId: company.id, employeeId: gone, payrollRunId: id, label: 'Casse', kind: 'DEDUCTION', amount: 40000 } as never })
+    const lock = () => payroll.lock(id, user).then((run) => run.status, (error: Error) => error.message.startsWith('Total négatif') ? 'refusé' : error.message)
+    check('Total négatif : verrouillage refusé, brouillon intact', [await lock(), (await payroll.findOne(id, user)).status], ['refusé', 'DRAFT'])
+    await db.payrollVariableItem.delete({ where: { id: item.id } })
+    check('Retenue enlevée : la paie se verrouille', await lock(), 'LOCKED')
+  } finally {
+    await clean()
+  }
+})
+
 await group('Liste de démarrage', async () => {
   const fresh = await db.company.create({ data: { id: `T-CO-${uid()}`, name: `Nouveau ${uid()}`, abbr: uid().slice(0, 6).toUpperCase() } as never })
   const boss = { ...(user as object), companyId: fresh.id } as never

@@ -32,6 +32,7 @@ import { FindPayrollRunsQueryDto } from './dto/find-payroll-runs-query.dto';
 import { MarkLinesPaidDto } from './dto/mark-lines-paid.dto';
 import { resolveEmployeePayDay, resolvePayDueDate } from './payroll-due-date.util';
 import { computeProrataPay, sumPaidWorkDays, WORKING_DAYS_PER_MONTH_FALLBACK } from './payroll-prorata.util';
+import { allocateAdvances } from './payroll-advances.util';
 import { PayrollRunTotals, sumPayrollLineTotals } from './payroll-run-totals.util';
 import {
   computeExtraHours,
@@ -42,10 +43,12 @@ import {
 } from './payroll-extra-hours.util';
 import { HolidayCalendarService } from '../holidays/holiday-calendar.service';
 import { isEmployeeHoliday } from '../common/utils/holiday-calendar.util';
+import { dateKeyInTimeZone, resolveOrgTimeZone } from '../common/utils/punch-time.util';
 import { buildXlsx, XlsxCell } from '../common/utils/xlsx.util';
 import { PunchWindowService } from '../attendance/punch-window.service';
 
-const RULE_VERSION = 'v4';
+const RULE_VERSION = 'v5';
+const ADVANCE_LABEL = 'Avance sur salaire';
 
 /** Ce que `generateLines` fige dans chaque ligne et que l'export relit. */
 type LineExplain = {
@@ -57,7 +60,9 @@ type LineExplain = {
   unjustifiedAbsences?: number;
   justifiedAbsences?: number;
   leaveDays?: number;
+  unpaidLeaveDays?: number;
   advancesTotal?: number;
+  deferredAdvancesTotal?: number;
   extraHours?: ReturnType<typeof computeExtraHours>;
   rules?: ExtraHoursRules;
   missingRates?: string[];
@@ -289,6 +294,7 @@ export class PayrollRunsService {
         // Regenerate lines to incorporate variable items added after initial creation
         await tx.timeGatePayrollLine.deleteMany({ where: { payrollRunId: id } });
         await this.generateLines(id, run.companyId, run.year, run.month, tx);
+        await this.assertNoNegativeLine(id, tx);
 
         return tx.timeGatePayrollRun.findUniqueOrThrow({
           where: { id },
@@ -299,6 +305,20 @@ export class PayrollRunsService {
     );
 
     return this.toRunShape(updated);
+  }
+
+  /** Un total négatif ne peut pas être payé : il se corrige en brouillon. */
+  private async assertNoNegativeLine(payrollRunId: string, tx: Prisma.TransactionClient) {
+    const negative = await tx.timeGatePayrollLine.findMany({
+      where: { payrollRunId, netSalary: { lt: 0 } },
+      select: { employee: { select: { employeeName: true } } },
+    });
+    if (!negative.length) return;
+    const names = negative.slice(0, 5).map((line) => line.employee.employeeName).join(', ');
+    const others = negative.length > 5 ? ` et ${negative.length - 5} autre(s)` : '';
+    throw new BadRequestException(
+      `Total négatif pour ${names}${others}. Réduisez les retenues du mois avant de verrouiller.`,
+    );
   }
 
   /** Recompute lines with current attendance / leave / timesheet data. */
@@ -322,6 +342,7 @@ export class PayrollRunsService {
         });
         await tx.timeGatePayrollLine.deleteMany({ where: { payrollRunId: id } });
         await this.generateLines(id, run.companyId, run.year, run.month, tx);
+        if (unpaidOnly) await this.assertNoNegativeLine(id, tx);
         return tx.timeGatePayrollRun.findUniqueOrThrow({
           where: { id },
           include: { _count: { select: { lines: true } } },
@@ -452,6 +473,7 @@ export class PayrollRunsService {
       ['Jours prévus', 10, (_, x) => x.scheduledWorkDays],
       ['Jours payés', 10, (_, x) => x.paidWorkDays],
       ['Congés (jours)', 10, (_, x) => x.leaveDays],
+      ['Dont congés sans solde (jours)', 12, (_, x) => x.unpaidLeaveDays],
       ['Absences justifiées (jours)', 12, (_, x) => x.justifiedAbsences],
       ['Absences non justifiées (jours)', 12, (_, x) => x.unjustifiedAbsences],
       ['Retards à retenir (min)', 11, (_, x) => x.lateMinutes],
@@ -475,6 +497,7 @@ export class PayrollRunsService {
         (l, x) => roundMoney(l.variableDeductionsTotal - (x.advancesTotal ?? 0)),
       ],
       ['Avances', 13, (_, x) => x.advancesTotal],
+      ['Avances reportées, non retenues', 14, (_, x) => x.deferredAdvancesTotal],
       ['Total avant cotisations et impôt', 16, (l) => l.netSalary],
     ];
     const explain = (line: (typeof lines)[number]) => (line.explainJson ?? {}) as LineExplain;
@@ -538,14 +561,32 @@ export class PayrollRunsService {
     const employees = await tx.employee.findMany({
       where: {
         companyId,
-        status: EmployeeStatus.ACTIVE,
-        OR: [
-          { employmentTypeId: null },
-          { employmentType: { includeInPayroll: true } },
+        AND: [
+          { OR: [{ employmentTypeId: null }, { employmentType: { includeInPayroll: true } }] },
+          {
+            // Parti ou suspendu en cours de mois : les jours déjà faits restent dus.
+            OR: [
+              { status: EmployeeStatus.ACTIVE },
+              {
+                attendances: {
+                  some: {
+                    attendanceDate: { gte: from, lte: to },
+                    status: { not: AttendanceStatus.ABSENT },
+                  },
+                },
+              },
+              {
+                timeGateTimesheetDays: {
+                  some: { workDate: { gte: from, lte: to }, workedMinutes: { gt: 0 } },
+                },
+              },
+            ],
+          },
         ],
       },
       select: {
         id: true,
+        status: true,
         designationId: true,
         employmentTypeId: true,
         payDueDayOverride: true,
@@ -629,32 +670,18 @@ export class PayrollRunsService {
       },
       orderBy: { paidAt: 'asc' },
     });
-    const now = new Date();
+    // Une avance versée après la fin du mois préparé attend la paie suivante.
+    const company = await tx.company.findUnique({ where: { id: companyId }, select: { timeZone: true } });
+    const timeZone = resolveOrgTimeZone(company?.timeZone);
+    const toKey = to.toISOString().slice(0, 10);
+    const advancesByEmployee = new Map<string, { id: string; amount: number; notes: string | null }[]>();
     for (const advance of disbursedAdvances) {
-      const variableId = generateDocId('PVITEM');
-      await tx.payrollVariableItem.create({
-        data: {
-          id: variableId,
-          companyId,
-          employeeId: advance.employeeId,
-          payrollRunId,
-          label: 'Avance sur salaire',
-          kind: CompensationItemKind.DEDUCTION,
-          amount: advance.amount,
-          source: PayrollVariableSource.SALARY_ADVANCE,
-          notes: advance.notes,
-        },
-      });
-      await tx.salaryAdvance.update({
-        where: { id: advance.id },
-        data: {
-          status: SalaryAdvanceStatus.DEDUCTED,
-          deductedAt: now,
-          payrollRunId,
-          payrollVariableItemId: variableId,
-        },
-      });
+      if (advance.paidAt && dateKeyInTimeZone(advance.paidAt, timeZone) > toKey) continue;
+      const list = advancesByEmployee.get(advance.employeeId) ?? [];
+      list.push({ id: advance.id, amount: fromDecimal(advance.amount), notes: advance.notes });
+      advancesByEmployee.set(advance.employeeId, list);
     }
+    const retainedAdvances: { id: string; employeeId: string; amount: number; notes: string | null }[] = [];
 
     const [timesheets, absences, approvedLeaves, variableItems, attendances] =
       await Promise.all([
@@ -688,7 +715,12 @@ export class PayrollRunsService {
           fromDate: { lte: to },
           toDate: { gte: from },
         },
-        select: { employeeId: true, fromDate: true, toDate: true },
+        select: {
+          employeeId: true,
+          fromDate: true,
+          toDate: true,
+          leaveType: { select: { isLwp: true } },
+        },
       }),
       tx.payrollVariableItem.findMany({
         where: { payrollRunId, companyId },
@@ -728,11 +760,13 @@ export class PayrollRunsService {
     }
 
     const leaveDaysByEmployee = new Map<string, Set<string>>();
+    const unpaidLeaveDaysByEmployee = new Map<string, Set<string>>();
     for (const leave of approvedLeaves) {
       if (!leave.fromDate || !leave.toDate) continue;
       const start = leave.fromDate < from ? from : leave.fromDate;
       const end = leave.toDate > to ? to : leave.toDate;
-      const set = leaveDaysByEmployee.get(leave.employeeId) ?? new Set<string>();
+      const byEmployee = leave.leaveType.isLwp ? unpaidLeaveDaysByEmployee : leaveDaysByEmployee;
+      const set = byEmployee.get(leave.employeeId) ?? new Set<string>();
       for (
         let cursor = new Date(
           Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()),
@@ -744,7 +778,7 @@ export class PayrollRunsService {
       ) {
         set.add(dateKey(cursor));
       }
-      leaveDaysByEmployee.set(leave.employeeId, set);
+      byEmployee.set(leave.employeeId, set);
     }
 
     const timesheetsByEmployee = new Map<string, typeof timesheets>();
@@ -806,16 +840,15 @@ export class PayrollRunsService {
         contractualFixedDeductions = roundMoney(contractualFixedDeductions);
 
         // 3. Variable items for this run (not prorated — already period-specific)
-        const vars = variableByEmployee.get(employee.id) ?? [];
+        const manualVars = variableByEmployee.get(employee.id) ?? [];
         let variableAllowancesTotal = 0;
         let variableDeductionsTotal = 0;
-        for (const v of vars) {
+        for (const v of manualVars) {
           const amt = fromDecimal(v.amount);
           if (v.kind === 'ALLOWANCE') variableAllowancesTotal += amt;
           else variableDeductionsTotal += amt;
         }
         variableAllowancesTotal = roundMoney(variableAllowancesTotal);
-        variableDeductionsTotal = roundMoney(variableDeductionsTotal);
 
         // 4. Timesheet penalties / OT (hourly rate from contractual base)
         const sheets = timesheetsByEmployee.get(employee.id) ?? [];
@@ -846,12 +879,23 @@ export class PayrollRunsService {
 
         const leaveCoveredDateKeys = new Set<string>();
         for (const key of leaveDaysByEmployee.get(employee.id) ?? []) {
+          // Employé parti : seuls les congés déjà inscrits dans ses présences comptent, pas ceux prévus après.
+          if (employee.status !== EmployeeStatus.ACTIVE && !attendanceByDate.has(key)) continue;
           if (scheduledSet.has(key)) leaveCoveredDateKeys.add(key);
         }
+        const unpaidLeaveDateKeys = new Set(
+          [...(unpaidLeaveDaysByEmployee.get(employee.id) ?? [])].filter(
+            (key) =>
+              scheduledSet.has(key) &&
+              !leaveCoveredDateKeys.has(key) &&
+              (employee.status === EmployeeStatus.ACTIVE || attendanceByDate.has(key)),
+          ),
+        );
 
         const paidWorkDays = sumPaidWorkDays({
           attendanceByDate,
           leaveCoveredDateKeys,
+          unpaidLeaveDateKeys,
         });
 
         const payMode = employee.employmentType?.payMode ?? EmploymentPayMode.MONTHLY;
@@ -911,11 +955,6 @@ export class PayrollRunsService {
         );
         const overtimeAmount = extraHours.total;
         const overtimeMinutes = extraHours.minutes.overtimeFirst + extraHours.minutes.overtimeNext;
-        const advancesTotal = roundMoney(
-          vars
-            .filter((v) => v.source === PayrollVariableSource.SALARY_ADVANCE)
-            .reduce((sum, v) => sum + fromDecimal(v.amount), 0),
-        );
         const lateMinutesPenalty = useFlatPay
           ? 0
           : roundMoney((lateMinutes / 60) * rate);
@@ -926,8 +965,17 @@ export class PayrollRunsService {
 
         // 5. Totals
         const bonusAmount = roundMoney(fixedAllowancesTotal + variableAllowancesTotal);
-        const totalDeductions = roundMoney(fixedDeductionsTotal + variableDeductionsTotal);
         const gross = roundMoney(baseSalary + bonusAmount + overtimeAmount);
+        const { retained, deferred } = allocateAdvances(
+          advancesByEmployee.get(employee.id) ?? [],
+          roundMoney(gross - penaltyAmount - fixedDeductionsTotal - variableDeductionsTotal),
+        );
+        retainedAdvances.push(...retained.map((a) => ({ ...a, employeeId: employee.id })));
+        const sumAmounts = (rows: { amount: number }[]) =>
+          roundMoney(rows.reduce((sum, row) => sum + row.amount, 0));
+        const advancesTotal = sumAmounts(retained);
+        variableDeductionsTotal = roundMoney(variableDeductionsTotal + advancesTotal);
+        const totalDeductions = roundMoney(fixedDeductionsTotal + variableDeductionsTotal);
         const netSalary = roundMoney(gross - penaltyAmount - totalDeductions);
 
         // 6. Pay due date from pay group / employee override
@@ -972,8 +1020,11 @@ export class PayrollRunsService {
             missingRates: missingRates(rules),
             unjustifiedAbsences,
             justifiedAbsences: absenceCount?.justified ?? 0,
-            leaveDays: leaveCoveredDateKeys.size,
+            leaveDays: leaveCoveredDateKeys.size + unpaidLeaveDateKeys.size,
+            unpaidLeaveDays: unpaidLeaveDateKeys.size,
             advancesTotal,
+            deferredAdvancesTotal: sumAmounts(deferred),
+            inactiveEmployee: employee.status !== EmployeeStatus.ACTIVE,
             scheduledWorkDays,
             workDaysDivisor,
             dailyRate: roundMoney(dailyRate),
@@ -985,15 +1036,49 @@ export class PayrollRunsService {
               kind: i.kind,
               amount: fromDecimal(i.amount),
             })),
-            variableItems: vars.map((v) => ({
-              label: v.label,
-              kind: v.kind,
-              amount: fromDecimal(v.amount),
-            })),
+            variableItems: [
+              ...manualVars.map((v) => ({
+                label: v.label,
+                kind: v.kind,
+                amount: fromDecimal(v.amount),
+              })),
+              ...retained.map((a) => ({
+                label: ADVANCE_LABEL,
+                kind: CompensationItemKind.DEDUCTION,
+                amount: a.amount,
+              })),
+            ],
           },
         };
       }),
     );
+
+    const now = new Date();
+    for (const advance of retainedAdvances) {
+      const variableId = generateDocId('PVITEM');
+      await tx.payrollVariableItem.create({
+        data: {
+          id: variableId,
+          companyId,
+          employeeId: advance.employeeId,
+          payrollRunId,
+          label: ADVANCE_LABEL,
+          kind: CompensationItemKind.DEDUCTION,
+          amount: toDecimal(advance.amount),
+          source: PayrollVariableSource.SALARY_ADVANCE,
+          notes: advance.notes,
+        },
+      });
+      await tx.salaryAdvance.update({
+        where: { id: advance.id },
+        data: {
+          status: SalaryAdvanceStatus.DEDUCTED,
+          deductedAt: now,
+          payrollRunId,
+          payrollVariableItemId: variableId,
+        },
+      });
+    }
 
     // createMany + denormalized totals must stay on the same transaction client
     // so a crash between the two cannot leave lines without matching run totals.

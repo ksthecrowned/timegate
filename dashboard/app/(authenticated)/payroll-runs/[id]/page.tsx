@@ -49,6 +49,8 @@ function payrollStatusBadge(status: string) {
   return <StatusBadge status={map[status] ?? status} />
 }
 
+type LineFlags = { deferredAdvancesTotal?: number; inactiveEmployee?: boolean }
+
 export default function PayrollRunDetailPage() {
   const params = useParams<{ id: string }>()
   const id = params.id
@@ -195,6 +197,20 @@ export default function PayrollRunDetailPage() {
     return [...names]
   }, [lines])
 
+  // Lignes à regarder avant de verrouiller.
+  const toCheck = useMemo(() => {
+    const names = (test: (line: (typeof lines)[number], explain: LineFlags) => boolean) =>
+      lines
+        .filter((line) => test(line, (line.explainJson ?? {}) as LineFlags))
+        .map((line) => `${line.employee?.firstName ?? ''} ${line.employee?.lastName ?? ''}`.trim() || line.employeeId)
+        .join(', ')
+    return [
+      { title: 'Total négatif', names: names((line) => line.netSalary < 0), help: 'Réduisez les retenues du mois : la paie ne peut pas être verrouillée ainsi.' },
+      { title: 'Avance reportée', names: names((_, x) => (x.deferredAdvancesTotal ?? 0) > 0), help: 'Le salaire du mois ne couvre pas l’avance. Elle reste due et sera proposée le mois suivant.' },
+      { title: 'Employé parti ou suspendu', names: names((_, x) => Boolean(x.inactiveEmployee)), help: 'Seuls ses jours enregistrés sont payés. Un forfait, lui, est compté en entier : vérifiez le montant.' },
+    ].filter((item) => item.names)
+  }, [lines])
+
   const periodLabel = run
     ? `${MONTH_LABELS[run.month - 1] ?? run.month} ${run.year}`
     : '…'
@@ -281,6 +297,17 @@ export default function PayrollRunDetailPage() {
                 </Link>
                 {run.status === 'DRAFT' ? ', puis cliquez sur « Recalculer ».' : '.'}
               </p>
+            </div>
+          )}
+
+          {toCheck.length > 0 && (
+            <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              {toCheck.map((item) => (
+                <div key={item.title}>
+                  <p className="font-semibold">{item.title} : {item.names}</p>
+                  <p className="mt-1">{item.help}</p>
+                </div>
+              ))}
             </div>
           )}
 

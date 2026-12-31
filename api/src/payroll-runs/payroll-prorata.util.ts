@@ -23,11 +23,16 @@ export function attendancePaidDayWeight(status: AttendanceStatus): number {
 /**
  * Paid weight for a calendar day. Approved leave overrides ABSENT / missing punch
  * (same spirit as skipping unjustified-absence penalties on leave days).
+ * Congé sans solde : seul le temps réellement travaillé (ou un férié) est payé.
  */
 export function paidWeightForDay(
   status: AttendanceStatus | null | undefined,
   onApprovedLeave: boolean,
+  onUnpaidLeave = false,
 ): number {
+  if (onUnpaidLeave && !onApprovedLeave) {
+    return status == null || status === AttendanceStatus.ON_LEAVE ? 0 : attendancePaidDayWeight(status);
+  }
   if (status != null) {
     const weight = attendancePaidDayWeight(status);
     if (weight === 0 && onApprovedLeave) return 1;
@@ -38,7 +43,9 @@ export function paidWeightForDay(
 
 export function sumPaidWorkDays(input: {
   attendanceByDate: Map<string, AttendanceStatus>;
+  /** Congés payés. */
   leaveCoveredDateKeys: Set<string>;
+  unpaidLeaveDateKeys?: Set<string>;
 }): number {
   const keys = new Set<string>([
     ...input.attendanceByDate.keys(),
@@ -49,6 +56,7 @@ export function sumPaidWorkDays(input: {
     total += paidWeightForDay(
       input.attendanceByDate.get(key),
       input.leaveCoveredDateKeys.has(key),
+      input.unpaidLeaveDateKeys?.has(key),
     );
   }
   return total;

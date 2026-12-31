@@ -30,6 +30,8 @@ type ExplainJson = {
   lateMinutes?: number
   overtimeMinutes?: number
   unjustifiedAbsences?: number
+  unpaidLeaveDays?: number
+  deferredAdvancesTotal?: number
   scheduledWorkDays?: number
   workDaysDivisor?: number
   dailyRate?: number
@@ -213,6 +215,12 @@ export default function PayrollLineExplainPanel({ line }: { line: PayrollLine })
                 : '—'
           }
         />
+        {explain.unpaidLeaveDays && !explain.flatStipend ? (
+          <Metric label="Congé sans solde" value={`${explain.unpaidLeaveDays} j non payés`} />
+        ) : null}
+        {explain.deferredAdvancesTotal ? (
+          <Metric label="Avance reportée" value={formatMoney(explain.deferredAdvancesTotal)} />
+        ) : null}
         <Metric
           label="Absences"
           value={

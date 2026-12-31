@@ -132,6 +132,7 @@ Il sait répondre sur : l'équipe à une date, les heures d'une personne, les re
 - Heures sup (préparation de la paie) : comptées par jour au-delà de l'horaire, puis réparties en deux paliers du lundi au dimanche. Nuit, repos et fériés ont leur propre taux. Sans taux réglé, l'heure est payée au taux normal et l'écran le signale. Les heures d'un jour de repos ou férié s'ajoutent au salaire du mois.
 - Vérification : `bun run test:business` dans `api/`, sur une base de test.
 
+- Préparation de la paie : un congé sans solde n’est pas payé ; un employé parti en cours de mois est payé pour ses jours enregistrés ; une avance que le salaire ne couvre pas est reportée en entier ; un total négatif empêche de verrouiller.
 - Une borne qui a déjà servi ne se supprime pas, elle se désactive : ses pointages sont conservés.
 
 ## Limites connues
