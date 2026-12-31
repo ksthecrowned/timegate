@@ -11,10 +11,15 @@ import {
   primaryBtnClass,
   secondaryBtnClass,
 } from '@/components/timegate/ui'
+import { FormField, Input } from '@/components/ui/FormField'
+import { useViewOnly } from '@/components/providers/SubscriptionAccessProvider'
 import { HttpError } from '@/lib/http'
 import {
   CLIENT_MISSION_STATUS_LABELS,
   getClientMission,
+  missionDateInput,
+  missionPeriodLabel,
+  missionPeriodToApi,
   updateClientMission,
   type ClientMission,
 } from '@/lib/timegate/client-missions'
@@ -26,6 +31,9 @@ export default function ClientMissionDetailPage() {
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const viewOnly = useViewOnly('/client-missions')
 
   const load = useCallback(async () => {
     setError('')
@@ -40,6 +48,11 @@ export default function ClientMissionDetailPage() {
     void load()
   }, [load])
 
+  useEffect(() => {
+    setFrom(missionDateInput(mission?.startsAt ?? null))
+    setTo(missionDateInput(mission?.endsAt ?? null))
+  }, [mission?.startsAt, mission?.endsAt])
+
   async function copyLink() {
     if (!mission) return
     const url = `${window.location.origin}${mission.publicPath}`
@@ -48,11 +61,11 @@ export default function ClientMissionDetailPage() {
     setTimeout(() => setCopied(false), 2000)
   }
 
-  async function setStatus(status: 'ACTIVE' | 'CLOSED' | 'DRAFT') {
+  async function save(body: Parameters<typeof updateClientMission>[1]) {
     setBusy(true)
     setError('')
     try {
-      setMission(await updateClientMission(params.id, { status }))
+      setMission(await updateClientMission(params.id, body))
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Mise à jour impossible')
     } finally {
@@ -96,6 +109,7 @@ export default function ClientMissionDetailPage() {
               }
             />
             <DetailRow label="Site de rattachement" value={mission.branch?.name ?? '—'} />
+            <DetailRow label="Période" value={missionPeriodLabel(mission)} />
             <DetailRow
               label="Créée"
               value={formatApiDateTime(mission.createdAt)}
@@ -117,13 +131,36 @@ export default function ClientMissionDetailPage() {
             />
           </DetailCard>
 
-          <div className="mt-4 flex flex-wrap gap-2">
+          {!viewOnly && mission.status !== 'CLOSED' && (
+            <form
+              className="tg-card mt-4 flex flex-wrap items-end gap-3 p-4"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void save(missionPeriodToApi(from, to))
+              }}
+            >
+              <FormField label="Premier jour">
+                <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+              </FormField>
+              <FormField label="Dernier jour">
+                <Input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+              </FormField>
+              <button type="submit" disabled={busy} className={secondaryBtnClass}>
+                Enregistrer les dates
+              </button>
+              <p className="w-full text-xs text-slate-500 dark:text-slate-400">
+                En dehors de ces dates, la page QR refuse les pointages. Laissez vide pour ne pas limiter.
+              </p>
+            </form>
+          )}
+
+          <div className={viewOnly ? 'hidden' : 'mt-4 flex flex-wrap gap-2'}>
             {mission.status !== 'ACTIVE' && (
               <button
                 type="button"
                 disabled={busy}
                 className={primaryBtnClass}
-                onClick={() => void setStatus('ACTIVE')}
+                onClick={() => void save({ status: 'ACTIVE' })}
               >
                 Activer
               </button>
@@ -133,7 +170,7 @@ export default function ClientMissionDetailPage() {
                 type="button"
                 disabled={busy}
                 className={secondaryBtnClass}
-                onClick={() => void setStatus('CLOSED')}
+                onClick={() => void save({ status: 'CLOSED' })}
               >
                 Clôturer
               </button>

@@ -42,6 +42,7 @@ export class ClientMissionsService {
     const companyId = this.requireCompanyId(user);
     await this.capabilities.assertCapability(companyId, 'client_missions');
 
+    this.assertPeriod(dto.startsAt, dto.endsAt);
     const branch = await this.resolveBranch(companyId, dto.branchId);
     const location = await this.resolveOrCreateLocation(companyId, dto);
 
@@ -144,6 +145,17 @@ export class ClientMissionsService {
     await this.capabilities.assertCapability(row.companyId, 'client_missions');
 
     const nextStatus = dto.status ?? row.status;
+    this.assertPeriod(
+      dto.startsAt === undefined ? row.startsAt : dto.startsAt,
+      dto.endsAt === undefined ? row.endsAt : dto.endsAt,
+    );
+    if (row.status === TimeGateClientMissionStatus.CLOSED && nextStatus !== row.status) {
+      // Rouvrir reprend une place de borne dans l'offre.
+      await this.quotas.assertCanAddKiosk(row.companyId, 1, {
+        branchId: row.branchId,
+        locationId: row.locationId,
+      });
+    }
     const updated = await this.prisma.$transaction(async (tx) => {
       if (dto.status && dto.status !== row.status) {
         await tx.timeGateKiosk.update({
@@ -322,6 +334,12 @@ export class ClientMissionsService {
         isActive: true,
       },
     });
+  }
+
+  private assertPeriod(startsAt?: Date | string | null, endsAt?: Date | string | null) {
+    if (startsAt && endsAt && new Date(startsAt) >= new Date(endsAt)) {
+      throw new BadRequestException('La fin de la mission doit être après son début');
+    }
   }
 
   private generateSlug(): string {

@@ -40,9 +40,31 @@ export type ClientMissionPayload = {
   clientLabel?: string
   address?: string
   branchId?: string
-  startsAt?: string
-  endsAt?: string
+  startsAt?: string | null
+  endsAt?: string | null
   status?: ClientMissionStatus
+}
+
+/** Une mission dure du début du premier jour à la fin du dernier, à l'heure de la personne qui la règle. */
+export function missionPeriodToApi(from: string, to: string) {
+  return {
+    startsAt: from ? new Date(`${from}T00:00:00`).toISOString() : null,
+    endsAt: to ? new Date(`${to}T23:59:59`).toISOString() : null,
+  }
+}
+
+export function missionDateInput(value: string | null): string {
+  if (!value) return ''
+  const d = new Date(value)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+export function missionPeriodLabel(mission: Pick<ClientMission, 'startsAt' | 'endsAt'>): string {
+  const day = (value: string) => new Date(value).toLocaleDateString('fr-FR')
+  if (mission.startsAt && mission.endsAt) return `Du ${day(mission.startsAt)} au ${day(mission.endsAt)}`
+  if (mission.startsAt) return `À partir du ${day(mission.startsAt)}`
+  if (mission.endsAt) return `Jusqu’au ${day(mission.endsAt)}`
+  return 'Sans limite'
 }
 
 export function listClientMissions(params?: {

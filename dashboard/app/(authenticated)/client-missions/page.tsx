@@ -11,6 +11,7 @@ import { formatApiDateTime } from '@/lib/date-utils'
 import {
   CLIENT_MISSION_STATUS_LABELS,
   listClientMissions,
+  missionPeriodLabel,
   type ClientMission,
 } from '@/lib/timegate/client-missions'
 
@@ -26,6 +27,7 @@ const columns: Column<ClientMission>[] = [
     label: 'Statut',
     render: (_, row) => CLIENT_MISSION_STATUS_LABELS[row.status],
   },
+  { key: 'endsAt', label: 'Période', render: (_, row) => missionPeriodLabel(row) },
   {
     key: 'publicPath',
     label: 'Lien',
