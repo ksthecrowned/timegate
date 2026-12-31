@@ -62,7 +62,7 @@ export default function DepartmentsPage() {
             <ActionButtons
               viewHref={`/departments/${row.id}`}
               editHref={`/departments/${row.id}/edit`}
-              onDelete={() => { void deleteDepartment(row.id).then(load) }}
+              onDelete={() => { return deleteDepartment(row.id).then(load) }}
             />
           )}
         />

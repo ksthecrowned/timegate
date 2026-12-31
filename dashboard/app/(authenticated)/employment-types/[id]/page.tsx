@@ -54,7 +54,7 @@ export default function EmploymentTypeDetailPage() {
               </WriteLink>
               <ActionButtons
                 onDelete={() => {
-                  void deleteEmploymentType(id).then(() => router.push('/employment-types'))
+                  return deleteEmploymentType(id).then(() => router.push('/employment-types'))
                 }}
               />
             </div>

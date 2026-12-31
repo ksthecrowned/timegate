@@ -208,7 +208,7 @@ export default function ContractsPage() {
           <ActionButtons
             viewHref={`/employees/${row.employeeId}?tab=contracts`}
             onDelete={() => {
-              void deleteEmployeeContract(row.employeeId, row.id).then(() => {
+              return deleteEmployeeContract(row.employeeId, row.id).then(() => {
                 void load()
                 void loadCounts()
               })

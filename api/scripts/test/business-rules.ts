@@ -28,6 +28,7 @@ import { PlanningService } from '../../dist/planning/planning.service.js'
 import { PayrollRunsService } from '../../dist/payroll-runs/payroll-runs.service.js'
 import { BranchesService } from '../../dist/branches/branches.service.js'
 import { LocationsService } from '../../dist/locations/locations.service.js'
+import { KioskRealtimeService } from '../../dist/kiosks/kiosk-realtime.service.js'
 import { KiosksService } from '../../dist/kiosks/kiosks.service.js'
 import { EmployeesService } from '../../dist/employees/employees.service.js'
 import { EmployeeCompensationService } from '../../dist/employee-compensation/employee-compensation.service.js'
@@ -984,6 +985,27 @@ await group('Sites', async () => {
   await locations.update(site.locationId!, { name: 'Dépôt nord', address: 'Rue 2' } as never, user)
   const b = await db.branch.findUniqueOrThrow({ where: { id: site.id } })
   check('Nom et adresse d’un site : une seule valeur', [b.branchName, b.address], ['Dépôt nord', 'Rue 2'])
+})
+
+await group('Supprimer une borne', async () => {
+  const kiosks = app.get(KiosksService)
+  const realtime = app.get(KioskRealtimeService)
+  const original = realtime.emitAccessRevoked
+  const revoked: string[] = []
+  realtime.emitAccessRevoked = ((id: string) => { revoked.push(id) }) as never
+  try {
+    const make = () => db.timeGateKiosk.create({ data: { id: `T-KSK-${uid()}`, kioskName: `Borne ${uid()}`, companyId: company.id, branchId: branch.id } })
+    const used = await make()
+    const e = await person(day.id)
+    await db.timeGateAttendanceEvent.create({ data: { id: `T-EVT-${uid()}`, companyId: company.id, branchId: branch.id, kioskId: used.id, employeeId: e.id, type: 'CHECK_IN', status: 'ACCEPTED', occurredAt: at(D, '08:00') } })
+    const status = await kiosks.remove(used.id, user).then(() => 200, (error: { getStatus?: () => number }) => error.getStatus?.() ?? 500)
+    check('Borne qui a servi : refus expliqué, tablette toujours connectée', [status, revoked.length], [409, 0])
+    const unused = await make()
+    await kiosks.remove(unused.id, user)
+    check('Borne jamais utilisée : supprimée, tablette déconnectée', [await db.timeGateKiosk.count({ where: { id: unused.id } }), revoked], [0, [unused.id]])
+  } finally {
+    realtime.emitAccessRevoked = original
+  }
 })
 
 console.log(failed ? `\n${failed} écart(s)` : '\nToutes les règles sont respectées')

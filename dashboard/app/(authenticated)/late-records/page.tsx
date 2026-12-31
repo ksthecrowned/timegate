@@ -101,7 +101,7 @@ export default function LateRecordsPage() {
             viewHref={`/late-records/${row.id}`}
             editHref={`/late-records/${row.id}/edit`}
             onDelete={() => {
-              void deleteLateRecord(row.id).then(load)
+              return deleteLateRecord(row.id).then(load)
             }}
           />
         )}

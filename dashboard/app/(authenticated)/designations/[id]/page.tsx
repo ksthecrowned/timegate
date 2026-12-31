@@ -43,7 +43,7 @@ export default function DesignationDetailPage() {
         action={row && (
           <div className="flex gap-2">
             <WriteLink href={`/designations/${id}/edit`} className={primaryBtnClass}>Modifier</WriteLink>
-            <ActionButtons onDelete={() => { void deleteDesignation(id).then(() => router.push('/designations')) }} />
+            <ActionButtons onDelete={() => { return deleteDesignation(id).then(() => router.push('/designations')) }} />
           </div>
         )}
       />

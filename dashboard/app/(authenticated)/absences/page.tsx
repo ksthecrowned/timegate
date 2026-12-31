@@ -94,7 +94,7 @@ export default function AbsencesPage() {
               viewHref={`/absences/${row.id}`}
               editHref={`/absences/${row.id}/edit`}
               onDelete={() => {
-                void deleteAbsence(row.id).then(load)
+                return deleteAbsence(row.id).then(load)
               }}
             />
           )}

@@ -62,7 +62,7 @@ export default function DesignationsPage() {
             <ActionButtons
               viewHref={`/designations/${row.id}`}
               editHref={`/designations/${row.id}/edit`}
-              onDelete={() => { void deleteDesignation(row.id).then(load) }}
+              onDelete={() => { return deleteDesignation(row.id).then(load) }}
             />
           )}
         />

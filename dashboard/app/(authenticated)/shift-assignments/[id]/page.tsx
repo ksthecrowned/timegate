@@ -111,7 +111,7 @@ export default function ShiftAssignmentDetailPage() {
               </WriteLink>
               <ActionButtons
                 onDelete={() => {
-                  void deleteShiftAssignment(id).then(() =>
+                  return deleteShiftAssignment(id).then(() =>
                     router.push('/shift-assignments'),
                   )
                 }}

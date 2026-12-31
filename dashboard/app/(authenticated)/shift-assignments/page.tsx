@@ -110,7 +110,7 @@ export default function ShiftAssignmentsPage() {
               viewHref={`/shift-assignments/${row.id}`}
               editHref={`/shift-assignments/${row.id}/edit`}
               onDelete={() => {
-                void deleteShiftAssignment(row.id).then(load)
+                return deleteShiftAssignment(row.id).then(load)
               }}
             />
           )}

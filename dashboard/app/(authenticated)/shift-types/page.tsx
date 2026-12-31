@@ -78,7 +78,7 @@ export default function ShiftTypesPage() {
               viewHref={`/shift-types/${row.id}`}
               editHref={`/shift-types/${row.id}/edit`}
               onDelete={() => {
-                void deleteShiftType(row.id).then(load)
+                return deleteShiftType(row.id).then(load)
               }}
             />
           )}

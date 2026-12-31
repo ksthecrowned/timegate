@@ -1,5 +1,5 @@
-import { ForbiddenException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { KioskStatus, TimeGateUserRole } from '@prisma/client';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { KioskStatus, Prisma, TimeGateUserRole } from '@prisma/client';
 import { PLATFORM_ADMIN } from '../common/constants/platform-admin';
 import { ManagerScopeService } from '../manager/manager-scope.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -200,8 +200,22 @@ export class KiosksService {
 
   async remove(id: string, user: JwtUser) {
     await this.findOne(id, user);
+    // La base efface les pointages avec leur borne : on ne supprime que celle qui n'en a aucun.
+    const { count } = await this.prisma.timeGateKiosk
+      .deleteMany({ where: { id, timeGateAttendanceEvents: { none: {} } } })
+      .catch((error) => {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+          return { count: 0 };
+        }
+        throw error;
+      });
+    if (count === 0) {
+      throw new ConflictException(
+        'Cette borne a déjà servi : la supprimer effacerait son historique. Désactivez-la plutôt.',
+      );
+    }
+    // Après la suppression : si elle échoue, la tablette reste connectée.
     this.realtime.emitAccessRevoked(id, 'deleted');
-    await this.prisma.timeGateKiosk.delete({ where: { id } });
     return { id, deleted: true };
   }
 

@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import ConfirmModal from './ConfirmModal'
 import FloatingMenu from './FloatingMenu'
+import { useToast } from './Toast'
+import { HttpError } from '@/lib/http'
 
 interface Extra {
   label: string
@@ -17,14 +19,15 @@ interface Extra {
 interface ActionButtonsProps {
   viewHref?: string
   editHref?: string
-  onDelete?: () => void
+  /** Rendre la promesse : un échec est alors annoncé à l'utilisateur. */
+  onDelete?: () => unknown
   handleReview?: (status: REVIEW_STATUS) => void
   reviewActions?: {
     cls: string
     actionStatus: REVIEW_STATUS
     label: string
   }[]
-  onToggleStatus?: () => void
+  onToggleStatus?: () => unknown
   isActive?: boolean
   mailTo?: string
   extra?: Extra[]
@@ -66,6 +69,7 @@ export default function ActionButtons({
   deleteMessage,
   toggleMessage,
 }: ActionButtonsProps) {
+  const toast = useToast()
   const { canWrite: subscribed } = useSubscriptionAccess()
   const viewOnly = useViewOnly(editHref ?? viewHref)
   const canWrite = subscribed && !viewOnly
@@ -138,6 +142,16 @@ export default function ActionButtons({
 
   const closeMenu = useCallback(() => setMenuOpen(false), [])
 
+  async function runAction(action: (() => unknown) | undefined, failure: string) {
+    try {
+      await action?.()
+    } catch (err) {
+      // Une erreur 500 n'a pas de message utile pour l'utilisateur.
+      const known = err instanceof HttpError && err.status < 500
+      toast.error(failure, known ? err.message : 'Réessayez. Si le problème continue, contactez le support.')
+    }
+  }
+
   function renderIconAction(action: MenuAction): ReactNode {
     const className = action.danger ? dangerBtnClass : btnClass
     if (action.href) {
@@ -196,9 +210,9 @@ export default function ActionButtons({
         onConfirm={() => {
           setOpen(false)
           closeMenu()
-          if (confirmType === 'delete') writeOnDelete?.()
+          if (confirmType === 'delete') void runAction(writeOnDelete, 'Suppression impossible')
           else if (confirmType === 'review') writeHandleReview?.(activeReviewStatus)
-          else writeOnToggle?.()
+          else void runAction(writeOnToggle, 'Modification impossible')
         }}
         onCancel={() => setOpen(false)}
         danger={

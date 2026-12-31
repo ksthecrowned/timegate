@@ -75,7 +75,7 @@ export default function LeaveTypesPage() {
             viewHref={`/leave-types/${row.id}`}
             editHref={`/leave-types/${row.id}/edit`}
             onDelete={() => {
-              void deleteLeaveType(row.id).then(load)
+              return deleteLeaveType(row.id).then(load)
             }}
           />
         )}

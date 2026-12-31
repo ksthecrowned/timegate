@@ -75,7 +75,7 @@ export default function LeavesPage() {
             viewHref={`/leaves/${row.id}`}
             editHref={`/leaves/${row.id}/edit`}
             onDelete={() => {
-              void deleteLeave(row.id).then(load)
+              return deleteLeave(row.id).then(load)
             }}
           />
         )}

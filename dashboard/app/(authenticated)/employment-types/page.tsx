@@ -85,7 +85,7 @@ export default function EmploymentTypesPage() {
             viewHref={`/employment-types/${row.id}`}
             editHref={`/employment-types/${row.id}/edit`}
             onDelete={() => {
-              void deleteEmploymentType(row.id).then(load)
+              return deleteEmploymentType(row.id).then(load)
             }}
           />
         )}

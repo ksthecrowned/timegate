@@ -52,7 +52,7 @@ export default function LeaveTypeDetailPage() {
               </WriteLink>
               <ActionButtons
                 onDelete={() => {
-                  void deleteLeaveType(id).then(() => router.push('/leave-types'))
+                  return deleteLeaveType(id).then(() => router.push('/leave-types'))
                 }}
               />
             </div>

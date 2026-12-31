@@ -87,7 +87,7 @@ export default function CompensationGridPage() {
           <ActionButtons
             editHref={`/compensation-grid/${row.id}/edit`}
             onDelete={() => {
-              void deleteCompensationGrid(row.id).then(load)
+              return deleteCompensationGrid(row.id).then(load)
             }}
           />
         )}

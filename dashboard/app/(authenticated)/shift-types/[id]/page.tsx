@@ -94,7 +94,7 @@ export default function ShiftTypeDetailPage() {
               </WriteLink>
               <ActionButtons
                 onDelete={() => {
-                  void deleteShiftType(id).then(() => router.push('/shift-types'))
+                  return deleteShiftType(id).then(() => router.push('/shift-types'))
                 }}
               />
             </div>
@@ -240,7 +240,11 @@ export default function ShiftTypeDetailPage() {
                             type="button"
                             className="text-red-600 hover:underline dark:text-red-400"
                             onClick={() => {
-                              void deleteScheduleDayException(item.id).then(loadExceptions)
+                              void deleteScheduleDayException(item.id)
+                                .then(loadExceptions)
+                                .catch((err) =>
+                                  setError(err instanceof HttpError ? err.message : 'Suppression impossible'),
+                                )
                             }}
                           >
                             Supprimer

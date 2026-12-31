@@ -132,6 +132,8 @@ Il sait répondre sur : l'équipe à une date, les heures d'une personne, les re
 - Heures sup (préparation de la paie) : comptées par jour au-delà de l'horaire, puis réparties en deux paliers du lundi au dimanche. Nuit, repos et fériés ont leur propre taux. Sans taux réglé, l'heure est payée au taux normal et l'écran le signale. Les heures d'un jour de repos ou férié s'ajoutent au salaire du mois.
 - Vérification : `bun run test:business` dans `api/`, sur une base de test.
 
+- Une borne qui a déjà servi ne se supprime pas, elle se désactive : ses pointages sont conservés.
+
 ## Limites connues
 
 - Le moteur de visage repose sur `face_recognition`, peu maintenu. Son remplacement demandera sans doute de réenregistrer les visages.

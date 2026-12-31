@@ -60,7 +60,7 @@ export default function LateRecordDetailPage() {
               </WriteLink>
               <ActionButtons
                 onDelete={() => {
-                  void deleteLateRecord(id).then(() => router.push('/late-records'))
+                  return deleteLateRecord(id).then(() => router.push('/late-records'))
                 }}
               />
             </div>

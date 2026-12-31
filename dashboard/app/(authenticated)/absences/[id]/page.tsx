@@ -59,7 +59,7 @@ export default function AbsenceDetailPage() {
               </WriteLink>
               <ActionButtons
                 onDelete={() => {
-                  void deleteAbsence(id).then(() => router.push('/absences'))
+                  return deleteAbsence(id).then(() => router.push('/absences'))
                 }}
               />
             </div>

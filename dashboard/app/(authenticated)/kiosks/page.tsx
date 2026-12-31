@@ -86,10 +86,10 @@ export default function KiosksPage() {
               editHref={`/kiosks/${row.id}/edit`}
               isActive={row.isActive}
               onToggleStatus={() => {
-                void updateKiosk(row.id, { isActive: !row.isActive }).then(load)
+                return updateKiosk(row.id, { isActive: !row.isActive }).then(load)
               }}
               onDelete={() => {
-                void deleteKiosk(row.id).then(load)
+                return deleteKiosk(row.id).then(load)
               }}
               deleteMessage="Cette borne sera définitivement supprimée."
             />

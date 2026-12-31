@@ -80,7 +80,7 @@ export default function LeaveDetailPage() {
               </WriteLink>
               <ActionButtons
                 onDelete={() => {
-                  void deleteLeave(id).then(() => router.push('/leaves'))
+                  return deleteLeave(id).then(() => router.push('/leaves'))
                 }}
               />
             </div>

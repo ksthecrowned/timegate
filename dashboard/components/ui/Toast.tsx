@@ -36,7 +36,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const add = useCallback((type: ToastType, title: string, message?: string) => {
     const id = Date.now()
     setToasts(t => [...t, { id, type, title, message }])
-    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4000)
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), type === 'error' ? 8000 : 4000)
   }, [])
 
   const ctx: ToastContextValue = {

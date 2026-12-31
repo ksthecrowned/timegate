@@ -117,10 +117,10 @@ export default function EmployeesPage() {
               mailTo={row.email ?? undefined}
               isActive={row.isActive}
               onToggleStatus={() => {
-                void updateEmployee(row.id, { isActive: !row.isActive }).then(load)
+                return updateEmployee(row.id, { isActive: !row.isActive }).then(load)
               }}
               onDelete={() => {
-                void deleteEmployee(row.id).then(load)
+                return deleteEmployee(row.id).then(load)
               }}
               deleteMessage="Cet employé sera définitivement supprimé."
             />
