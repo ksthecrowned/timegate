@@ -259,6 +259,40 @@ export class PunchWindowService {
   }
 
   /**
+   * Poste réellement prévu un jour donné (`day` : minuit UTC), affectation ou horaire habituel.
+   * `habitual` : ce qui resterait prévu sans aucune affectation.
+   */
+  async plannedShiftOn(employeeId: string, day: Date) {
+    const [assignments, fallback] = await Promise.all([
+      this.prisma.shiftAssignment.findMany({
+        where: {
+          employeeId,
+          AND: [
+            { OR: [{ startDate: null }, { startDate: { lte: day } }] },
+            { OR: [{ endDate: null }, { endDate: { gte: day } }] },
+          ],
+        },
+        include: { shiftType: { include: { weekDays: true } } },
+      }),
+      this.resolveFallbackShiftType(employeeId),
+    ]);
+    const exceptions = await this.prisma.timeGateScheduleDayException.findMany({
+      where: {
+        workDate: day,
+        shiftTypeId: { in: [...assignments.map((a) => a.shiftTypeId), fallback?.shiftType.id ?? ''] },
+      },
+    });
+    const plan = (rows: typeof assignments) =>
+      resolveDaySchedule({
+        assignments: rows,
+        fallback: fallback?.shiftType ?? null,
+        exceptionFor: (shiftTypeId) => exceptions.find((e) => e.shiftTypeId === shiftTypeId),
+        day,
+      });
+    return { assignments, planned: plan(assignments), habitual: plan([]) };
+  }
+
+  /**
    * Date keys (YYYY-MM-DD UTC) in [from, to] where the employee has a planned work shift.
    */
   async listScheduledWorkDateKeys(

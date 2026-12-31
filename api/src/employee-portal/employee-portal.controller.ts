@@ -21,6 +21,7 @@ import { EmployeePortalGuard } from './guards/employee-portal.guard';
 import { EmployeePortalService } from './employee-portal.service';
 import { CreateSelfLeaveDto } from './dto/create-self-leave.dto';
 import { CreateSelfShiftSwapDto } from './dto/create-self-shift-swap.dto';
+import { RespondShiftSwapDto } from '../shift-swaps/dto/respond-shift-swap.dto';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { EmployeeBreakPunchService } from '../attendance/employee-break-punch.service';
 import { KioskQrPunchService } from '../attendance/kiosk-qr-punch.service';
@@ -143,6 +144,20 @@ export class EmployeePortalController {
   @Post('shift-swaps')
   requestShiftSwap(@CurrentUser() user: JwtUser, @Body() dto: CreateSelfShiftSwapDto) {
     return this.portal.createShiftSwap(user, dto);
+  }
+
+  @Post('shift-swaps/:id/respond')
+  respondToShiftSwap(
+    @CurrentUser() user: JwtUser,
+    @Param('id', DocIdPipe) id: string,
+    @Body() dto: RespondShiftSwapDto,
+  ) {
+    return this.portal.respondToShiftSwap(user, id, dto.accept);
+  }
+
+  @Post('shift-swaps/:id/cancel')
+  cancelShiftSwap(@CurrentUser() user: JwtUser, @Param('id', DocIdPipe) id: string) {
+    return this.portal.cancelShiftSwap(user, id);
   }
 
   @Post('qr-punch/scan')

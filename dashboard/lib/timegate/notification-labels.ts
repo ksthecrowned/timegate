@@ -25,6 +25,9 @@ const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   LEAVE_REQUEST_PENDING: 'Congé — demande en attente',
   DEVICE_APPROVAL_PENDING: 'Téléphone à approuver',
   DEVICE_DECISION: 'Téléphone approuvé ou refusé (employé)',
+  SHIFT_SWAP_REQUESTED: 'Échange de poste — proposé au collègue',
+  SHIFT_SWAP_PENDING: 'Échange de poste — à valider',
+  SHIFT_SWAP_DECISION: 'Échange de poste — réponse aux employés',
   LEAVE_APPROVED: 'Congé — approuvé',
   LEAVE_REJECTED: 'Congé — refusé',
   LEAVE_BALANCE_LOW: 'Congé — solde bas',
@@ -69,6 +72,7 @@ export function notificationTypeLabel(type: string): string {
 export function isNotificationTypeVisible(type: string): boolean {
   if (type.startsWith('PAYROLL_')) return isModuleEnabled('payroll')
   if (type === 'MESSAGE_RECEIVED') return isModuleEnabled('messages')
+  if (type.startsWith('SHIFT_SWAP_')) return isModuleEnabled('shift_swaps')
   if (type === 'MISSION_NO_PUNCH') return isModuleEnabled('client_missions')
   return true
 }
@@ -85,6 +89,7 @@ export function notificationTypeGroup(type: string): NotificationRuleGroupId {
     type === 'ANOMALY_BEFORE_PAYROLL' ||
     type === 'KIOSK_OFFLINE' ||
     type.startsWith('DEVICE_') ||
+    type.startsWith('SHIFT_SWAP_') ||
     type === 'VERIFY_FAILURE_SPIKE' ||
     type === 'OVERTIME_THRESHOLD'
   ) {

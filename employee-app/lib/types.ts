@@ -58,19 +58,18 @@ export type LeaveApplication = {
   leaveType: { id: string; name: string } | null;
 };
 
-export type ShiftSwapStatus = 'pending' | 'approved' | 'rejected' | string;
+export type ShiftSwapStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
 export type ShiftSwapRequest = {
   id: string;
   swapDate: string;
   reason: string | null;
   status: ShiftSwapStatus;
-  requesterEmployeeId: string;
-  targetEmployeeId: string | null;
-  shiftAssignmentId: string | null;
+  reviewNote: string | null;
+  /** Accord du collègue ; null tant qu'il n'a pas répondu. */
+  targetAcceptedAt: string | null;
   requester: { id: string; firstName: string; lastName: string } | null;
   target: { id: string; firstName: string; lastName: string } | null;
-  shift: { id: string; name: string; date?: string } | null;
 };
 
 export type CheckinRow = {

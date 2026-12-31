@@ -540,10 +540,11 @@ await group('Assistant IA : outils', async () => {
   check('Heures d’une personne, nom sans accent et à l’envers', [hours.worked, hours.late, hours.daysWorked], ['7 h 20', '40 min', 1])
   check('Un prénom partagé fait demander laquelle', (await ask('get_employee_hours', { employeeName: 'Test' })).data.candidates.length > 1, true)
 
+  const year = new Date().getFullYear() // l'assistant donne le solde de l'année en cours
   const type = await db.leaveType.create({ data: { id: `T-LT-${uid()}`, leaveTypeName: `Annuel ${mark}`, companyId: company.id, maxDaysPerYear: 12 } })
-  const leave = await db.leaveApplication.create({ data: { id: `T-LV-${uid()}`, employeeId: e.id, companyId: company.id, leaveTypeId: type.id, fromDate: new Date('2026-12-21'), toDate: new Date('2026-12-23'), status: 'OPEN' } })
+  const leave = await db.leaveApplication.create({ data: { id: `T-LV-${uid()}`, employeeId: e.id, companyId: company.id, leaveTypeId: type.id, fromDate: new Date(`${year}-12-21`), toDate: new Date(`${year}-12-23`), status: 'OPEN' } })
   const prepared = await ask('prepare_leave_decision', { employeeName: `Zola${mark}`, decision: 'APPROVED' })
-  check('Préparer n’accepte rien', [(await db.leaveApplication.findUnique({ where: { id: leave.id } }))?.status, prepared.actions?.[0].leaveId, prepared.actions?.[0].detail], ['OPEN', leave.id, `Annuel ${mark}, du 21/12/2026 au 23/12/2026 (3 jours). Solde avant décision : 12 jours.`])
+  check('Préparer n’accepte rien', [(await db.leaveApplication.findUnique({ where: { id: leave.id } }))?.status, prepared.actions?.[0].leaveId, prepared.actions?.[0].detail], ['OPEN', leave.id, `Annuel ${mark}, du 21/12/${year} au 23/12/${year} (3 jours). Solde avant décision : 12 jours.`])
   await app.get(LeavesService).update(leave.id, { status: 'APPROVED' } as never, user)
   const balance = (await ask('get_leave_balance', { employeeName: `Zola${mark}` })).data.balances.find((b: any) => b.type === `Annuel ${mark}`)
   check('Solde après acceptation', [balance.usedDays, balance.remainingDays], [3, 9])
@@ -1048,6 +1049,81 @@ await group('Sites', async () => {
   await locations.update(site.locationId!, { name: 'Dépôt nord', address: 'Rue 2' } as never, user)
   const b = await db.branch.findUniqueOrThrow({ where: { id: site.id } })
   check('Nom et adresse d’un site : une seule valeur', [b.branchName, b.address], ['Dépôt nord', 'Rue 2'])
+})
+
+await group('Missions client : place dans l’offre et dates', async () => {
+  const missions = app.get(ClientMissionsService)
+  const code = (p: Promise<unknown>) => p.then(() => 200, (x: any) => x.getStatus?.() ?? x.message)
+  const before = await db.timeGateSubscription.findMany({ where: { companyId: company.id } })
+  const limit = (data: object) => db.timeGateSubscription.updateMany({ where: { companyId: company.id }, data })
+  await limit({ maxKiosks: (await db.timeGateKiosk.count({ where: { companyId: company.id } })) + 50, maxLocations: 500 })
+  const first = await missions.create({ title: `Mission ${uid()}` } as never, user)
+  const counted = () => db.timeGateKiosk.count({ where: { companyId: company.id, clientMission: { isNot: { status: 'CLOSED' } } } })
+  await limit({ maxKiosks: await counted() })
+  const next = () => missions.create({ title: `Mission ${uid()}` } as never, user)
+  check('Offre pleine : une mission de plus est refusée', await code(next()), 403)
+  await missions.update(first.id, { status: 'CLOSED' } as never, user)
+  check('Mission clôturée : sa place est libérée', await code(next()), 200)
+  check('Rouvrir la première quand l’offre est pleine : refusé', await code(missions.update(first.id, { status: 'ACTIVE' } as never, user)), 403)
+  check('Fin avant le début : refusé', await code(missions.update(first.id, { startsAt: '2027-02-02T00:00:00Z', endsAt: '2027-02-01T00:00:00Z' } as never, user)), 400)
+  const dated = await missions.update(first.id, { startsAt: '2027-02-01T00:00:00Z', endsAt: null } as never, user)
+  check('Dates modifiables, et effaçables', [dated.startsAt, dated.endsAt], ['2027-02-01T00:00:00.000Z', null])
+  for (const s of before) await db.timeGateSubscription.update({ where: { id: s.id }, data: { maxKiosks: s.maxKiosks, maxLocations: s.maxLocations } })
+})
+
+await group('Échanges de poste', async () => {
+  const swaps = app.get(ShiftSwapsService)
+  const windows = app.get(PunchWindowService)
+  const notifications = (swaps as any).notifications
+  const original = notifications.notifyShiftSwap
+  const steps: string[] = []
+  notifications.notifyShiftSwap = async (p: { step: string }) => { steps.push(p.step) }
+  const attempt = (p: Promise<unknown>) => p.then(() => 200, (x: any) => x.getStatus?.() ?? x.message)
+  const as = (employeeId: string) => ({ ...(user as object), role: 'EMPLOYEE', employeeId }) as never
+  const settings = await db.timeGateSystemSettings.findUniqueOrThrow({ where: { companyId: company.id } })
+  try {
+    const morning = await shift('06:00', '14:00', null, null, 0)
+    const evening = await shift('14:00', '22:00', null, null, 0)
+    const [a, b] = [await person(morning.id), await person(evening.id)]
+    const date = '2031-03-05'
+    const on = new Date(date)
+    const planned = async (id: string, d = on) => (await windows.plannedShiftOn(id, d)).planned?.shiftType.id ?? null
+    const ask = (from: string, to: string, d = date) => swaps.create({ requesterEmployeeId: from, targetEmployeeId: to, swapDate: d } as never, as(from))
+    const swap = await ask(a.id, b.id)
+    check('Deuxième demande pour le même jour : refusée', await attempt(ask(a.id, b.id)), 409)
+    check('Sans l’accord du collègue : pas d’approbation', await attempt(swaps.review(swap.id, { status: 'APPROVED' } as never, user)), 400)
+    check('Le demandeur ne peut pas accepter à sa place', await attempt(swaps.respond(swap.id, true, as(a.id))), 404)
+    await swaps.respond(swap.id, true, as(b.id))
+    await swaps.review(swap.id, { status: 'APPROVED' } as never, user)
+    check('Horaires habituels échangés ce jour-là', [await planned(a.id), await planned(b.id)], [evening.id, morning.id])
+    const after = new Date('2031-03-06')
+    check('Le lendemain, chacun retrouve son horaire', [await planned(a.id, after), await planned(b.id, after)], [morning.id, evening.id])
+    check('Collègue, responsable puis employés prévenus', steps, ['requested', 'pending', 'approved'])
+
+    const declined = await ask(a.id, b.id, '2031-03-10')
+    check('Refus du collègue : demande close', (await swaps.respond(declined.id, false, as(b.id))).status, 'REJECTED')
+    const dropped = await ask(a.id, b.id, '2031-03-10')
+    check('Le collègue ne peut pas annuler la demande, le demandeur oui', [await attempt(swaps.cancel(dropped.id, as(b.id))), (await swaps.cancel(dropped.id, as(a.id))).status], [404, 'CANCELLED'])
+    check('Date passée : refusée', await attempt(ask(a.id, b.id, '2026-01-05')), 400)
+
+    await db.timeGateSystemSettings.update({ where: { companyId: company.id }, data: { defaultShiftTypeId: null } })
+    const [c, off] = [await person(morning.id), await person(morning.id)]
+    await db.employee.updateMany({ where: { id: { in: [c.id, off.id] } }, data: { defaultShiftId: null } })
+    check('Collègue en repos, demandeur à horaire habituel : refusé, il serait compté absent', await attempt(ask(a.id, off.id, '2031-03-12')), 400)
+    await db.shiftAssignment.create({ data: { id: `T-SASN-${uid()}`, employeeId: c.id, shiftTypeId: morning.id, companyId: company.id, startDate: new Date('2031-03-01'), endDate: new Date('2031-03-31') } })
+    const cover = await ask(c.id, off.id, '2031-03-12')
+    await swaps.respond(cover.id, true, as(off.id))
+    await swaps.review(cover.id, { status: 'APPROVED' } as never, user)
+    const days = ['2031-03-11', '2031-03-12', '2031-03-13'].map((d) => new Date(d))
+    check('Remplacement par un collègue en repos : un seul jour change', [await Promise.all(days.map((d) => planned(c.id, d))), await Promise.all(days.map((d) => planned(off.id, d)))], [[morning.id, null, morning.id], [null, morning.id, null]])
+  } finally {
+    notifications.notifyShiftSwap = original
+    await db.timeGateSystemSettings.update({ where: { companyId: company.id }, data: { defaultShiftTypeId: settings.defaultShiftTypeId } })
+  }
+  const [x, y] = [await person(day.id), await person(night.id)]
+  const real = await swaps.create({ requesterEmployeeId: x.id, targetEmployeeId: y.id, swapDate: '2031-04-02' } as never, user)
+  await original.call(notifications, { companyId: company.id, swapId: real.id, date: '02/04/2031', requester: { id: x.id, name: 'X' }, target: { id: y.id, name: 'Y' }, step: 'pending' })
+  check('Saisi par le responsable : accord déjà donné ; l’alerte est bien enregistrée', [real.targetAcceptedAt != null, (await db.timeGateNotification.count({ where: { type: 'SHIFT_SWAP_PENDING', meta: { path: ['swapId'], equals: real.id } } })) > 0], [true, true])
 })
 
 await group('Supprimer une borne', async () => {

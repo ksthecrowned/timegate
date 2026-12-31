@@ -101,8 +101,8 @@ Prix : [`metier/grille-tarifaire.md`](metier/grille-tarifaire.md). Une entrepris
 | Module | Contenu | Clé |
 | --- | --- | --- |
 | Préparation de la paie | Salaire acquis, primes, retenues, avances, heures sup majorées, export Excel pour le comptable. **Ni cotisations, ni impôt, ni bulletin** | `payroll` |
-| Missions client | QR code propre à un site client | `client_missions` |
-| Échanges de poste | Demande, approbation, mise à jour du planning | `shift_swaps` |
+| Missions client | QR code propre à un site client, avec dates de début et de fin. Une mission ouverte compte comme une borne ; clôturée, elle libère sa place | `client_missions` |
+| Échanges de poste | Demande, accord du collègue, approbation du responsable, mise à jour du planning. Chacun est prévenu. Limite : un collègue en repos ne peut remplacer qu’une personne sans horaire habituel | `shift_swaps` |
 | Messagerie | Échanges entre l'employé et les RH | `messages` |
 | Statistiques d'usage | Connexions, pointages QR et demandes de congé depuis l'application. Utile à TimeGate, pas au client | `usage_stats` |
 

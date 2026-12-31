@@ -84,7 +84,8 @@ export default function ShiftSwapRequestScreen() {
         setProfile(me);
         setShifts(
           upcoming.flatMap((day) => day.assignments).map((a) => ({
-            id: a.id,
+            // Un même horaire revient chaque jour : la date fait partie de l'identifiant.
+            id: `${a.id}:${a.date}`,
             date: a.date,
             shiftName: a.shiftName ?? null,
             startTime: a.startTime,
@@ -142,7 +143,6 @@ export default function ShiftSwapRequestScreen() {
     setError(null);
     try {
       await employeeApi.createShiftSwap({
-        shiftAssignmentId: selectedShift!.id,
         targetEmployeeId: selectedColleague!.id,
         swapDate,
         reason: reason.trim(),

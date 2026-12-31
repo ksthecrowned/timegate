@@ -433,6 +433,18 @@ export const employeeApi = {
       body: JSON.stringify(data),
     }),
 
+  respondToShiftSwap: (id: string, accept: boolean) =>
+    fetchApi<ShiftSwapRequest>(`/employee/shift-swaps/${encodeURIComponent(id)}/respond`, {
+      method: "POST",
+      body: JSON.stringify({ accept }),
+    }),
+
+  cancelShiftSwap: (id: string) =>
+    fetchApi<ShiftSwapRequest>(`/employee/shift-swaps/${encodeURIComponent(id)}/cancel`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
+
   // ----- Planning -----
   getPlanningCalendar: (query: Record<string, unknown> = {}) =>
     fetchApi<{ from: string; to: string; branchId: string | null; days: PlanningCalendarDay[] }>(

@@ -204,6 +204,12 @@ enum TimeGateNotificationType {
   DEVICE_APPROVAL_PENDING
   /** Réponse à l'employé : téléphone approuvé, refusé ou bloqué. */
   DEVICE_DECISION
+  /// Au collègue : on lui propose un échange de poste.
+  SHIFT_SWAP_REQUESTED
+  /// Au responsable : les deux employés sont d'accord.
+  SHIFT_SWAP_PENDING
+  /// Aux employés : échange accepté ou refusé.
+  SHIFT_SWAP_DECISION
 }
 
 enum TimeGateTrustedDeviceStatus {
@@ -1953,6 +1959,8 @@ model TimeGateShiftSwapRequest {
   shiftAssignmentId   String?                 @map("shift_assignment") @db.VarChar(140)
   shiftAssignment     ShiftAssignment?        @relation(fields: [shiftAssignmentId], references: [id], onDelete: SetNull)
   swapDate            DateTime                @map("swap_date") @db.Date
+  /// Accord du collègue. NULL : le responsable ne peut pas encore approuver.
+  targetAcceptedAt    DateTime?               @map("target_accepted_at")
   reason              String?                 @db.VarChar(500)
   status              TimeGateShiftSwapStatus @default(PENDING)
   reviewedByUserId    String?                 @map("reviewed_by") @db.VarChar(140)

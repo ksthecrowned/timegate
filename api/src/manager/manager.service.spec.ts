@@ -1,4 +1,4 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { afterEach, describe, expect, mock, setSystemTime, test } from 'bun:test';
 import { EmployeeStatus, TimeGateUserRole } from '@prisma/client';
 import { dateToMinutesInTimeZone } from '../common/utils/punch-time.util';
 import { ManagerScopeService } from './manager-scope.service';
@@ -83,7 +83,13 @@ describe('ManagerService teamToday status boundaries', () => {
     expect(result.members[0]?.status).toBe(expected);
   });
 
+  afterEach(() => {
+    setSystemTime();
+  });
+
   test('returns PRESENT when checked in even if timesheet has lateMinutes', async () => {
+    // Heure fixe : lancé après minuit, « il y a 8 h » tombait la veille.
+    setSystemTime(new Date('2026-12-14T16:00:00.000Z'));
     const employee = {
       id: 'EMP-1',
       firstName: 'Katherine',

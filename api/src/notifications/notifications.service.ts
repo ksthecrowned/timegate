@@ -1083,6 +1083,66 @@ export class NotificationsService {
     });
   }
 
+  /** Le collègue, puis le responsable, puis les employés concernés. */
+  async notifyShiftSwap(params: {
+    companyId: string;
+    branchId?: string | null;
+    swapId: string;
+    date: string;
+    requester: { id: string; name: string };
+    target: { id: string; name: string } | null;
+    step: 'requested' | 'pending' | 'declined' | 'approved' | 'rejected';
+  }) {
+    const { step, date, requester, target } = params;
+    const users = async (ids: (string | undefined)[]) =>
+      (
+        await Promise.all(ids.map((id) => (id ? this.recipients.resolveEmployeeUserId(id) : null)))
+      ).filter((id): id is string => Boolean(id));
+    const names = `${requester.name} et ${target?.name ?? 'un collègue'}`;
+    const { type, title, body, userIds } = await {
+      requested: async () => ({
+        type: TimeGateNotificationType.SHIFT_SWAP_REQUESTED,
+        title: 'Échange de poste proposé',
+        body: `${requester.name} vous propose d’échanger vos postes le ${date}. Répondez dans l’application.`,
+        userIds: await users([target?.id]),
+      }),
+      pending: async () => ({
+        type: TimeGateNotificationType.SHIFT_SWAP_PENDING,
+        title: 'Échange de poste à valider',
+        body: `${names} veulent échanger leurs postes le ${date}.`,
+        userIds: await this.recipients.resolveManagers(params.companyId, params.branchId ?? undefined),
+      }),
+      declined: async () => ({
+        type: TimeGateNotificationType.SHIFT_SWAP_DECISION,
+        title: 'Échange de poste refusé',
+        body: `${target?.name ?? 'Votre collègue'} n’a pas accepté l’échange du ${date}.`,
+        userIds: await users([requester.id]),
+      }),
+      approved: async () => ({
+        type: TimeGateNotificationType.SHIFT_SWAP_DECISION,
+        title: 'Échange de poste accepté',
+        body: `L’échange du ${date} entre ${names} est validé. Votre planning est à jour.`,
+        userIds: await users([requester.id, target?.id]),
+      }),
+      rejected: async () => ({
+        type: TimeGateNotificationType.SHIFT_SWAP_DECISION,
+        title: 'Échange de poste refusé',
+        body: `Le responsable a refusé l’échange du ${date} entre ${names}. Votre planning ne change pas.`,
+        userIds: await users([requester.id, target?.id]),
+      }),
+    }[step]();
+    if (userIds.length === 0) return;
+    await this.emit({
+      companyId: params.companyId,
+      userIds,
+      type,
+      title,
+      body,
+      meta: { swapId: params.swapId },
+      dedupeKey: `shift-swap:${params.swapId}:${step}`,
+    });
+  }
+
   async notifyLeaveDecision(params: {
     companyId: string;
     employeeId: string;

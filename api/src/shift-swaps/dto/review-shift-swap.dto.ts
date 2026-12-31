@@ -1,8 +1,7 @@
-import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
-import { TimeGateShiftSwapStatus } from '@prisma/client';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class ReviewShiftSwapDto {
-  @IsEnum(TimeGateShiftSwapStatus)
+  @IsIn(['APPROVED', 'REJECTED'])
   status!: 'APPROVED' | 'REJECTED';
 
   @IsOptional()

@@ -626,6 +626,8 @@ export class ManagerService {
     const swapWhere = {
       companyId,
       status: TimeGateShiftSwapStatus.PENDING,
+      // Sans l'accord du collègue, le responsable n'a encore rien à décider.
+      targetAcceptedAt: { not: null },
       ...(employeeFilter ? { requester: employeeFilter } : {}),
     };
     const claimWhere = {

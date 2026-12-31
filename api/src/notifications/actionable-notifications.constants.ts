@@ -24,6 +24,9 @@ export const ACTIONABLE_NOTIFICATION_TYPES = new Set<TimeGateNotificationType>([
   TimeGateNotificationType.DEVICE_APPROVAL_PENDING,
   // À l'employé, avec push : il attend cette réponse pour pointer.
   TimeGateNotificationType.DEVICE_DECISION,
+  TimeGateNotificationType.SHIFT_SWAP_REQUESTED,
+  TimeGateNotificationType.SHIFT_SWAP_PENDING,
+  TimeGateNotificationType.SHIFT_SWAP_DECISION,
   TimeGateNotificationType.HR_CONTRACT_EXPIRING,
   TimeGateNotificationType.HR_DOCUMENT_MISSING,
   TimeGateNotificationType.OVERTIME_THRESHOLD,

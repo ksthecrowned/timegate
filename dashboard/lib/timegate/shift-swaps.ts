@@ -8,6 +8,8 @@ export type ShiftSwapRequest = {
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
   reviewNote: string | null
   reviewedAt: string | null
+  /** Accord du collègue ; sans lui, on ne peut pas approuver. */
+  targetAcceptedAt: string | null
   requester: { id: string; firstName: string; lastName: string }
   target: { id: string; firstName: string; lastName: string } | null
   shiftAssignment: { id: string; shiftTypeName: string } | null

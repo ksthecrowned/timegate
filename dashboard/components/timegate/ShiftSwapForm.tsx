@@ -12,7 +12,6 @@ import { HttpError } from '@/lib/http'
 import { findOption } from '@/lib/select-options'
 import { employeeDisplayName } from '@/lib/timegate/employee-display'
 import { listEmployees } from '@/lib/timegate/employees'
-import { listShiftAssignments } from '@/lib/timegate/shift-assignments'
 import { createShiftSwap } from '@/lib/timegate/shift-swaps'
 import { useEffect, useState } from 'react'
 
@@ -40,10 +39,8 @@ export default function ShiftSwapForm({
   onSubmit,
 }: Props) {
   const [employees, setEmployees] = useState<Array<{ value: string; label: string }>>([])
-  const [assignments, setAssignments] = useState<Array<{ value: string; label: string }>>([])
   const [requesterEmployeeId, setRequesterEmployeeId] = useState('')
   const [targetEmployeeId, setTargetEmployeeId] = useState('')
-  const [shiftAssignmentId, setShiftAssignmentId] = useState('')
   const [swapDate, setSwapDate] = useState(todayIso)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
@@ -55,14 +52,6 @@ export default function ShiftSwapForm({
         res.data.map((e) => ({
           value: e.id,
           label: employeeDisplayName(e),
-        })),
-      ),
-    )
-    void fetchAllPages(listShiftAssignments, {}).then((res) =>
-      setAssignments(
-        res.data.map((a) => ({
-          value: a.id,
-          label: `${employeeDisplayName(a.employee)} — ${a.shiftType?.name ?? 'Horaire'}`.trim(),
         })),
       ),
     )
@@ -85,7 +74,6 @@ export default function ShiftSwapForm({
         requesterEmployeeId,
         targetEmployeeId,
         swapDate,
-        ...(shiftAssignmentId ? { shiftAssignmentId } : {}),
         ...(reason.trim() ? { reason: reason.trim() } : {}),
       }
       if (onSubmit) await onSubmit(values)
@@ -102,7 +90,7 @@ export default function ShiftSwapForm({
       <ApiErrorBanner message={error} />
       <FormCard
         title="Nouvelle demande d’échange"
-        hint="Échange ponctuel : seul le jour choisi est échangé. Les affectations habituelles des autres jours restent inchangées. Si la cible n’a pas de poste ce jour-là, elle reprend le créneau du demandeur."
+        hint="Échange ponctuel : seul le jour choisi est échangé. Les affectations habituelles des autres jours restent inchangées. Assurez-vous que les deux personnes sont d’accord : elles seront prévenues de votre décision."
         footer={
           <>
             <button type="button" onClick={onCancel} className={secondaryBtnClass}>
@@ -131,16 +119,6 @@ export default function ShiftSwapForm({
               value={findOption(employees, targetEmployeeId)}
               onChange={(opt) => setTargetEmployeeId(opt?.value ?? '')}
               required
-            />
-          </FormField>
-          <FormField label="Affectation (optionnel)">
-            <SelectSearch
-              instanceId="shift-swap-assignment"
-              options={assignments}
-              value={findOption(assignments, shiftAssignmentId)}
-              onChange={(opt) => setShiftAssignmentId(opt?.value ?? '')}
-              isClearable
-              placeholder="Choisir une affectation…"
             />
           </FormField>
           <FormField label="Date de l’échange" required>

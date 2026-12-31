@@ -318,6 +318,16 @@ export class EmployeePortalService {
     );
   }
 
+  respondToShiftSwap(user: JwtUser, id: string, accept: boolean) {
+    if (!user.employeeId) throw new ForbiddenException('Aucun profil employé n’est lié à ce compte');
+    return this.shiftSwaps.respond(id, accept, user);
+  }
+
+  cancelShiftSwap(user: JwtUser, id: string) {
+    if (!user.employeeId) throw new ForbiddenException('Aucun profil employé n’est lié à ce compte');
+    return this.shiftSwaps.cancel(id, user);
+  }
+
   /**
    * Statut planning du jour : affectation employé → horaire défaut employé →
    * défaut entreprise, plus congé / férié. Aligné sur PunchWindowService.

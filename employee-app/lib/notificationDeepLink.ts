@@ -50,6 +50,9 @@ export function resolveNotificationHref(input: NotificationNavInput): string {
         typeof data.conversationId === 'string' ? data.conversationId : null;
       return conversationId ? `/messages/${conversationId}` : '/messages';
     }
+    case 'SHIFT_SWAP_REQUESTED':
+    case 'SHIFT_SWAP_DECISION':
+      return isModuleEnabled('shift_swaps') ? '/shift-swaps' : '/notifications';
     case 'DEVICE_DECISION':
       return '/';
     case 'OVERTIME_THRESHOLD':

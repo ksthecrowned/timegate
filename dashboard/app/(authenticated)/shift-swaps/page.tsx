@@ -111,12 +111,17 @@ export default function ShiftSwapsPage() {
     {
       key: 'shiftAssignment',
       label: 'Horaire',
-      render: (_v, row) => row.shiftAssignment?.shiftTypeName ?? '—',
+      render: (_v, row) => row.shiftAssignment?.shiftTypeName ?? 'Horaire habituel',
     },
     {
       key: 'status',
       label: 'Statut',
-      render: (_v, row) => <StatusBadge status={statusBadgeKey(row.status)} />,
+      render: (_v, row) =>
+        row.status === 'PENDING' && !row.targetAcceptedAt ? (
+          <span className="text-sm text-slate-500 dark:text-slate-400">Attend l’accord du collègue</span>
+        ) : (
+          <StatusBadge status={statusBadgeKey(row.status)} />
+        ),
     },
     {
       key: 'reason',
@@ -200,7 +205,7 @@ export default function ShiftSwapsPage() {
             reviewActions={
               row.status === 'PENDING'
                 ? [
-                    ...(row.target
+                    ...(row.target && row.targetAcceptedAt
                       ? [
                           {
                             label: 'Approuver',

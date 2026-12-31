@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
+  Alert,
   View,
   ScrollView,
   Pressable,
@@ -17,6 +18,8 @@ import { FilterChips } from '@/components/ui/FilterChips';
 import { StatusBadge, statusToneFromLeave } from '@/components/ui/StatusBadge';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { employeeApi } from '@/lib/api';
+import { getMeCached } from '@/lib/meCache';
+import type { ShiftSwapRequest, ShiftSwapStatus } from '@/lib/types';
 
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
 
@@ -35,16 +38,16 @@ const filterLabel = (f: StatusFilter) => {
   }
 };
 
-const statusLabel = (s: string) => {
+const statusLabel = (s: ShiftSwapStatus) => {
   switch (s) {
-    case 'approved':
+    case 'APPROVED':
       return STRINGS.swaps.approved;
-    case 'rejected':
+    case 'REJECTED':
       return STRINGS.swaps.rejected;
-    case 'pending':
-      return STRINGS.swaps.pending;
+    case 'CANCELLED':
+      return STRINGS.swaps.cancelled;
     default:
-      return s;
+      return STRINGS.swaps.pending;
   }
 };
 
@@ -53,7 +56,9 @@ export default function ShiftSwapsScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
 
-  const [swaps, setSwaps] = useState<any[]>([]);
+  const [swaps, setSwaps] = useState<ShiftSwapRequest[]>([]);
+  const [myId, setMyId] = useState('');
+  const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [page, setPage] = useState<number>(1);
@@ -71,9 +76,10 @@ export default function ShiftSwapsScreen() {
       else setLoadingMore(true);
 
       const query: Record<string, any> = { page: newPage, limit };
-      if (filter !== 'all') query.status = filter;
+      if (filter !== 'all') query.status = filter.toUpperCase();
 
-      const res = await employeeApi.getShiftSwaps(query);
+      const [res, me] = await Promise.all([employeeApi.getShiftSwaps(query), getMeCached()]);
+      setMyId(me.id);
       const newData = res.data || [];
       setSwaps((prev) => (newPage === 1 ? newData : [...prev, ...newData]));
       setTotal(res.meta?.total || 0);
@@ -92,6 +98,37 @@ export default function ShiftSwapsScreen() {
   const onRefresh = useCallback(() => {
     loadSwaps(1, true);
   }, [filter]);
+
+  const action = (label: string, primary: boolean, send: () => Promise<unknown>) => (
+    <Pressable
+      disabled={busy}
+      accessibilityRole="button"
+      onPress={async () => {
+        setBusy(true);
+        try {
+          await send();
+        } catch (err: any) {
+          Alert.alert(STRINGS.swaps.title, err?.message ?? STRINGS.errors.networkError);
+        } finally {
+          setBusy(false);
+          loadSwaps(1);
+        }
+      }}
+      style={{
+        minHeight: MinTouchTarget,
+        paddingHorizontal: Spacing[4],
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: primary ? Brand.primary : colors.border,
+        backgroundColor: primary ? Brand.primary : 'transparent',
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: busy ? 0.6 : 1,
+      }}
+    >
+      <Text style={{ fontWeight: '600', color: primary ? '#ffffff' : colors.text }}>{label}</Text>
+    </Pressable>
+  );
 
   const loadMore = () => {
     if (!loadingMore && hasMore && !loading) {
@@ -194,7 +231,26 @@ export default function ShiftSwapsScreen() {
               </Text>
             )}
             {swaps.map((swap) => {
-              const title = swap.shift?.name || `Shift #${swap.shiftId}`;
+              const mine = swap.requester?.id === myId;
+              const other = mine ? swap.target : swap.requester;
+              const otherName = other ? `${other.firstName} ${other.lastName}`.trim() : STRINGS.swaps.colleague;
+              const pending = swap.status === 'PENDING';
+              const toAnswer = pending && !mine && !swap.targetAcceptedAt;
+              const label = !pending
+                ? statusLabel(swap.status)
+                : swap.targetAcceptedAt
+                  ? STRINGS.swaps.waitingManager
+                  : mine
+                    ? STRINGS.swaps.waitingColleague
+                    : STRINGS.swaps.waitingYou;
+              const date = new Date(`${swap.swapDate}T00:00:00`).toLocaleDateString('fr-FR', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+              });
+              const sentence = mine
+                ? `${STRINGS.swaps.askedByYou} ${otherName}`
+                : `${otherName} ${STRINGS.swaps.askedByOther}`;
               return (
                 <View
                   key={swap.id}
@@ -205,58 +261,30 @@ export default function ShiftSwapsScreen() {
                     borderWidth: 1,
                     borderColor: colors.border,
                     marginBottom: Spacing[3],
+                    gap: 6,
                   }}
-                  accessibilityRole="summary"
-                  accessibilityLabel={`${title}, ${statusLabel(swap.status)}`}
                 >
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      alignItems: 'flex-start',
-                      marginBottom: 8,
-                    }}
-                  >
-                    <View style={{ flex: 1, marginRight: 8 }}>
-                      <Text
-                        style={{
-                          fontSize: 15,
-                          fontWeight: '600',
-                          color: colors.text,
-                          marginBottom: 2,
-                        }}
-                      >
-                        {title}
-                      </Text>
-                      {swap.swapWith && (
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            color: colors.textSecondary,
-                          }}
-                        >
-                          Avec : {swap.swapWith.firstName} {swap.swapWith.lastName}
-                        </Text>
-                      )}
-                    </View>
-                    <StatusBadge
-                      label={statusLabel(swap.status)}
-                      tone={statusToneFromLeave(swap.status)}
-                    />
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                    <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: colors.text }}>{date}</Text>
+                    <StatusBadge label={label} tone={statusToneFromLeave(swap.status.toLowerCase())} />
                   </View>
-                  {swap.reason && (
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        color: colors.textSecondary,
-                        marginTop: 4,
-                        lineHeight: 18,
-                      }}
-                      numberOfLines={3}
-                    >
+                  <Text style={{ fontSize: 13, color: colors.textSecondary }}>{sentence}</Text>
+                  {swap.reason ? (
+                    <Text style={{ fontSize: 13, color: colors.textSecondary, lineHeight: 18 }} numberOfLines={3}>
                       {swap.reason}
                     </Text>
-                  )}
+                  ) : null}
+                  {swap.reviewNote ? (
+                    <Text style={{ fontSize: 13, color: colors.textSecondary }}>{swap.reviewNote}</Text>
+                  ) : null}
+                  {toAnswer ? (
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      {action(STRINGS.swaps.accept, true, () => employeeApi.respondToShiftSwap(swap.id, true))}
+                      {action(STRINGS.swaps.decline, false, () => employeeApi.respondToShiftSwap(swap.id, false))}
+                    </View>
+                  ) : pending && mine ? (
+                    action(STRINGS.swaps.cancel, false, () => employeeApi.cancelShiftSwap(swap.id))
+                  ) : null}
                 </View>
               );
             })}
